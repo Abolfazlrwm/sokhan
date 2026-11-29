@@ -47,6 +47,7 @@
   }
   button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.07); }
   button.recording { background: var(--err); border: none; color: #fff; }
+  label.field .or { color: var(--muted); font-weight: 400; }
   #status { font-size: 0.92rem; color: var(--muted); min-height: 1.6em; margin: 14px 0 6px; }
   .stages { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 4px; }
   .stages span { font-size: 0.78rem; color: var(--muted); border: 1px solid var(--line);
@@ -110,7 +111,15 @@
         <div id="model-hint" style="font-size:.78rem;color:var(--muted);margin-top:4px;min-height:1.3em"></div>
       </div>
       <div style="flex:1"></div>
-      <button id="sample">نمونه‌ی آماده</button>
+      <div>
+        <label class="field" for="sample">کلیپ آماده <span style="font-weight:400">(متن مرجع انسانی دارد)</span></label>
+        <select id="sample">
+          <option value="0" selected>محاوره‌ای · «معلومه حسابی قاطی کردی» · ۳.۵ ثانیه</option>
+          <option value="1">کوتاه و روشن · «بسیار خوب، این عالیه.» · ۳.۹ ثانیه</option>
+          <option value="2">جملهٔ کامل · «شما نگران زن و بچه این نباش.» · ۳.۷ ثانیه</option>
+        </select>
+      </div>
+      <button id="sample-run">اجرای نمونه</button>
       <button id="mic">ضبط با میکروفن</button>
     </div>
     <div class="row" style="margin-top:12px">
@@ -118,7 +127,7 @@
              style="font-family:inherit;font-size:.9rem;color:var(--muted)">
     </div>
 
-    <div id="status">برای شروع، «نمونه‌ی آماده» را بزنید یا صدا ضبط/انتخاب کنید.</div>
+    <div id="status">برای شروع، یک کلیپ آماده را اجرا کنید یا صدا ضبط/انتخاب کنید.</div>
     <div class="bar" id="bar"><div></div></div>
     <div class="row" style="margin-top:8px">
       <span class="badge" id="badge" style="display:none"></span>
@@ -133,6 +142,8 @@
       <div class="row" style="gap:10px">
         <label class="chk"><input type="checkbox" id="stamp"> خط‌به‌خط با زمان</label>
         <button class="mini" id="copy" style="display:none">کپی متن</button>
+        <button class="mini" id="dl-txt" style="display:none">دانلود متن</button>
+        <button class="mini" id="dl-srt" style="display:none">دانلود SRT</button>
       </div>
     </div>
     <div id="transcript" dir="rtl">(اینجا نوشته می‌شود…)</div>
@@ -141,17 +152,22 @@
   </div>
 
   <p class="note">
+    سه کلیپ آماده از فیکسچر بنچمارک پروژه (Common Voice فارسی) با متن مرجع انسانی
+    موج‌بود — بعد از هر اجرا، خطای واژه‌ای همان اجرا کنار متن مرجع نمایش داده
+    می‌شود و می‌توانید متن یا زیرنویس SRT را دانلود کنید.
     صادقانه: دقت Whisper روی Common Voice فارسی (محاوره‌ای و پرنویز) محدود است.
     روی مرورگرهای WebGPU (Chrome/Edge) دقیق‌ترین مدل — large-v3-turbo — خودکار
     انتخاب می‌شود: همان موتور پیش‌فرض نسخهٔ سلف‌هاست که در بنچمارک سرور ۳۷.۵٪ WER
     گرفت، در برابر ۷۰٪ برای small (benchmarks/). دانلود اولیهٔ ~۱.۵ گیگابایتی آن
     یک‌بار در حافظهٔ مرورگر می‌ماند؛ مدل سبک‌تر (small) پیش‌فرض مرورگرهای بدون
     WebGPU است.
-    متن خروجی با پولیش ارتوگرافی فارسی (نیم‌فاصله، حروف عربی، فعل‌های شکسته) تمیز می‌شود —
-    همان پست‌پروسس نسخهٔ سرور.
-    سایر مرورگرها روی WASM با سقف مدت اجرا می‌کنند.
-    چک‌پوینت ریزتنظیم‌شده‌ی Sokhan روی <a href="https://huggingface.co/Abol0pati/whisper-small-fa-sokhan">Hub</a>
-    موجود است و اپ Gradio آن برای اجرای روی سرور خودتان در
+    متن خروجی با پولیش ارتوگرافی فارسی (نیم‌فاصله، حروف عربی، فعل‌های شکسته) و
+    بازگردانی نشانه‌گذاری تمیز می‌شود — همان پست‌پروس نسخهٔ سرور.
+    وقتی چک‌پوینت ریزتنظیم‌شدهٔ Sokhan برای مرورگر منتشر شود (سلول ۱۱ نوت‌بوک آموزش
+    آن را می‌سازد)، همین صفحه بدون هیچ تغییری آن را به فهرست مدل‌ها اضافه می‌کند و
+    روی مرورگرهای بدون WebGPU به‌عنوان مدل پیش‌فرض برمی‌دارد — نسخهٔ فاین‌تیون زیر
+    v3 استک دقیق‌تر از small بی‌تنظیم است (۶۶.۲٪ در برابر ۷۰٪).
+    اپ Gradio همان چک‌پوینت برای اجرای روی سرور خودتان در
     <a href="https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio">space/gradio/</a>
     قرار دارد — HF از ۲۰۲۶ میزبانی Spaceهای Gradio را پشت اشتراک PRO گذاشته و
     Spaceهای Static مثل همین صفحه رایگان مانده‌اند.
