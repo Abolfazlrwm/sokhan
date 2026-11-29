@@ -11,17 +11,39 @@
 // window progress, a hard duration cap, and a cancel button that
 // terminates the worker, so no input can ever wedge the UI again.
 
-const SAMPLE_URL =
-  "https://raw.githubusercontent.com/Abolfazlrwm/sokhan/main/benchmarks/data/clips/cv_fa_00001501_39aee6016733.wav";
-// Human-verified reference from the benchmark fixture, shown for honest
-// comparison after the sample is transcribed.
-const SAMPLE_REFERENCE = "معلومه حسابی قاطی کردی";
+// Bundled samples come from the benchmark fixture (benchmarks/data/clips),
+// each with its human-verified reference — so every sample run ends with an
+// honest per-run word error rate next to the reference text.
+const SAMPLE_BASE =
+  "https://raw.githubusercontent.com/Abolfazlrwm/sokhan/main/benchmarks/data/clips/";
+const SAMPLES = [
+  {
+    id: "cv_fa_00001501_39aee6016733",
+    ref: "معلومه حسابی قاطی کردی",
+  },
+  {
+    id: "cv_fa_00007121_a8da49db59cb",
+    ref: "بسیار خوب، این عالیه.",
+  },
+  {
+    id: "cv_fa_00013597_38f0a9579a81",
+    ref: "شما نگران زن و بچه این نباش.",
+  },
+];
 
 // Best-accuracy engine (measured 37.5% WER on the Persian server fixture vs
 // 70.0% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
 // small stays the default everywhere else. The user's manual pick is
 // remembered, but only ever restored when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
+// The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
+// is NOT listed statically: the option is injected only when the Hub actually
+// serves the repo, so an unpublished export can never break the picker. Once
+// injected it becomes the default on non-WebGPU browsers (66.2% WER vs 70.0%
+// for untuned small under the v3 stack, same ~250 MB download class).
+const FINETUNED_MODEL = "Abol0pati/whisper-small-fa-sokhan-web";
+const FINETUNED_PROBE =
+  "https://huggingface.co/" + FINETUNED_MODEL + "/resolve/main/config.json";
 const MODEL_STORE_KEY = "sokhan-model";
 
 const SAMPLE_RATE = 16000;
@@ -33,7 +55,8 @@ const $ = (id) => document.getElementById(id);
 const modelSel = $("model");
 const modelHint = $("model-hint");
 const micBtn = $("mic");
-const sampleBtn = $("sample");
+const sampleBtn = $("sample-run");
+const sampleSel = $("sample");
 const fileInput = $("file");
 const statusEl = $("status");
 const barEl = $("bar");
@@ -45,6 +68,8 @@ const badgeEl = $("badge");
 const cancelBtn = $("cancel");
 const stampChk = $("stamp");
 const copyBtn = $("copy");
+const dlTxtBtn = $("dl-txt");
+const dlSrtBtn = $("dl-srt");
 const stageEls = [...document.querySelectorAll("#stages span")];
 
 // ---------- Persian orthographic polish (v2) ----------
@@ -271,8 +296,10 @@ function restorePunctuationParagraph(text) {
 
 // ---------- model auto-pick ----------
 // WebGPU browsers get the best-measured engine by default; everyone else
-// keeps small. An explicit choice (localStorage) wins, but a stored turbo
-// pick is only restored when this browser still supports WebGPU.
+// keeps small — unless the Sokhan fine-tune for the browser is actually on
+// the Hub, in which case that (66.2% WER vs 70.0% untuned small) becomes the
+// default. An explicit choice (localStorage) wins, but a stored turbo pick is
+// only restored when this browser still supports WebGPU.
 
 async function gpuAvailable() {
   try {
@@ -284,7 +311,30 @@ async function gpuAvailable() {
   }
 }
 
+async function finetunedOnHub() {
+  try {
+    const res = await fetch(FINETUNED_PROBE, { method: "HEAD", cache: "no-store" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureFinetunedOption() {
+  const present = [...modelSel.options].some((o) => o.value === FINETUNED_MODEL);
+  if (present) return true;
+  if (!(await finetunedOnHub())) return false;
+  const opt = document.createElement("option");
+  opt.value = FINETUNED_MODEL;
+  opt.textContent =
+    "فاین‌تیون‌شدهٔ سخن (small-fa) — آموزش‌دیده روی فارسی، دقیق‌تر از small، دانلود ~۲۵۰ مگابایت";
+  // second slot: after the WebGPU-only turbo, before the plain models
+  modelSel.insertBefore(opt, modelSel.options[1] || null);
+  return true;
+}
+
 async function applyDefaultModel() {
+  const hasFinetuned = await ensureFinetunedOption();
   const stored = localStorage.getItem(MODEL_STORE_KEY);
   const valid = [...modelSel.options].some((o) => o.value === stored);
   const gpu = await gpuAvailable();
@@ -293,13 +343,20 @@ async function applyDefaultModel() {
     modelHint.textContent =
       stored === TURBO_MODEL
         ? "انتخاب قبلی شما (حداکثر دقت) بازیابی شد."
-        : "انتخاب قبلی شما بازیابی شد.";
+        : stored === FINETUNED_MODEL
+          ? "انتخاب قبلی شما (فاین‌تیون‌شدهٔ سخن) بازیابی شد."
+          : "انتخاب قبلی شما بازیابی شد.";
     return;
   }
   if (gpu) {
     modelSel.value = TURBO_MODEL;
+    modelHint.textContent = hasFinetuned
+      ? "WebGPU شناسایی شد — دقیق‌ترین مدل خودکار انتخاب شد؛ نسخهٔ فاین‌تیون‌شدهٔ سبک‌تر و بقیهٔ مدل‌ها در فهرست هستند."
+      : "WebGPU شناسایی شد — دقیق‌ترین مدل (بهترین عدد بنچمارک فارسی) خودکار انتخاب شد؛ مدل سبک‌تر را می‌توانید از فهرست برگزینید.";
+  } else if (hasFinetuned) {
+    modelSel.value = FINETUNED_MODEL;
     modelHint.textContent =
-      "WebGPU شناسایی شد — دقیق‌ترین مدل (بهترین عدد بنچمارک فارسی) خودکار انتخاب شد؛ مدل سبک‌تر را می‌توانید از فهرست برگزینید.";
+      "مدل فاین‌تیون‌شدهٔ سخن روی دستگاه اجرا می‌شود — روی همین مرورگر (بدون WebGPU) دقیق‌ترین گزینهٔ سبک است و پیش‌فرض شد.";
   } else if (stored === TURBO_MODEL) {
     // A turbo pick carried over from a WebGPU browser cannot run here.
     modelHint.textContent =
@@ -313,7 +370,7 @@ modelSel.addEventListener("change", () => {
 });
 
 // ---------- sample WER (one clip, approximate) ----------
-// The bundled sample has a human-verified reference, so after it is
+// Each bundled sample carries a human-verified reference, so after it is
 // transcribed we can show an honest per-run word error rate. Both sides go
 // through the same polish pass, punctuation is ignored — the same
 // normalization philosophy as benchmarks/benchmark_wer.py, minus jiwer.
@@ -347,11 +404,46 @@ function wordLev(a, b) {
   return prev[b.length];
 }
 
-function sampleWer(hypText) {
-  const ref = werWords(SAMPLE_REFERENCE);
+function sampleWer(hypText, refText) {
+  const ref = werWords(refText);
   const hyp = werWords(hypText);
   if (!ref.length || !hyp.length) return null;
   return Math.round((wordLev(ref, hyp) / ref.length) * 100);
+}
+
+// ---------- transcript downloads (TXT / SRT) ----------
+// The worker's segments already carry global timestamps, so the SRT is a
+// pure formatting job over the same polished text the UI shows.
+
+function srtTime(t) {
+  // SubRip timecode: HH:MM:SS,mmm
+  const s = Math.max(0, t);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = Math.floor(s % 60);
+  const ms = Math.round((s - Math.floor(s)) * 1000);
+  const pad = (n, w) => String(n).padStart(w, "0");
+  return `${pad(h, 2)}:${pad(m, 2)}:${pad(sec, 2)},${pad(ms, 3)}`;
+}
+
+function buildSrt(segments) {
+  return (
+    segments
+      .map((s, i) => {
+        const text = restorePunctuation(polishTranscript(s.text));
+        return `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${text}\n`;
+      })
+      .join("\n") + "\n"
+  );
+}
+
+function download(filename, content) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 // ---------- small formatting helpers ----------
@@ -386,7 +478,7 @@ let tickerHandle = null;
 let baseStatus = "";
 let lastAudioSeconds = 0;
 let lastResult = null; // { text, segments } for the timestamp toggle
-let isSampleRun = false; // the bundled sample has a reference -> show WER
+let sampleRef = null; // reference text when the run is a bundled sample
 
 const downloads = new Map(); // file -> { loaded, total }
 
@@ -442,7 +534,7 @@ function wireWorker() {
 }
 
 function spawnWorker() {
-  worker = new Worker("worker.js?v=4", { type: "module" });
+  worker = new Worker("worker.js?v=5", { type: "module" });
   wireWorker();
 }
 
@@ -488,8 +580,10 @@ function startWork(message) {
   transcriptEl.textContent = "(در حال پردازش…)";
   metaEl.textContent = "";
   copyBtn.style.display = "none";
+  dlTxtBtn.style.display = "none";
+  dlSrtBtn.style.display = "none";
   lastResult = null;
-  isSampleRun = false;
+  sampleRef = null;
   barEl.style.display = "none";
   barFill.style.width = "0%";
   cancelBtn.style.display = "inline-block";
@@ -525,12 +619,13 @@ function finish(payload) {
     (payload.windows > 1 ? ` در ${faDigits(payload.windows)} قطعه` : "") +
     (device ? ` روی ${device}` : "") +
     " — کاملاً روی دستگاه شما.";
-  if (isSampleRun) {
+  if (sampleRef) {
     // startWork hid the reference box while processing; bring it back so the
     // human transcript AND the per-run WER are both visible at the end.
+    refEl.innerHTML = `<b>متن مرجع (انسان):</b> ${sampleRef}`;
     refEl.style.display = "block";
-    const wer = sampleWer(lastResult.text);
-    isSampleRun = false;
+    const wer = sampleWer(lastResult.text, sampleRef);
+    sampleRef = null;
     if (wer !== null) {
       const cls = wer <= 20 ? "var(--ok)" : wer >= 60 ? "var(--err)" : "inherit";
       refEl.innerHTML +=
@@ -539,6 +634,10 @@ function finish(payload) {
     }
   }
   copyBtn.style.display = "inline-block";
+  if (lastResult.segments.length > 1 || stampChk.checked) {
+    dlSrtBtn.style.display = "inline-block";
+  }
+  dlTxtBtn.style.display = "inline-block";
 }
 
 function renderTranscript() {
@@ -560,6 +659,7 @@ function renderTranscript() {
 function lock() {
   micBtn.disabled = true;
   sampleBtn.disabled = true;
+  sampleSel.disabled = true;
   fileInput.disabled = true;
   modelSel.disabled = true;
 }
@@ -567,6 +667,7 @@ function lock() {
 function unlock() {
   micBtn.disabled = false;
   sampleBtn.disabled = false;
+  sampleSel.disabled = false;
   fileInput.disabled = false;
   modelSel.disabled = false;
 }
@@ -614,16 +715,19 @@ function tooLong(seconds) {
   );
 }
 
-async function transcribeArrayBuffer(arrayBuffer, sourceLabel) {
+async function transcribeArrayBuffer(arrayBuffer, sourceLabel, ref) {
   if (busy) return;
-  await transcribeRaw(arrayBuffer, sourceLabel);
+  await transcribeRaw(arrayBuffer, sourceLabel, ref);
 }
 
 // Core flow without the busy guard — for callers that manage `busy`
 // themselves (the sample button fetches first, then starts the pipeline).
-async function transcribeRaw(arrayBuffer, sourceLabel) {
+// `ref` is the bundled sample's human reference; non-sample callers pass
+// nothing and the WER line stays hidden.
+async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
   const id = ++runId;
   startWork(`در حال آماده‌سازی صدا (${sourceLabel}) …`);
+  sampleRef = ref || null;
   setStage(1);
   try {
     const { audio, seconds } = await decodeTo16k(arrayBuffer);
@@ -664,9 +768,9 @@ async function transcribeRaw(arrayBuffer, sourceLabel) {
 
 sampleBtn.onclick = async () => {
   if (busy) return;
+  const sample = SAMPLES[Number(sampleSel.value)] || SAMPLES[0];
   const id = ++runId;
   busy = true;
-  isSampleRun = true; // finish() will report the sample's word error rate
   lock();
   downloads.clear();
   refEl.style.display = "none";
@@ -674,19 +778,19 @@ sampleBtn.onclick = async () => {
   transcriptEl.textContent = "(در حال پردازش…)";
   metaEl.textContent = "";
   copyBtn.style.display = "none";
+  dlTxtBtn.style.display = "none";
+  dlSrtBtn.style.display = "none";
   cancelBtn.style.display = "inline-block";
   setStage(1);
   setBaseStatus("در حال دریافت کلیپ نمونه (از فیکسچر بنچمارک پروژه) …");
   startTicker();
   try {
-    const res = await fetch(SAMPLE_URL);
+    const res = await fetch(`${SAMPLE_BASE}${sample.id}.wav`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     if (id !== runId) return;
-    refEl.innerHTML = `<b>متن مرجع (انسان):</b> ${SAMPLE_REFERENCE}`;
-    refEl.style.display = "block";
     const ab = await res.arrayBuffer();
     busy = false; // transcribeRaw owns the guard from here (no await between this and startWork)
-    await transcribeRaw(ab, "نمونه");
+    await transcribeRaw(ab, "نمونه", sample.ref);
   } catch (err) {
     if (id !== runId) return;
     fail("دریافت نمونه ناموفق بود: " + err.message);
@@ -770,6 +874,19 @@ copyBtn.onclick = async () => {
 };
 
 stampChk.onchange = renderTranscript;
+
+dlTxtBtn.onclick = () => {
+  if (!lastResult) return;
+  download("sokhan-transcript.txt", transcriptEl.textContent);
+};
+
+dlSrtBtn.onclick = () => {
+  if (!lastResult) return;
+  const segments = lastResult.segments.length
+    ? lastResult.segments
+    : [{ start: 0, end: lastAudioSeconds || 0, text: lastResult.text }];
+  download("sokhan-transcript.srt", buildSrt(segments));
+};
 
 spawnWorker();
 applyDefaultModel();
