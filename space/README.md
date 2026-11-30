@@ -18,7 +18,10 @@ engine that runs **entirely client-side**: Whisper (ONNX) executes on
 the visitor's own machine via
 [transformers.js](https://huggingface.co/docs/transformers.js) — nothing
 is uploaded, no backend, no compute cost. Persian RTL UI, mic recording,
-file upload and a bundled benchmark sample clip.
+file upload, and three bundled Common Voice (fa) sample clips that each
+carry a human-verified reference — every sample run ends with its own
+word error rate next to that reference, an honest per-run number instead
+of a marketing claim. Transcripts download as TXT or SRT subtitles.
 
 Speed and reliability: the demo picks the fastest backend the browser
 offers — WebGPU (fp32 encoder + q4 decoder) on Chrome/Edge, WASM q8
@@ -29,27 +32,28 @@ button that terminates the worker. Audio is decoded at the context's
 natural rate and resampled offline to 16 kHz, avoiding a Chromium hang
 on opus/webm inputs.
 
-Four models are selectable: untuned **base** and **small** so anyone can
-hear the difference, the **fine-tuned** Sokhan checkpoint
-([`Abol0pati/whisper-small-fa-sokhan-web`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan-web),
-LoRA on 500 Common Voice fa clips, measured WER 66.2% vs 70.0% untuned
-under the v3 decode stack, int8 ONNX from
-[`training/export_web_onnx.py`](https://github.com/Abolfazlrwm/sokhan/blob/main/training/export_web_onnx.py) —
-~250 MB on WASM), and an opt-in **large-v3-turbo**
+Every run also gets the production text passes: the same Persian
+orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
+and rule-based punctuation restoration the backend ships.
+
+Three models are selectable: untuned **base** and **small** so anyone can
+hear the difference, plus an opt-in **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
 measured WER 37.5% on the Persian fixture — the same engine the
-self-hosted backend runs by default. The fine-tuned weights also drive
-the production engine as the CTranslate2 build
-[`Abol0pati/whisper-small-fa-sokhan`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan);
-the Gradio app for self-hosting them lives in
-[`space/gradio/`](https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio),
-because HF's 2026 pricing gates hosted Gradio/Docker
+self-hosted backend runs by default. The **fine-tuned** browser build
+(`Abol0pati/whisper-small-fa-sokhan-web`, WER 66.2% vs 70.0% untuned small
+under the v3 decode stack) is wired in but never shown until it exists:
+on every visit the page probes the Hub for that repo's `config.json`, and
+only when the ONNX export (produced by notebook cell 11 via
+`training/export_web_onnx.py`) is actually published does the option
+appear — and become the default on non-WebGPU browsers. Until then the
+fine-tuned checkpoint keeps serving through the production engine
+(faster-whisper) — the A/B app for that lives in
+[`space/gradio/`](https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio)
+for self-hosting, because HF's 2026 pricing gates hosted Gradio/Docker
 Spaces behind a PRO subscription and only **static** Spaces (like this
-page) remain free. Re-exporting the fine-tune after a new training run
-is one command — `python training/export_web_onnx.py --merged <checkpoint>
---push` — the tool automates the merge → ONNX → quantize → Hub pipeline
-and its docstring carries the full recipe.
+page) remain free.
 
 Persian Common Voice is colloquial and noisy — expect real mistakes, from
 every Whisper size.
