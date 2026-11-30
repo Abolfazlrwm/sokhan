@@ -307,7 +307,7 @@ const out = await asr(audio, {{ language: "fa", task: "transcribe" }});
 """
 
 
-def export_onnx(model_dir: Path, onnx_dir: Path) -> None:
+def export_onnx(model_dir: Path, onnx_dir: Path, repo: str) -> None:
     print("[3/4] exporting ONNX via optimum (encoder + decoder_model_merged)")
     import torch  # noqa: F401  (import checked below)
     from optimum.exporters.onnx import main_export
@@ -412,6 +412,10 @@ def export_onnx(model_dir: Path, onnx_dir: Path) -> None:
         src = model_dir / name
         if src.exists():
             shutil.copy(src, onnx_dir / name)
+    # a presentable Hub page: the card documents what this repo is and how
+    # to load it; writing it here means both the --push and keep-local paths
+    # carry it
+    (onnx_dir / "README.md").write_text(_web_model_card(repo))
     # transformers.js only loads the encoder and the merged decoder; the two
     # intermediate decoder files are merge fodder, not shipping cargo
     for spare in ("decoder_model.onnx", "decoder_with_past_model.onnx"):
@@ -462,7 +466,7 @@ def main() -> int:
                 load_merged(args.merged, merged_dir)
             else:
                 merge_lora(args.base, args.adapter, merged_dir)
-            export_onnx(merged_dir, onnx_dir)
+            export_onnx(merged_dir, onnx_dir, args.repo)
             if args.push:
                 push(args.repo, onnx_dir)
             else:
