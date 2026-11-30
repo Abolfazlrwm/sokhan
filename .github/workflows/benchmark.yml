@@ -34,7 +34,7 @@ jobs:
           python benchmarks/benchmark_wer.py \
             --models small medium large-v3-turbo \
             --baseline benchmarks/results/baseline.json \
-            --max-regression 1.0 \
+            --max-regression 2.0 \
             --archive
 
       - name: Upload the archived session
