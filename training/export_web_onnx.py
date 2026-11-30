@@ -28,7 +28,7 @@ right pins; on any machine run:
     pip install "torch==2.8.0" --index-url https://download.pytorch.org/whl/cpu \
         "optimum==1.27.*" "transformers>=4.55" peft onnx onnxruntime
 
-Usage (Colab / any machine with ~4 GB RAM):
+Usage (Colab / any machine with ~4 GB RAM — a CPU runtime is fine):
 
     export HF_TOKEN=hf_...          # a write token for the target repo
 
@@ -43,6 +43,14 @@ Usage (Colab / any machine with ~4 GB RAM):
     # path B — from an already-merged checkpoint folder (skips the merge):
     python training/export_web_onnx.py \
         --merged training/runs/whisper-small-fa-lora/merged \
+        --repo Abol0pati/whisper-small-fa-sokhan-web \
+        --push
+
+    # path C — the merged folder is gone (VM recycled) but cell 11 already
+    # published the merged weights to the Hub: pull them down and export —
+    # no re-training needed, a free CPU runtime suffices.
+    python training/export_web_onnx.py \
+        --merged Abol0pati/whisper-small-fa-sokhan-weights \
         --repo Abol0pati/whisper-small-fa-sokhan-web \
         --push
 
@@ -127,17 +135,34 @@ def merge_lora(base: str, adapter: str, out_dir: Path) -> None:
 
 
 def load_merged(merged: str, out_dir: Path) -> None:
-    """Stage an already-merged checkpoint (notebook cell 11's folder)."""
-    src = Path(merged)
-    if not (src / "config.json").is_file():
+    """Stage an already-merged checkpoint (notebook cell 11's folder).
+
+    Accepts a Hub repo id too: cell 11 publishes the merged weights before
+    the export step, so a recycled VM can resume from the Hub instead of
+    re-training — path C in the module docstring.
+    """
+    if Path(merged).is_dir():
+        print(f"[1/4] using already-merged checkpoint {Path(merged)}")
+        print("[2/4] staging merged transformers checkpoint")
+        shutil.copytree(merged, out_dir)
+    elif _looks_like_repo_id(merged) and not merged.startswith((".", "/")):
+        from huggingface_hub import snapshot_download
+
+        print(f"[1/4] downloading merged checkpoint from the Hub: {merged}")
+        snapshot_download(repo_id=merged, local_dir=str(out_dir))
+        print("[2/4] staged merged transformers checkpoint from the Hub")
+    else:
         raise ExportInputError(
-            f"{src} has no config.json — pass a transformers checkpoint "
+            f"{merged} is neither an existing transformers checkpoint folder "
+            "(e.g. the `merged/` folder a notebook run produces — not a "
+            "CTranslate2 build) nor a Hub repo id of the form owner/name."
+        )
+    if not (out_dir / "config.json").is_file():
+        raise ExportInputError(
+            f"{merged} has no config.json — pass a transformers checkpoint "
             "folder (e.g. the `merged/` folder a notebook run produces), "
             "not a CTranslate2 build."
         )
-    print(f"[1/4] using already-merged checkpoint {src}")
-    print("[2/4] staging merged transformers checkpoint")
-    shutil.copytree(src, out_dir)
     # the processing configs must ride along; a merged folder without them
     # is rejected with instructions instead of failing deep in optimum-cli.
     missing = [
@@ -178,7 +203,7 @@ def load_merged(merged: str, out_dir: Path) -> None:
             print(f"      could not derive preprocessor_config.json automatically ({err})")
     if missing:
         raise ExportInputError(
-            f"{src} is missing {', '.join(missing)} — save the tokenizer and "
+            f"{merged} is missing {', '.join(missing)} — save the tokenizer and "
             "feature extractor next to the merged model (merge_lora does "
             "this) or re-run the notebook's merge cell. On transformers v5, "
             "run: AutoFeatureExtractor.from_pretrained('openai/whisper-small')"
@@ -234,6 +259,52 @@ def _whisper_web_onnx_config_class():
             return {}
 
     return WhisperWebOnnxConfig
+
+
+def _web_model_card(repo: str) -> str:
+    demo = "https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo"
+    source = "https://github.com/Abolfazlrwm/sokhan"
+    return f"""---
+language: fa
+tags:
+- whisper
+- persian
+- speech-recognition
+- onnx
+- transformers.js
+- sokhan
+library_name: transformers.js
+pipeline_tag: automatic-speech-recognition
+---
+
+# Sokhan — whisper-small-fa (browser ONNX build)
+
+The browser build of Sokhan's fine-tuned Whisper for Persian: a whisper-small
+with a LoRA adapter trained on Common Voice fa clips, merged and exported to
+ONNX (encoder + KV-cache decoder, int8-quantized decoder) so
+[transformers.js](https://huggingface.co/docs/transformers.js) can run it
+entirely in the browser — no server, no upload of your audio.
+
+Measured on the repo's reproducible Common Voice fa fixture: WER 66.2% vs
+70.0% for the untuned whisper-small under the same v3 decode stack
+([benchmarks](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks)).
+
+Try it in the [Sokhan web demo]({demo}) — the page offers this model
+automatically once this repo exists.
+
+- Engine (self-hosted, CTranslate2): [`Abol0pati/whisper-small-fa-sokhan`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan)
+- Merged transformers checkpoint: [`Abol0pati/whisper-small-fa-sokhan-weights`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan-weights)
+- Produced by [`training/export_web_onnx.py`]({source}/blob/main/training/export_web_onnx.py)
+
+## Usage (transformers.js v2+)
+
+```js
+import {{ pipeline }} from "@huggingface/transformers";
+const asr = await pipeline("automatic-speech-recognition",
+  "{repo}", {{ dtype: "q8" }});
+const out = await asr(audio, {{ language: "fa", task: "transcribe" }});
+```
+"""
 
 
 def export_onnx(model_dir: Path, onnx_dir: Path) -> None:
@@ -369,7 +440,8 @@ def main() -> int:
     ap.add_argument("--adapter", default=None,
                     help="PEFT LoRA adapter (local dir or Hub repo with adapter_config.json)")
     ap.add_argument("--merged", default=None,
-                    help="already-merged transformers checkpoint folder (skips the merge)")
+                    help="already-merged transformers checkpoint folder or Hub repo id "
+                         "(skips the merge)")
     ap.add_argument("--repo", default="Abol0pati/whisper-small-fa-sokhan-web",
                     help="target Hub repo for the finished ONNX model")
     ap.add_argument("--push", action="store_true", help="upload the finished repo to the Hub")
