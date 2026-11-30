@@ -126,7 +126,6 @@ async function pick(storedPick, hasGpu, hubHasFinetuned) {
   el.options = [
     { value: "onnx-community/whisper-large-v3-turbo" },
     { value: "Xenova/whisper-small" },
-    { value: "Abol0pati/whisper-small-fa-sokhan-web" },
     { value: "Xenova/whisper-base" },
   ];
   globalThis.__els["model-hint"].textContent = "";
@@ -181,15 +180,13 @@ globalThis.__fetchReply = { ok: false };
 r = await pick(null, false, false);
 assert.strictEqual(r.value, "Xenova/whisper-small", "probe 404 -> small default");
 
-// ---- 3. the fine-tuned ONNX option is wired end to end ----
+// ---- 3b. the worker profile + the change listener ----
 const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
-assert.ok(INDEX_HTML.includes('value="' + FINETUNED + '"'),
-  "index.html lists the fine-tuned repo as an <option>");
 assert.ok(WORKER_SOURCE.includes('"' + FINETUNED + '"'),
   "worker.js carries the fine-tuned load profile");
-r = await pick(FINETUNED, false);
-assert.strictEqual(r.value, FINETUNED,
-  "stored fine-tuned pick restores on a WebGPU-less browser");
+assert.ok(!INDEX_HTML.includes('value="' + FINETUNED + '"'),
+  "index.html stays dynamic: the fine-tuned option is injected by demo.js "
+  + "after the Hub probe succeeds, never shipped as a static option");
 
 // change listener persists the pick and clears the hint
 let persisted = null;
