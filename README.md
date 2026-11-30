@@ -52,6 +52,19 @@ headless browser (3.5 s clip, 5.0 s on-device):
 If Sokhan is useful to you, the star button helps other Persian speakers
 find it.
 
+## Demos
+
+Three live ways to try it, from zero-install to production:
+
+| Demo | Where it runs | Best for |
+| --- | --- | --- |
+| [Browser demo (free HF Space)](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) | the visitor's browser — transformers.js, WebGPU/WASM, nothing uploaded | a 30-second try-out: mic or file, three bundled Common Voice (fa) samples with human-verified references and a live per-run WER, TXT/SRT download; auto-picks the best engine the browser supports (turbo on WebGPU) |
+| [Fine-tuned A/B app](space/gradio/) | your server — faster-whisper CPU int8 | one clip through the fine-tuned and the untuned baseline side by side, with the production Persian post-processing (orthography polish + punctuation) and SRT download |
+| Full stack | your server — `docker compose -f deploy/docker-compose.yml up` | the real product: OpenAI-compatible API, dashboard, quotas, webhooks, Telegram bot |
+
+A one-page landing site with the measured numbers lives at
+[abolfazlrwm.github.io/sokhan](https://abolfazlrwm.github.io/sokhan/).
+
 ## Why
 
 Most speech-to-text tooling treats Persian as an afterthought. Sokhan is

@@ -44,10 +44,12 @@ const MODEL_PROFILES = {
     webgpu: { encoder_model: "fp16", decoder_model_merged: "q4" },
     webgpuFallback: { encoder_model: "fp32", decoder_model_merged: "q4" },
   },
-  // The fine-tuned Sokhan checkpoint ships as an int8 ONNX build from
-  // training/export_web_onnx.py: the repo carries fp32 and _quantized (q8)
-  // files only, so WebGPU pairs the fp32 encoder with a q8 decoder — a q4
-  // request would 404 against files that do not exist there.
+  // The Sokhan fine-tune export (notebook cell 11 -> training/export_web_onnx.py)
+  // ships a fp32 encoder plus q8-quantized decoder only — there is no q4
+  // file — so its WebGPU profile must pin q8 or the default q4 pick would
+  // 404 at load time. The UI only offers this repo once it actually exists
+  // on the Hub (demo.js probes config.json), so an unpublished repo never
+  // surfaces as a broken option.
   "Abol0pati/whisper-small-fa-sokhan-web": {
     webgpu: { encoder_model: "fp32", decoder_model_merged: "q8" },
     webgpuFallback: { encoder_model: "fp32", decoder_model_merged: "q8" },
