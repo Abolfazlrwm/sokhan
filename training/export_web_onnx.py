@@ -433,8 +433,19 @@ def push(repo: str, onnx_dir: Path) -> None:
 
     print(f"[4/4] uploading to {repo}")
     api = HfApi(token=None)  # token comes from HF_TOKEN env / cached login
-    api.create_repo(repo, repo_type="model", exist_ok=True)
+    api.create_repo(repo, repo_type="model", private=False, exist_ok=True)
     api.upload_folder(folder_path=str(onnx_dir), repo_id=repo, repo_type="model")
+    # the browser demo probes config.json anonymously, so a private repo
+    # never surfaces in the model picker. create_repo(exist_ok=True) does
+    # not flip an already-private repo (and accounts with "new repos
+    # private by default" silently produce one), so force the visibility
+    # here instead of trusting the create call.
+    try:
+        api.update_repo_settings(repo_id=repo, repo_type="model", private=False)
+        print("repo is public — the demo picker can probe it")
+    except Exception as err:  # visibility flip is best-effort; say how to fix
+        print(f"warning: could not set public visibility ({err}) — open "
+              f"https://huggingface.co/{repo}/settings and set it to Public")
 
 
 def main() -> int:
