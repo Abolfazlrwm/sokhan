@@ -69,6 +69,13 @@ def parse_args() -> argparse.Namespace:
         help="continue from the last checkpoint saved in --output "
         "(free-GPU sessions can be preempted mid-run)",
     )
+    parser.add_argument(
+        "--no-tqdm",
+        action="store_true",
+        help="disable progress bars and print log dicts every 50 steps "
+        "instead (use when the run is detached in the background and "
+        "its stdout goes to a log file)",
+    )
     return parser.parse_args()
 
 
@@ -184,6 +191,7 @@ def main() -> int:
         predict_with_generate=True,
         fp16=torch.cuda.is_available(),
         report_to=[],
+        disable_tqdm=args.no_tqdm,
     )
     trainer = Seq2SeqTrainer(
         model=model,

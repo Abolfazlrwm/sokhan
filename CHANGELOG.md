@@ -93,6 +93,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Changed
 
+- **The Colab training cell is now interrupt-proof.** Cell 6 launches
+  `train_whisper_lora.py` as a detached background process
+  (`start_new_session=True`) writing to
+  `training/runs/whisper-small-fa-lora/train.log`: pressing the stop
+  button, a stray ^C, or any cell interruption no longer kills a run —
+  only recycling the whole VM does. A new cell 6b is a non-blocking
+  status probe (safe to re-run any time) that tails the log, reports
+  eval WER so far, and says when to move to the conversion cell. The
+  script gains a `--no-tqdm` flag (log dicts every 50 steps instead of
+  bars, for clean log-file output), and cell 7 passes `--force` to the
+  CT2 converter so an interrupted conversion can simply be re-run
+  instead of failing on the leftover output folder. The launcher
+  refuses duplicate runs (live-pid marker), skips relaunching an
+  already-finished run, and says which cell to run when the manifest
+  is missing. All seven launcher/status paths are covered by a local
+  fake-process test.
+
 - **The tiny fine-tune is re-measured under the v3 stack** (12-clip
   fixture, CPU int8): `Abol0pati/whisper-tiny-fa-sokhan` moves from
   103.7% (v1 harness) to **95.0% WER / 38.8% CER** — the VAD + drift
