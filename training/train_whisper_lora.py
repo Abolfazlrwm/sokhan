@@ -149,8 +149,16 @@ def main() -> int:
             "labels": labels.input_ids[0],
         }
 
+    # The feature pass is silent under TQDM_DISABLE (background launcher);
+    # without these lines the log freezes after "trainable params" and looks
+    # hung even though thousands of clips are being decoded.
+    print(
+        f"preparing features: {len(train_rows)} train + {len(eval_rows)} eval "
+        "clips — nothing prints here for a few minutes, that is normal"
+    )
     train_dataset = Dataset.from_list(train_rows).map(to_features, remove_columns=["audio", "text"])
     eval_dataset = Dataset.from_list(eval_rows).map(to_features, remove_columns=["audio", "text"])
+    print("features ready — training loop starts now (first loss line at step 50)")
 
     def collate(batch: list[dict]) -> dict:
         # Dataset.map round-trips tensors through Arrow, so features arrive
