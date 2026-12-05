@@ -3,7 +3,7 @@
 **فارسی** | [English](README.md)
 
 <div align="center">
-  <img src="docs/assets/banner.png" alt="سخن — گفتار به متنِ فارسی" width="100%">
+  <img src="docs/assets/banner.svg" alt="سخن — گفتار به متنِ فارسی" width="100%">
 </div>
 
 [![CI](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml)
