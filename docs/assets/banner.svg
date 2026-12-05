@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="460" viewBox="0 0 1600 460" role="img" aria-labelledby="title desc">
+  <title id="title">Sokhan — Persian-first speech to text</title>
+  <desc id="desc">A restrained dark navy product banner with the Sokhan wordmark, an audio waveform and the correct PolyForm Noncommercial license label.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#111b31"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset=".55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#0f766e" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#0f766e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="460" rx="28" fill="url(#bg)"/>
+  <ellipse cx="820" cy="210" rx="650" ry="260" fill="url(#glow)"/>
+  <g opacity=".72" fill="url(#wave)">
+    <rect x="112" y="214" width="8" height="32" rx="4"/><rect x="132" y="198" width="8" height="64" rx="4"/>
+    <rect x="152" y="180" width="8" height="100" rx="4"/><rect x="172" y="194" width="8" height="72" rx="4"/>
+    <rect x="192" y="208" width="8" height="44" rx="4"/><rect x="212" y="188" width="8" height="84" rx="4"/>
+    <rect x="232" y="166" width="8" height="128" rx="4"/><rect x="252" y="184" width="8" height="92" rx="4"/>
+    <rect x="272" y="202" width="8" height="56" rx="4"/><rect x="292" y="190" width="8" height="80" rx="4"/>
+    <rect x="312" y="154" width="8" height="152" rx="4"/><rect x="332" y="176" width="8" height="108" rx="4"/>
+    <rect x="352" y="196" width="8" height="68" rx="4"/><rect x="372" y="208" width="8" height="44" rx="4"/>
+    <rect x="392" y="182" width="8" height="96" rx="4"/><rect x="412" y="162" width="8" height="136" rx="4"/>
+    <rect x="432" y="190" width="8" height="80" rx="4"/><rect x="452" y="204" width="8" height="52" rx="4"/>
+    <rect x="472" y="180" width="8" height="100" rx="4"/><rect x="492" y="150" width="8" height="160" rx="4"/>
+    <rect x="512" y="174" width="8" height="112" rx="4"/><rect x="532" y="196" width="8" height="68" rx="4"/>
+    <rect x="552" y="208" width="8" height="44" rx="4"/><rect x="572" y="184" width="8" height="92" rx="4"/>
+    <rect x="592" y="160" width="8" height="140" rx="4"/><rect x="612" y="190" width="8" height="80" rx="4"/>
+    <rect x="632" y="204" width="8" height="52" rx="4"/><rect x="652" y="188" width="8" height="84" rx="4"/>
+    <rect x="672" y="172" width="8" height="116" rx="4"/><rect x="692" y="202" width="8" height="56" rx="4"/>
+    <rect x="712" y="214" width="8" height="32" rx="4"/><rect x="732" y="194" width="8" height="72" rx="4"/>
+    <rect x="752" y="180" width="8" height="100" rx="4"/><rect x="772" y="202" width="8" height="56" rx="4"/>
+    <rect x="792" y="210" width="8" height="40" rx="4"/><rect x="812" y="186" width="8" height="88" rx="4"/>
+    <rect x="832" y="164" width="8" height="132" rx="4"/><rect x="852" y="188" width="8" height="84" rx="4"/>
+    <rect x="872" y="206" width="8" height="48" rx="4"/><rect x="892" y="180" width="8" height="100" rx="4"/>
+    <rect x="912" y="152" width="8" height="156" rx="4"/><rect x="932" y="176" width="8" height="108" rx="4"/>
+    <rect x="952" y="196" width="8" height="68" rx="4"/><rect x="972" y="210" width="8" height="40" rx="4"/>
+    <rect x="992" y="184" width="8" height="92" rx="4"/><rect x="1012" y="164" width="8" height="132" rx="4"/>
+    <rect x="1032" y="190" width="8" height="80" rx="4"/><rect x="1052" y="206" width="8" height="48" rx="4"/>
+    <rect x="1072" y="180" width="8" height="100" rx="4"/><rect x="1092" y="158" width="8" height="144" rx="4"/>
+    <rect x="1112" y="182" width="8" height="96" rx="4"/><rect x="1132" y="202" width="8" height="56" rx="4"/>
+    <rect x="1152" y="188" width="8" height="84" rx="4"/><rect x="1172" y="166" width="8" height="128" rx="4"/>
+    <rect x="1192" y="190" width="8" height="80" rx="4"/><rect x="1212" y="206" width="8" height="48" rx="4"/>
+    <rect x="1232" y="182" width="8" height="96" rx="4"/><rect x="1252" y="160" width="8" height="140" rx="4"/>
+    <rect x="1272" y="184" width="8" height="92" rx="4"/><rect x="1292" y="202" width="8" height="56" rx="4"/>
+    <rect x="1312" y="190" width="8" height="80" rx="4"/><rect x="1332" y="172" width="8" height="116" rx="4"/>
+    <rect x="1352" y="194" width="8" height="72" rx="4"/><rect x="1372" y="208" width="8" height="44" rx="4"/>
+    <rect x="1392" y="186" width="8" height="88" rx="4"/><rect x="1412" y="202" width="8" height="56" rx="4"/>
+    <rect x="1432" y="214" width="8" height="32" rx="4"/>
+  </g>
+  <rect x="84" y="62" width="330" height="38" rx="19" fill="#13243a" stroke="#28506a"/>
+  <text x="249" y="87" fill="#5eead4" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="2" text-anchor="middle">SOURCE-AVAILABLE</text>
+  <text x="800" y="154" fill="#f8fafc" font-family="Vazirmatn,Tahoma,sans-serif" font-size="92" font-weight="700" text-anchor="middle" direction="rtl">سخن</text>
+  <text x="800" y="338" fill="#e2e8f0" font-family="Vazirmatn,Tahoma,sans-serif" font-size="38" font-weight="600" text-anchor="middle" direction="rtl">تبدیل گفتار فارسی به متن — روی سرور خودت</text>
+  <text x="800" y="390" fill="#94a3b8" font-family="Inter,Arial,sans-serif" font-size="19" letter-spacing="1.4" text-anchor="middle">FASTAPI · FASTER-WHISPER · NEXT.JS · CELERY</text>
+  <text x="1510" y="435" fill="#64748b" font-family="Inter,Arial,sans-serif" font-size="13" text-anchor="end">POLYFORM NONCOMMERCIAL 1.0.0</text>
+</svg>
