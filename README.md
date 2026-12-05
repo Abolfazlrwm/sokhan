@@ -346,26 +346,24 @@ explicit instead of implied:
 
 ## Roadmap
 
-- ~~Real speaker diarization behind an environment flag~~ — shipped in v1.1.0
-  (`DIARIZATION_ENGINE=energy|pyannote`, see ADR 0004)
-- Persian Whisper fine-tune — the first **GPU-scale** run is measured and
-  published (v1.2.0): fixture WER 80.5% → 79.3% with only 500 training
-  clips ([training/](training/README.md)); next step is the same notebook
-  at `MAX_SAMPLES = 0` (full 10-hour manifest, ~2 h on a free T4,
-  [docs/free-gpu.md](docs/free-gpu.md))
-- ~~Streaming chunk decode to cut worker memory for long recordings~~ —
-  shipped in v1.3.0 (`STREAMING_DECODE`, default on): peak RAM is bounded
-  for multi-hour recordings, measured 4.1× lower on a 30-minute file
-- ~~Persian punctuation restoration post-pass~~ — shipped: a deterministic
-  rule-based pass (`PUNCTUATION_ENABLED`), no LLM dependency; segments also
-  carry the model's confidence with review flags in exports and the dashboard
-- ~~Webhooks/notifications when a job finishes~~ — shipped: the Telegram bot
-  completion notifier (persisted across restarts) and signed HTTP webhooks
-  for external callers (`callback_url` on `POST /jobs`,
-  `X-Sokhan-Signature`), both in v1.3.0
+The active, versioned roadmap and acceptance criteria live in
+[docs/ROADMAP.md](docs/ROADMAP.md). Current priorities:
 
-Full versioned roadmap with acceptance criteria (and the measurement-first
-rule everything is held to): [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Scale the Persian fine-tune.** The 500-clip LoRA checkpoint now measures
+  66.2% WER under the v3 decode stack, 3.8 points ahead of untuned
+  `small`. The next run uses the full 10-hour manifest and should be
+  evaluated on a larger speaker-disjoint hold-out
+  ([training/](training/README.md)).
+- **Publish the fine-tuned browser model.** The ONNX export path is ready;
+  publishing the model to Hugging Face activates its option in the browser
+  demo's model picker ([training/export_web_onnx.py](training/export_web_onnx.py)).
+- **Expand the benchmark fixture.** The current fixed fixture has 12 clips;
+  the target is a larger set with human-verified references, so small WER
+  differences become more reliable
+  ([issue #29](https://github.com/Abolfazlrwm/sokhan/issues/29)).
+
+Shipped work, acceptance criteria and status for every item are tracked in
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
