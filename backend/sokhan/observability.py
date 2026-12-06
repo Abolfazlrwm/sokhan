@@ -151,9 +151,8 @@ class DatabaseCollector(Collector):
         )
         users = GaugeMetricFamily("sokhan_users", "Registered accounts.")
         with session_scope() as session:
-            counts = dict(
-                session.execute(select(Job.status, func.count()).group_by(Job.status)).all()
-            )
+            rows = session.execute(select(Job.status, func.count()).group_by(Job.status)).all()
+            counts: dict[str, int] = {status: int(count) for status, count in rows}
             for status in JobStatus:
                 jobs.add_metric([status.value], float(counts.get(status.value, 0)))
             first_queued = session.scalar(

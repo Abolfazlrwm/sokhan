@@ -26,6 +26,17 @@ from sokhan.models import User  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 
+def _join_inline_job_threads(timeout_seconds: float = 15.0) -> None:
+    """Let inline jobs started by this test finish before its DB goes away."""
+    import threading
+    import time
+
+    deadline = time.monotonic() + timeout_seconds
+    for thread in threading.enumerate():
+        if thread.name.startswith("sokhan-job-") and thread.is_alive():
+            thread.join(max(0.0, deadline - time.monotonic()))
+
+
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
@@ -46,12 +57,21 @@ def app(tmp_path, monkeypatch):
     if test_database_url:
         engine = db.configure(test_database_url)
         with engine.begin() as connection:
+            # A connection left behind by an earlier test (an inline job
+            # thread that outlived it) would deadlock with the schema drop.
+            connection.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                )
+            )
             connection.execute(text("DROP SCHEMA public CASCADE"))
             connection.execute(text("CREATE SCHEMA public"))
     else:
         db.configure(f"sqlite:///{tmp_path / 'test.sqlite3'}")
     db.create_all()
     yield create_app()
+    _join_inline_job_threads()
     if db._engine is not None:
         db._engine.dispose()
     db.reset()
