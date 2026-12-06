@@ -19,6 +19,12 @@ from sokhan.api.body_limit import MULTIPART_OVERHEAD_BYTES, BodySizeLimitMiddlew
 from sokhan.config import get_settings
 from sokhan.core.audio import StorageUnavailableError, audio_dir
 from sokhan.db import configure, create_all, get_engine
+from sokhan.observability import (
+    Metrics,
+    RequestContextMiddleware,
+    configure_logging,
+    metrics_router,
+)
 
 logger = logging.getLogger("sokhan")
 
@@ -39,6 +45,10 @@ def _require_current_schema() -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_level, settings.log_format)
+    metrics = (
+        Metrics(__version__, settings.whisper_model_size) if settings.metrics_enabled else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -97,7 +107,11 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
+    # Outermost: every response (errors and CORS preflights included) carries
+    # the request id, and latency covers the whole stack.
+    app.add_middleware(RequestContextMiddleware, metrics=metrics, access_log=settings.access_log)
 
     from sokhan.api import routes_admin, routes_auth, routes_jobs, routes_misc, routes_openai
 
@@ -106,6 +120,8 @@ def create_app() -> FastAPI:
     app.include_router(routes_misc.router)
     app.include_router(routes_openai.router)
     app.include_router(routes_admin.router)
+    if metrics is not None:
+        app.include_router(metrics_router(metrics, settings.metrics_token))
 
     @app.exception_handler(StorageUnavailableError)
     async def storage_unavailable(request: Request, exc: StorageUnavailableError) -> JSONResponse:

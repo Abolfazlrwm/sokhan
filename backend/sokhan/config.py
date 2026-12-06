@@ -136,6 +136,15 @@ class Settings(BaseSettings):
     # share the volume). Changing it signs every browser out of "trusted".
     device_cookie_secret: str = ""
 
+    # Observability (see sokhan.observability): log level and format
+    # ("text" or "json"), one structured access line per request, and an
+    # opt-in Prometheus endpoint with an optional bearer token.
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    access_log: bool = False
+    metrics_enabled: bool = False
+    metrics_token: str = ""
+
     login_max_failures: int = 10
     login_failure_window_seconds: int = 900
 

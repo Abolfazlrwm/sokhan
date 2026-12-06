@@ -60,6 +60,33 @@ def app(tmp_path, monkeypatch):
 
 
 @pytest.fixture()
+def app_factory(app, monkeypatch):
+    """Build another app on the same test database with extra settings."""
+    from sokhan.config import get_settings
+
+    def _build(**env):
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        get_settings.cache_clear()
+        return create_app()
+
+    return _build
+
+
+@pytest.fixture()
+def auth_headers_for():
+    """Register a fresh account through the API and return bearer headers."""
+
+    def _register(client, email="metrics@example.com"):
+        body = client.post(
+            "/auth/register", json={"email": email, "password": "parool-1234"}
+        ).json()
+        return {"Authorization": f"Bearer {body['api_token']}"}
+
+    return _register
+
+
+@pytest.fixture()
 def client(app):
     with TestClient(app) as test_client:
         yield test_client
