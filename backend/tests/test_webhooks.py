@@ -394,3 +394,35 @@ def test_delivery_refuses_hosts_that_resolve_privately(monkeypatch):
     with pytest.raises(urllib.error.URLError) as caught:
         webhooks._default_post("http://hooks.example/sokhan", b"{}", {}, 1.0)
     assert isinstance(caught.value.reason, webhooks.BlockedTargetError)
+
+
+def test_events_carry_a_delivery_id_in_body_and_header(monkeypatch):
+    """Receivers dedupe on a per-event id that retries keep (audit SEC-11)."""
+    from types import SimpleNamespace
+
+    sent = []
+
+    def flaky(url, body, headers, timeout):
+        sent.append((json.loads(body), headers))
+        if len(sent) == 1:
+            raise OSError("first attempt fails")
+
+    monkeypatch.setattr(webhooks, "_default_post", flaky)
+    monkeypatch.setattr(webhooks.time, "sleep", lambda seconds: None)
+    job = SimpleNamespace(
+        id="j1",
+        status="completed",
+        language="fa",
+        duration_seconds=1.0,
+        text="سلام",
+        completed_at=None,
+        callback_url="https://hooks.example/x",
+    )
+    first = webhooks.build_payload(job, "job.completed")
+    second = webhooks.build_payload(job, "job.completed")
+    assert first["delivery_id"] != second["delivery_id"]
+    assert webhooks.fire_job_callback(first) is True
+    assert len(sent) == 2
+    ids = {body["delivery_id"] for body, _ in sent}
+    assert ids == {first["delivery_id"]}
+    assert all(headers["X-Sokhan-Delivery"] == first["delivery_id"] for _, headers in sent)
