@@ -19,11 +19,11 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(feat|fix|docs|chore|ci|refactor|test|perf|build|revert)(\([a-z0-9._/-]+\))?!?: .+'
+          pattern='^(feat|fix|docs|chore|ci|refactor|test|perf|build|revert|style|security)(\([a-z0-9._/-]+\))?!?: .+'
           if [[ ! "$TITLE" =~ $pattern ]]; then
             echo "PR title does not follow Conventional Commits: $TITLE"
             echo "Expected: <type>(<optional scope>): <description>"
-            echo "Types: feat fix docs chore ci refactor test perf build revert"
+            echo "Types: feat fix docs chore ci refactor test perf build revert style security"
             exit 1
           fi
           echo "OK: $TITLE"
