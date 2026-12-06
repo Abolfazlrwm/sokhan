@@ -3,16 +3,18 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
-import { ArrowRight, Check, Copy, Download, FileText, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Copy, Download, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   ApiError,
   deleteJob,
   downloadTranscript,
   getJob,
+  retryJob,
   type JobDetail,
   type TranscriptFormat,
 } from "@/lib/api";
+import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
 
@@ -80,6 +82,10 @@ export default function JobDetailPage() {
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  // Bumped after a successful retry so the polling effect starts again.
+  const [pollRound, setPollRound] = useState(0);
 
   useRequireSignIn();
 
@@ -117,7 +123,7 @@ export default function JobDetailPage() {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [jobId, router, te]);
+  }, [jobId, router, te, pollRound]);
 
   async function handleDownload(format: TranscriptFormat) {
     setPendingFormat(format);
@@ -148,6 +154,28 @@ export default function JobDetailPage() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setDownloadError(t("copyFailed"));
+    }
+  }
+
+  async function handleRetry() {
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      await retryJob(jobId);
+      setJob((current) =>
+        current ? { ...current, status: "queued", progress: 0, error: null } : current,
+      );
+      setPollRound((round) => round + 1);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 402) {
+        setRetryError(planLimitMessage(error, te, new Intl.NumberFormat(locale)));
+      } else if (error instanceof ApiError && error.status === 410) {
+        setRetryError(t("retryGone"));
+      } else {
+        setRetryError(t("retryError"));
+      }
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -295,7 +323,23 @@ export default function JobDetailPage() {
               <h2 className="font-bold text-red-900">{t("failedTitle")}</h2>
               <p className="mt-1.5 text-sm leading-7 text-red-800">{t("failedDesc")}</p>
               {job.error ? (
-                <p className="mt-3 text-xs leading-6 text-red-700/80">{job.error}</p>
+                <p dir="auto" className="mt-3 text-xs leading-6 text-red-700/80">
+                  {job.error}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleRetry}
+                disabled={retrying}
+                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                {retrying ? t("retryPending") : t("retry")}
+              </button>
+              {retryError ? (
+                <p role="alert" className="mt-3 text-sm text-red-800">
+                  {retryError}
+                </p>
               ) : null}
             </div>
           ) : null}

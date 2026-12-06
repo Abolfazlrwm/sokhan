@@ -96,7 +96,8 @@
     "quotaLine": "{plan} plan — {remaining} of {limit} minutes left this month; max {maxFile} minutes per file.",
     "quotaEmpty": "This month's quota is used up. Upgrade your plan for more minutes.",
     "planFree": "Free",
-    "planPro": "Pro"
+    "planPro": "Pro",
+    "quotaReserved": "({reserved} minutes are held for jobs that are queued or still running.)"
   },
   "jobs": {
     "title": "Archive",
@@ -147,7 +148,11 @@
     "deleteJob": "Delete",
     "deletePending": "Deleting…",
     "deleteConfirm": "This transcription and its audio will be deleted permanently. Are you sure?",
-    "deleteError": "Delete failed. Please try again."
+    "deleteError": "Delete failed. Please try again.",
+    "retry": "Try again",
+    "retryPending": "Re-queueing…",
+    "retryError": "Couldn't queue the job again. Please try later.",
+    "retryGone": "The audio for this job is no longer stored on the server. Please upload it again."
   },
   "errors": {
     "invalidCredentials": "The email or password is incorrect.",
@@ -163,6 +168,7 @@
     "network": "Couldn't reach the server. Check your connection and try again.",
     "generic": "Something went wrong. Please try again.",
     "notFound": "Nothing was found.",
-    "fileTooLong": "This file is longer than your plan allows — at most {max} minutes per file. Upgrade to Pro for longer recordings."
+    "fileTooLong": "This file is longer than your plan allows — at most {max} minutes per file. Upgrade to Pro for longer recordings.",
+    "quotaNotEnough": "This file needs {needed} minutes, but only {remaining} minutes are left this month (counting queued jobs). Send a shorter file or upgrade your plan."
   }
 }

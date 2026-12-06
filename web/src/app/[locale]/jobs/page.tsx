@@ -73,7 +73,7 @@ export default function JobsPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, refreshTick]);
+  }, [query, refreshTick, te]);
 
   const hasRunningJobs =
     items?.some((job) => job.status === "queued" || job.status === "processing") ?? false;

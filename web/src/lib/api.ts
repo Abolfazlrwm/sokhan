@@ -38,6 +38,8 @@ export interface QuotaInfo {
   max_file_minutes: number;
   limit_minutes: number;
   used_minutes: number;
+  /** Minutes held by queued/processing jobs; already excluded from remaining. */
+  reserved_minutes?: number;
   remaining_minutes: number;
   month: string;
 }
@@ -314,6 +316,14 @@ export async function listJobs(): Promise<JobListResponse> {
 
 export async function getJob(id: string): Promise<JobDetail> {
   return requestJson(`/jobs/${encodeURIComponent(id)}`, { authenticated: true });
+}
+
+/** Queue a failed job again on its stored audio (no re-upload). */
+export async function retryJob(id: string): Promise<UploadResult> {
+  return requestJson(`/jobs/${encodeURIComponent(id)}/retry`, {
+    method: "POST",
+    authenticated: true,
+  });
 }
 
 export async function searchJobs(query: string): Promise<JobListResponse> {

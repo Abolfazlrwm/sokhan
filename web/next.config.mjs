@@ -7,9 +7,55 @@ import createNextIntlPlugin from "next-intl/plugin";
 // in-network address, `next dev` defaults to a local API.
 const apiProxyTarget = (process.env.API_PROXY_TARGET || "http://localhost:8000").replace(/\/$/, "");
 
+// An API on its own origin (NEXT_PUBLIC_API_BASE) must be reachable from
+// fetch(); the default same-origin /api proxy needs nothing extra.
+function apiOrigin() {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_BASE || "").origin;
+  } catch {
+    return "";
+  }
+}
+
+// Security headers for every page (audit SEC-05). Next.js hydration and the
+// pre-paint theme script are inline, so scripts allow 'unsafe-inline' (no
+// nonce plumbing, which would force dynamic rendering of every page); the
+// policy still pins every fetch, frame, form and plugin to this origin.
+// `next dev` additionally needs eval for fast refresh.
+const isDev = process.env.NODE_ENV !== "production";
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "media-src 'self' blob:",
+  `connect-src 'self' ${apiOrigin()}${isDev ? " ws:" : ""}`.trim(),
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // The recorder on the upload page needs the microphone; nothing else does.
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
+  },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiProxyTarget}/:path*` }];
   },
