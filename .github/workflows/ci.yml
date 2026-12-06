@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
         env:
           POSTGRES_USER: sokhan
           POSTGRES_PASSWORD: sokhan-ci
@@ -128,6 +128,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate compose file
         run: POSTGRES_PASSWORD=ci-placeholder docker compose -f deploy/docker-compose.yml config -q
+
+      # The web image is otherwise only built after merge (docker.yml); build
+      # it on every PR so a broken Dockerfile or base-image digest fails here.
+      - name: Build the web image
+        run: docker build --pull -t sokhan-web:ci web
 
       # Real integration smoke: bring up the actual stack the self-hoster
       # runs (postgres + redis + api), wait for /healthz, and assert the

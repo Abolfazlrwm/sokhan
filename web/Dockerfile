@@ -1,4 +1,5 @@
-FROM node:22-alpine AS build
+# Pinned by digest (refreshed weekly by Dependabot); tag kept for readability.
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -16,7 +17,7 @@ ENV API_PROXY_TARGET=$API_PROXY_TARGET
 
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
 WORKDIR /app
 # HOSTNAME: Docker sets it to the container id, and the standalone server
 # binds to it - pin 0.0.0.0 so the port (and the health check) answer on
