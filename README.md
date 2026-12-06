@@ -198,6 +198,12 @@ docker compose -f deploy/docker-compose.yml run --rm api \
 
 Back up the `postgres-data` volume before upgrading across releases.
 
+Running it for real — TLS, readiness and Prometheus metrics, scaling
+workers, backups, retention and the `sokhan` operator CLI — is covered in
+[docs/deployment.md](docs/deployment.md); symptoms and fixes are in
+[docs/troubleshooting.md](docs/troubleshooting.md). Contributors: `make
+help` lists the lint/type/test/E2E targets CI runs.
+
 ### Prebuilt images (skip the build)
 
 Every push to `main` and every tagged release publishes images to GHCR via

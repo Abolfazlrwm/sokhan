@@ -202,6 +202,12 @@ docker compose -f deploy/docker-compose.yml run --rm api \
 
 پیش از ارتقا بین نسخه‌ها از ولوم `postgres-data` نسخهٔ پشتیبان بگیرید.
 
+راه‌اندازی جدی — TLS، پروب آمادگی و متریک‌های Prometheus، افزایش ورکرها،
+پشتیبان‌گیری، سیاست نگهداری صدا و ابزار خط فرمان `sokhan` — در
+[docs/deployment.md](docs/deployment.md) آمده و نشانه‌ها و راه‌حل مشکلات در
+[docs/troubleshooting.md](docs/troubleshooting.md). برای مشارکت‌کنندگان،
+`make help` همهٔ هدف‌های lint/نوع/تست/E2E را که CI اجرا می‌کند نشان می‌دهد.
+
 ### ایمیج‌های از پیش ساخته‌شده (بدون build)
 
 هر پوش به `main` و هر تگ نسخه، ایمیج‌ها را با ورک‌فلو `docker.yml` روی

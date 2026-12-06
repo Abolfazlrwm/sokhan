@@ -1,0 +1,22 @@
+# Troubleshooting
+
+Symptoms, the likely cause and the fix. Most answers start with
+`GET /readyz` (which dependency is down) and the API/worker logs (`make
+logs`); quote the `X-Request-ID` of a failing response to find its log lines.
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Uploads answer **503 "upload storage is unavailable"** | `DATA_DIR` is not writable (root-owned volume, full disk) | `chown -R 1000:1000` the volume, free disk space; `/readyz` shows `storage: unavailable` until fixed |
+| API exits at startup with **"database schema is at revision …"** | `AUTO_MIGRATE=false` and the schema is older than the release | run `sokhan migrate` (or `make migrate`), or set `AUTO_MIGRATE=true` |
+| **"refusing to guess its schema"** at startup | the database holds some Sokhan-like tables but not a complete schema | point `DATABASE_URL` at the right database; restore from backup if tables were dropped by hand |
+| Jobs stay **queued** | no worker running, or Redis lost its queue on restart | `docker compose ps worker`; queued jobs are re-enqueued when a worker starts, or run `sokhan recover-jobs` |
+| A job stays **processing** after a crash | the worker died mid-job | it is taken over automatically once its heartbeat is older than `JOB_STALE_SECONDS` (default 30 min) |
+| Job failed with **"the worker stopped repeatedly…"** | the file kills the worker (usually out of memory) | give the worker more RAM, use a smaller `WHISPER_MODEL_SIZE`, or split the recording |
+| Job failed with **`file_too_long`** | the audio is longer than its metadata claimed and exceeds the plan | upload the real file length; pro plans allow longer files |
+| Upload answers **402 `quota_exceeded`** with minutes remaining | queued/running jobs reserve their minutes; the new file does not fit | wait for running jobs, or grant a plan via the admin API |
+| **429** on sign-in from a new browser | too many failed attempts for that email from untrusted devices | wait `LOGIN_FAILURE_WINDOW_SECONDS`; browsers that signed in before are not blocked |
+| Telegram bot says the file is **over 20 MB** | Telegram's Bot API download limit | upload through the dashboard instead |
+| Dashboard cannot reach a separately hosted API | CSP `connect-src` and CORS only allow the configured origins | build the web image with `NEXT_PUBLIC_API_BASE` set and list the dashboard in `SOKHAN_CORS_ORIGINS` |
+| Retry answers **410** | the recording was removed (deleted job or `AUDIO_RETENTION_DAYS`) | upload the file again |
+| `/metrics` answers **404** / **401** | metrics are off by default / a token is set | `METRICS_ENABLED=true`; send `Authorization: Bearer $METRICS_TOKEN` |
+| WER differs between two benchmark runs | the fixture is 12 clips; small differences are noise | compare with `benchmarks/stats.py --compare`; an interval containing 0 is inconclusive |

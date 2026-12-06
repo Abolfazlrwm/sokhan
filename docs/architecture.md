@@ -141,6 +141,30 @@ Rejections are transparent, not silent: the dashboard and the bot
 surface the same 402 codes (the bot checks a voice's length against the
 caller's plan before upload and answers `/quota` with live numbers).
 
+## Reliability and operations (1.6–1.7)
+
+- **Schema.** Alembic migrations ship inside the package and run at API
+  startup under a Postgres advisory lock; databases created by the pre-1.6
+  `create_all()` bootstrap are dated by their columns, stamped and upgraded
+  (`sokhan/migrate.py`).
+- **Jobs.** A job is claimed with a compare-and-set `UPDATE`, refreshes a
+  heartbeat with every progress write and is taken over once the heartbeat
+  is stale; Celery acknowledges late and redelivers on worker loss, and an
+  attempt cap fails files that crash workers (`worker/pipeline.py`,
+  `worker/tasks.py`). Queued minutes are reserved against the monthly
+  allowance until the job finishes (`core/quota.py`).
+- **Limits.** Uploads stream to disk under `MAX_UPLOAD_MB`; the worker
+  re-checks the decoded length against the plan, since container metadata
+  is uploader-controlled.
+- **Observability.** Request ids on every response and log line, JSON logs,
+  Prometheus metrics whose job series are read from the database at scrape
+  time (`observability.py`); `/readyz` checks the database revision, storage
+  and the broker.
+- **Privacy.** Audio retention, JSON export and self-service account
+  deletion (`core/retention.py`, `api/routes_account.py`).
+- **Integrations.** `mcp-server/` exposes the REST API to AI agents over the
+  Model Context Protocol.
+
 ## Feature flags
 
 | Flag | Default | Effect when off |
