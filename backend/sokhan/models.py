@@ -77,6 +77,11 @@ class Job(Base):
     # Pipeline runs started for this job; capped by JOB_MAX_ATTEMPTS so a
     # file that kills the worker (OOM) cannot crash-loop it forever.
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Set when the stored audio was removed by the retention policy; the
+    # transcript and segments stay.
+    audio_deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     user: Mapped[User] = relationship(back_populates="jobs")
     segments: Mapped[list["Segment"]] = relationship(

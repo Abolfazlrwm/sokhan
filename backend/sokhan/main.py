@@ -75,6 +75,9 @@ def create_app() -> FastAPI:
             from sokhan.worker.tasks import recover_orphaned_jobs
 
             recover_orphaned_jobs()
+        from sokhan.core.retention import safe_purge
+
+        safe_purge()
         yield
 
     app = FastAPI(
@@ -113,13 +116,21 @@ def create_app() -> FastAPI:
     # the request id, and latency covers the whole stack.
     app.add_middleware(RequestContextMiddleware, metrics=metrics, access_log=settings.access_log)
 
-    from sokhan.api import routes_admin, routes_auth, routes_jobs, routes_misc, routes_openai
+    from sokhan.api import (
+        routes_account,
+        routes_admin,
+        routes_auth,
+        routes_jobs,
+        routes_misc,
+        routes_openai,
+    )
 
     app.include_router(routes_auth.router)
     app.include_router(routes_jobs.router)
     app.include_router(routes_misc.router)
     app.include_router(routes_openai.router)
     app.include_router(routes_admin.router)
+    app.include_router(routes_account.router)
     if metrics is not None:
         app.include_router(metrics_router(metrics, settings.metrics_token))
 

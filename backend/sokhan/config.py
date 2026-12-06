@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     # full decode automatically.
     streaming_decode: bool = True
 
+    # Privacy: delete the stored audio of finished jobs after this many days
+    # (transcripts are kept). 0 keeps audio until the job is deleted.
+    audio_retention_days: int = 0
+
     # Crash recovery. A processing job whose heartbeat (refreshed with every
     # progress write) is older than JOB_STALE_SECONDS is considered orphaned
     # by a dead worker and may be taken over; after JOB_MAX_ATTEMPTS starts

@@ -225,7 +225,7 @@ def retry_job(
     job = _get_owned_job(session, job_id, user)
     if job.status != JobStatus.failed.value:
         raise HTTPException(status.HTTP_409_CONFLICT, "only failed jobs can be retried")
-    if not Path(job.stored_path).is_file():
+    if job.audio_deleted_at is not None or not Path(job.stored_path).is_file():
         raise HTTPException(
             status.HTTP_410_GONE, "the audio of this job is no longer stored; upload it again"
         )

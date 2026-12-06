@@ -327,15 +327,19 @@ export default function JobDetailPage() {
                   {job.error}
                 </p>
               ) : null}
-              <button
-                type="button"
-                onClick={handleRetry}
-                disabled={retrying}
-                className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                {retrying ? t("retryPending") : t("retry")}
-              </button>
+              {job.audio_available === false ? (
+                <p className="mt-3 text-xs leading-6 text-red-700/80">{t("audioPurged")}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  disabled={retrying}
+                  className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  {retrying ? t("retryPending") : t("retry")}
+                </button>
+              )}
               {retryError ? (
                 <p role="alert" className="mt-3 text-sm text-red-800">
                   {retryError}

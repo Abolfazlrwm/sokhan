@@ -23,7 +23,8 @@
     "accountMenu": "Account",
     "accountMenuFor": "Account menu for {email}",
     "signedInLabel": "Signed in as",
-    "signedIn": "Signed in"
+    "signedIn": "Signed in",
+    "accountSettings": "Account settings"
   },
   "landing": {
     "headline": "From speech to text, in moments",
@@ -152,7 +153,8 @@
     "retry": "Try again",
     "retryPending": "Re-queueing…",
     "retryError": "Couldn't queue the job again. Please try later.",
-    "retryGone": "The audio for this job is no longer stored on the server. Please upload it again."
+    "retryGone": "The audio for this job is no longer stored on the server. Please upload it again.",
+    "audioPurged": "The audio of this job was removed by the server's retention policy, so it cannot be retried; the transcript is kept."
   },
   "errors": {
     "invalidCredentials": "The email or password is incorrect.",
@@ -170,5 +172,29 @@
     "notFound": "Nothing was found.",
     "fileTooLong": "This file is longer than your plan allows — at most {max} minutes per file. Upgrade to Pro for longer recordings.",
     "quotaNotEnough": "This file needs {needed} minutes, but only {remaining} minutes are left this month (counting queued jobs). Send a shorter file or upgrade your plan."
+  },
+  "account": {
+    "title": "Account",
+    "telegramAccount": "Telegram-linked account",
+    "planTitle": "Plan and usage this month",
+    "plan": "Plan",
+    "planFree": "Free",
+    "planPro": "Pro",
+    "used": "Used",
+    "remaining": "Remaining",
+    "maxFile": "Per-file limit",
+    "minutes": "{value} min",
+    "planUnavailable": "Plan information is unavailable.",
+    "exportTitle": "Export your data",
+    "exportDesc": "Download every transcript, summary, timed segment and your usage history as one JSON file. Passwords and tokens are never included.",
+    "exportButton": "Download JSON",
+    "exportPending": "Preparing…",
+    "deleteTitle": "Delete account permanently",
+    "deleteDesc": "Your account, every job, transcript, usage record and stored recording are erased for good. This cannot be undone — export first if you need anything.",
+    "deleteConfirmLabel": "Type “{expected}” to confirm",
+    "deletePasswordLabel": "Password",
+    "deleteButton": "Delete my account",
+    "deletePending": "Deleting…",
+    "deleteWrongPassword": "The password is incorrect."
   }
 }

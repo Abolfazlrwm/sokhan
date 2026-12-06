@@ -43,5 +43,7 @@ def job_to_detail(job: Job) -> JobDetailOut:
         error=job.error,
         summary=job.summary,
         text=job.text,
+        audio_available=job.audio_deleted_at is None,
+        audio_deleted_at=job.audio_deleted_at,
         segments=[segment_to_out(segment) for segment in job.segments],
     )

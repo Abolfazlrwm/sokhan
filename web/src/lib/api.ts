@@ -88,6 +88,8 @@ export interface JobDetail {
   summary: string | null;
   text: string | null;
   segments?: TranscriptSegment[];
+  /** False once the retention policy removed the recording. */
+  audio_available?: boolean;
 }
 
 export class ApiError extends Error {
@@ -316,6 +318,39 @@ export async function listJobs(): Promise<JobListResponse> {
 
 export async function getJob(id: string): Promise<JobDetail> {
   return requestJson(`/jobs/${encodeURIComponent(id)}`, { authenticated: true });
+}
+
+/** Download every job, transcript and usage record of the account as JSON. */
+export async function exportAccount(): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/account/export`, { credentials: "include" });
+  } catch {
+    throw new ApiError(0, "network error");
+  }
+  handleAuthFailure(response);
+  if (!response.ok) throw new ApiError(response.status);
+  return await response.blob();
+}
+
+/**
+ * Permanently delete the account and all of its data. Web accounts confirm
+ * with their email and password; Telegram accounts with the word "DELETE".
+ */
+export async function deleteAccount(confirm: string, password: string | null): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/account`, {
+      method: "DELETE",
+      credentials: "include",
+      headers: csrfHeaders("DELETE", new Headers({ "Content-Type": "application/json" })),
+      body: JSON.stringify({ confirm, password }),
+    });
+  } catch {
+    throw new ApiError(0, "network error");
+  }
+  if (!response.ok) throw new ApiError(response.status);
+  setSession(SIGNED_OUT);
 }
 
 /** Queue a failed job again on its stored audio (no re-upload). */

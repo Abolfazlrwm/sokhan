@@ -41,6 +41,9 @@ dependencies = [
     "prometheus-client>=0.20",
 ]
 
+[project.scripts]
+sokhan = "sokhan.cli:main"
+
 [project.urls]
 Homepage = "https://abolfazlrwm.github.io/sokhan/"
 Repository = "https://github.com/Abolfazlrwm/sokhan"

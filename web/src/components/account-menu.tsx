@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 
 /**
  * The signed-in account in the header: an avatar with the email's initial
@@ -93,6 +94,15 @@ export function AccountMenu({
               <p className="mt-0.5 text-sm font-medium text-stone-900">{t("signedIn")}</p>
             )}
           </div>
+          <Link
+            href="/account"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900 focus-visible:bg-stone-50 focus-visible:outline-none"
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            {t("accountSettings")}
+          </Link>
           <button
             ref={signOutRef}
             type="button"

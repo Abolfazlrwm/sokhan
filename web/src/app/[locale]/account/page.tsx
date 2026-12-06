@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Download, ShieldAlert, UserRound } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
+import { ApiError, deleteAccount, exportAccount, getQuota, type QuotaInfo } from "@/lib/api";
+import { useRequireSignIn, useSession } from "@/lib/session";
+
+const TELEGRAM_CONFIRMATION = "DELETE";
+
+export default function AccountPage() {
+  const t = useTranslations("account");
+  const te = useTranslations("errors");
+  const locale = useLocale();
+  const router = useRouter();
+  const nf = new Intl.NumberFormat(locale);
+  const { signedIn, email } = useSession();
+  // Telegram accounts carry a synthetic address the session hook hides.
+  const isTelegramAccount = signedIn && email === null;
+
+  const [quota, setQuota] = useState<QuotaInfo | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState("");
+  const [password, setPassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useRequireSignIn();
+
+  useEffect(() => {
+    if (!signedIn) return;
+    getQuota()
+      .then(setQuota)
+      .catch(() => setQuota(null));
+  }, [signedIn]);
+
+  const expected = isTelegramAccount ? TELEGRAM_CONFIRMATION : (email ?? "");
+  const confirmed =
+    expected !== "" &&
+    (isTelegramAccount
+      ? confirm.trim() === expected
+      : confirm.trim().toLowerCase() === expected.toLowerCase());
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const blob = await exportAccount();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `sokhan-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(error instanceof ApiError && error.status === 0 ? te("network") : te("generic"));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleDelete(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!confirmed) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount(confirm.trim(), isTelegramAccount ? null : password);
+      router.replace("/");
+    } catch (error) {
+      setDeleting(false);
+      if (error instanceof ApiError && error.status === 403) setDeleteError(t("deleteWrongPassword"));
+      else if (error instanceof ApiError && error.status === 0) setDeleteError(te("network"));
+      else setDeleteError(te("generic"));
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-10 sm:px-6 sm:py-14">
+      <header className="flex items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+          <UserRound className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-stone-900">{t("title")}</h1>
+          {email ? (
+            <p dir="ltr" className="truncate text-start text-sm text-stone-500">
+              {email}
+            </p>
+          ) : (
+            <p className="text-sm text-stone-500">{t("telegramAccount")}</p>
+          )}
+        </div>
+      </header>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="font-bold text-stone-900">{t("planTitle")}</h2>
+        {quota ? (
+          <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-stone-500">{t("plan")}</dt>
+              <dd className="mt-1 font-bold text-stone-800">
+                {quota.plan === "pro" ? t("planPro") : t("planFree")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-stone-500">{t("used")}</dt>
+              <dd className="mt-1 font-bold text-stone-800">
+                {t("minutes", { value: nf.format(quota.used_minutes) })}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-stone-500">{t("remaining")}</dt>
+              <dd className="mt-1 font-bold text-stone-800">
+                {t("minutes", { value: nf.format(quota.remaining_minutes) })}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-stone-500">{t("maxFile")}</dt>
+              <dd className="mt-1 font-bold text-stone-800">
+                {t("minutes", { value: nf.format(quota.max_file_minutes) })}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="mt-2 text-sm text-stone-500">{t("planUnavailable")}</p>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="font-bold text-stone-900">{t("exportTitle")}</h2>
+        <p className="mt-1.5 text-sm leading-7 text-stone-600">{t("exportDesc")}</p>
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={exporting}
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 text-sm font-bold text-stone-800 transition-colors hover:border-teal-700 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {exporting ? t("exportPending") : t("exportButton")}
+        </button>
+        {exportError ? (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {exportError}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="rounded-xl border border-red-200 bg-red-50/60 p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 font-bold text-red-900">
+          <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+          {t("deleteTitle")}
+        </h2>
+        <p className="mt-1.5 text-sm leading-7 text-red-900/90">{t("deleteDesc")}</p>
+        <form onSubmit={handleDelete} className="mt-4 space-y-3">
+          <label className="block">
+            <span className="text-xs font-bold text-red-900">
+              {t("deleteConfirmLabel", { expected })}
+            </span>
+            <input
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              dir="ltr"
+              autoComplete="off"
+              className="mt-1 block w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+            />
+          </label>
+          {isTelegramAccount ? null : (
+            <label className="block">
+              <span className="text-xs font-bold text-red-900">{t("deletePasswordLabel")}</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                className="mt-1 block w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+              />
+            </label>
+          )}
+          <button
+            type="submit"
+            disabled={!confirmed || deleting || (!isTelegramAccount && password.length === 0)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-5 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {deleting ? t("deletePending") : t("deleteButton")}
+          </button>
+          {deleteError ? (
+            <p role="alert" className="text-sm text-red-800">
+              {deleteError}
+            </p>
+          ) : null}
+        </form>
+      </section>
+    </div>
+  );
+}
