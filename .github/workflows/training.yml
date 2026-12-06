@@ -1,0 +1,50 @@
+name: Training smoke test
+
+# End-to-end CPU run of the fine-tuning chain (audit TRN-04): synthetic
+# Common Voice fixture -> prepare_common_voice.py -> train_whisper_lora.py on
+# whisper-tiny for a few steps -> adapter merge. Mechanics only, no quality
+# claim. Runs when the training code changes, and weekly so a new upstream
+# release inside the pinned majors cannot break GPU runs unnoticed.
+
+on:
+  pull_request:
+    paths:
+      - "training/**"
+      - "backend/sokhan/core/persian.py"
+      - ".github/workflows/training.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: training-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install the CPU training stack
+        run: |
+          python -m pip install --upgrade pip
+          # CPU wheels: the smoke test never touches CUDA.
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          # ctranslate2: the export step to the format faster-whisper serves
+          pip install -r training/requirements.txt pytest numpy ctranslate2
+          pip freeze | grep -iE "^(torch|torchaudio|transformers|datasets|peft|accelerate)=="
+      - name: Data-pipeline unit tests
+        run: python -m pytest training/tests -q
+      - name: End-to-end smoke test (whisper-tiny, CPU)
+        env:
+          SOKHAN_SMOKE_REQUIRE_CT2: "1"
+        run: python training/smoke_test.py

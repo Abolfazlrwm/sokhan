@@ -198,6 +198,12 @@ docker compose -f deploy/docker-compose.yml run --rm api \
 
 Back up the `postgres-data` volume before upgrading across releases.
 
+Running it for real — TLS, readiness and Prometheus metrics, scaling
+workers, backups, retention and the `sokhan` operator CLI — is covered in
+[docs/deployment.md](docs/deployment.md); symptoms and fixes are in
+[docs/troubleshooting.md](docs/troubleshooting.md). Contributors: `make
+help` lists the lint/type/test/E2E targets CI runs.
+
 ### Prebuilt images (skip the build)
 
 Every push to `main` and every tagged release publishes images to GHCR via
@@ -332,23 +338,25 @@ explicit instead of implied:
   clips, 61 s of audio, human-verified references; every number below is
   reproducible from [benchmarks/](benchmarks/README.md). The **v3 decode
   stack** (VAD filter on by default, no initial prompt by default, and a
-  language-drift guard) measures **WER 70.0% / CER 25.0% on `small`**, and
-  the **default engine is `large-v3-turbo`: WER 37.5% / CER 9.9%** —
-  −11.3 points vs the `medium` profile (48.8% / 15.4%) in the same memory
-  class (set `WHISPER_MODEL_SIZE=medium` for the balanced profile). The
-  browser demo auto-selects the same turbo engine on WebGPU browsers
-  (small stays the default elsewhere). The
+  language-drift guard) measures **WER 72.5% / CER 25.7% on `small`**, and
+  the **default engine is `large-v3-turbo`: WER 40.0% / CER 10.2%**
+  (95 % CI 29.5–54.7%) vs 50.0% / 15.8% for the `medium` profile in the same
+  memory class (set `WHISPER_MODEL_SIZE=medium` for the balanced profile).
+  Rates are per-utterance corpus rates with bootstrap confidence intervals;
+  on 12 clips the jump from `small` to `medium`/turbo is statistically
+  clear, while turbo vs `medium` (−10.0 points, 95 % CI −24.7 to +3.5) is
+  not yet separable. The browser demo auto-selects the same turbo engine
+  on WebGPU browsers (small stays the default elsewhere). The
   GPU fine-tune — LoRA on `whisper-small`, 500 clips, free Colab T4 —
-  re-measured under the v3 stack at **WER 66.2% / CER 22.9%**
+  measures **WER 68.8% / CER 23.6%**
   ([Abol0pati/whisper-small-fa-sokhan](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan)),
-  now **3.8 WER points better than untuned `small`**: for boxes without
-  the RAM for `medium`/turbo,
-  `WHISPER_MODEL_SIZE=Abol0pati/whisper-small-fa-sokhan` is the
-  measured-best small-class engine (faster-whisper loads the Hub id
-  directly; no other change needed).
-  These numbers are still high because Common Voice fa is colloquial and
-  noisy; read speech is far easier. Full methodology and per-clip output:
-  [benchmarks/README.md](benchmarks/README.md).
+  3.7 points below untuned `small` on the point estimate but inside the
+  fixture's noise (95 % CI −20.5 to +11.3); for boxes without the RAM for
+  `medium`/turbo it is a reasonable small-class pick
+  (`WHISPER_MODEL_SIZE=Abol0pati/whisper-small-fa-sokhan`; faster-whisper
+  loads the Hub id directly). These numbers are high because Common Voice
+  fa is colloquial and noisy; read speech is far easier. Methodology,
+  intervals and per-clip output: [benchmarks/README.md](benchmarks/README.md).
 - Speaker labels depend on the diarization engine you pick. `energy` is a
   heuristic: its labels describe acoustic similarity, not verified identity,
   and it struggles beyond two speakers. `pyannote` is the real thing but
@@ -366,10 +374,10 @@ explicit instead of implied:
 The active, versioned roadmap and acceptance criteria live in
 [docs/ROADMAP.md](docs/ROADMAP.md). Current priorities:
 
-- **Scale the Persian fine-tune.** The 500-clip LoRA checkpoint now measures
-  66.2% WER under the v3 decode stack, 3.8 points ahead of untuned
-  `small`. The next run uses the full 10-hour manifest and should be
-  evaluated on a larger speaker-disjoint hold-out
+- **Scale the Persian fine-tune.** The 500-clip LoRA checkpoint measures
+  68.8% WER under the v3 decode stack, 3.7 points ahead of untuned `small`
+  — within the 12-clip fixture's noise. The next run uses the full 10-hour
+  manifest and is evaluated on a larger speaker-disjoint hold-out
   ([training/](training/README.md)).
 - **Publish the fine-tuned browser model.** The ONNX export path is ready;
   publishing the model to Hugging Face activates its option in the browser

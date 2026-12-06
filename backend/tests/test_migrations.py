@@ -77,9 +77,8 @@ def test_database_created_by_create_all_is_adopted(engine):
             )
         )
     with engine.connect() as connection:
-        # 0006 only recomputes derived data, so the newest schema marker
-        # (0005) is the right stamp; the upgrade then runs 0006.
-        assert detect_legacy_revision(connection) == "0005"
+        # Dated by the newest schema marker it carries.
+        assert detect_legacy_revision(connection) == "0007"
     assert upgrade_database(engine) == head_revision()
     with engine.connect() as connection:
         assert connection.execute(sa.text("SELECT plan FROM users")).scalar() == "pro"

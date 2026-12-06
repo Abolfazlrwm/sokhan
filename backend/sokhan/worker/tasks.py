@@ -22,6 +22,7 @@ from celery.signals import worker_ready
 from sqlalchemy import and_, or_, select
 
 from sokhan.config import get_settings
+from sokhan.core.retention import safe_purge
 from sokhan.db import session_scope
 from sokhan.models import Job, JobStatus, utcnow
 from sokhan.worker.celery_app import celery_app
@@ -32,7 +33,9 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(name="sokhan.process_job")
 def process_job_task(job_id: str) -> str:
-    return process_job(job_id)
+    status = process_job(job_id)
+    safe_purge()
+    return status
 
 
 def enqueue_job(job_id: str) -> None:
@@ -83,3 +86,4 @@ def _recover_on_worker_start(**_: object) -> None:
         recover_orphaned_jobs()
     except Exception:  # pragma: no cover - recovery must never stop the worker
         logger.exception("orphaned-job recovery failed")
+    safe_purge()

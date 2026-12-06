@@ -70,7 +70,20 @@ the model convertible back to a dense checkpoint. A free T4's 16 GB is enough.
    Real Common Voice releases ship no `duration` column, so the script reads
    audio headers with soundfile — no full decode.
 
-2. **Train.** LoRA adapters on `q_proj`/`v_proj` of `openai/whisper-small`:
+   **No evaluation leakage.** `validated.tsv` also lists every clip of
+   Common Voice's official `test`/`dev` splits. When `test.tsv`/`dev.tsv`
+   sit next to it, the preparer drops their clips, *every* clip of their
+   speakers and every recording of their sentences (spelling-insensitive),
+   so the official splits stay a clean evaluation set
+   (`--allow-eval-overlap` disables the guard). `--max-per-sentence`
+   (default 2) caps how often one prompt enters the manifest, and every
+   record keeps its `client_id` for the speaker-disjoint eval split below.
+
+2. **Train.** LoRA adapters on `q_proj`/`v_proj` of `openai/whisper-small`.
+   The in-loop eval set holds out *whole speakers* (`--eval-fraction`,
+   default 2 %) in an order fixed by `--seed` (default 1403), which also
+   seeds shuffling and initialisation — reruns are reproducible and the
+   eval WER is not flattered by voices the model trained on:
 
    ```bash
    pip install -r training/requirements.txt
@@ -125,14 +138,15 @@ current ML stack surfaced and are fixed:
   under the v1 harness that was fixture WER 80.5% → 79.3%; re-measured
   under the v2 harness (orthography prompt + polish) it lands at 75.0%,
   and under the current v3 decode stack (VAD filter + drift guard, see
-  `benchmarks/README.md`) it measures **66.2% — now 3.8 WER points ahead
-  of untuned `small` (70.0%)**, the first checkpoint that clearly wins
-  its weight class. The same notebook at `MAX_SAMPLES = 0` (the full
+  `benchmarks/README.md`) it measures **68.8% vs 72.5% for untuned `small`** (per-utterance
+  WER) — 3.7 points ahead on the point estimate, inside the 12-clip
+  fixture's 95 % interval (−20.5 to +11.3), so a larger evaluation must
+  confirm it. The same notebook at `MAX_SAMPLES = 0` (the full
   10-hour manifest, ~1.5–2 h on a
   T4) is the next run, ideally paired with a larger speaker-disjoint
   hold-out than the default 2% eval split.
 - **Next-level run (recommended): LoRA on `whisper-medium`.** The measured
-  untuned gap (small 70.0% vs medium 48.8% WER under v3) shows the base
+  untuned gap (small 72.5% vs medium 50.0% WER under v3) shows the base
   model is the bottleneck, not the adapter size. The same notebook with
   `MODEL_NAME = "openai/whisper-medium"` fits a free T4 (~1.5 GB LoRA
   state in int8 bf16); even 2–3 hours of Persian speech there should

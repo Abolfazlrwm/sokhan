@@ -5,6 +5,68 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-07
+
+Platform release: every remaining item of the audit register is closed,
+operators get observability and privacy controls, and the accuracy numbers
+are now measured the standard way with honest uncertainty. Upgrades stay
+automatic (migration 0007 runs at startup); back up first, as always.
+
+### Changed — accuracy numbers (please read)
+
+- **WER is now a per-utterance corpus rate.** Earlier releases aligned the
+  concatenated transcripts of all clips, which let the aligner match words
+  across clip boundaries and understated WER by 1.2–2.5 points. Recomputed
+  exactly from the stored per-clip results: `large-v3-turbo` 40.0% (was
+  quoted as 37.5%), `medium` 50.0% (48.8%), `small` 72.5% (70.0%), the LoRA
+  fine-tune 68.8% (66.2%). No model changed — only the arithmetic.
+- **Every number carries a 95 % bootstrap interval**
+  (`benchmarks/stats.py`). On the 12-clip fixture `small` → `medium` and
+  `small` → turbo are real improvements, while turbo vs `medium` and the
+  fine-tune vs `small` are *not* separable; the docs say so instead of
+  claiming a winner. Result files record the fixture hash, package versions
+  and commit.
+
+### Added
+
+- **Observability:** `X-Request-ID` on every response and log line,
+  `LOG_FORMAT=json`, `ACCESS_LOG`, and an opt-in Prometheus endpoint
+  (`METRICS_ENABLED`, `METRICS_TOKEN`) with HTTP latency by route template,
+  jobs by status, queue age, transcribed audio and accounts — job series are
+  read from the database, so they are correct across all workers.
+- **Privacy controls:** `AUDIO_RETENTION_DAYS` deletes recordings of finished
+  jobs (transcripts stay); `GET /account/export` returns all of a user's data
+  as JSON; `DELETE /account` erases the account, jobs, usage and recordings
+  (password re-entry for web accounts). The dashboard gains an **Account**
+  page for both, and explains when a purged job cannot be retried.
+- **`sokhan` operator CLI:** `migrate`, `stats`, `purge-audio [--dry-run]`,
+  `recover-jobs`.
+- **Playwright E2E** in CI: sign-up → upload → live progress → transcript →
+  SRT → archive → export → account deletion in a real browser.
+- **Training smoke test** in CI (`training.yml`, PRs touching `training/`
+  and weekly): the full fine-tuning chain on CPU, including the CTranslate2
+  export faster-whisper serves.
+- `docs/deployment.md`, `docs/troubleshooting.md`, a `Makefile`.
+
+### Fixed
+
+- Training data could leak Common Voice's official test/dev clips, speakers
+  and sentences into the manifest; the in-loop eval shared speakers with
+  training and nothing was seeded. The preparer now holds out the official
+  splits, caps duplicate sentences (`--max-per-sentence`), and training holds
+  out whole speakers in a seeded order (`--seed`). Training requirements get
+  upper bounds at the next major.
+- `sokhan stats`/the metrics collector, the smoke test's converter skip, and
+  a Postgres test-isolation deadlock (see `docs/AUDIT.md`, phase 2).
+
+### Security and supply chain
+
+- Base images (python, node, postgres, redis) are pinned by digest — verified
+  against Docker Hub in CI and refreshed by Dependabot; published images are
+  scanned with Trivy (SARIF in code scanning); the web image is built on
+  every PR; Dependabot watches `mcp-server/`.
+
+
 ## [1.6.0] - 2026-12-06
 
 Engineering-audit release: every Critical and High finding of the audit

@@ -1,6 +1,6 @@
 {
   "name": "sokhan-web",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Persian-first RTL web dashboard for Sokhan speech-to-text",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -19,7 +19,8 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "check:messages": "node scripts/check-messages.mjs",
-    "check": "npm run lint && npm run typecheck && npm run check:messages"
+    "check": "npm run lint && npm run typecheck && npm run check:messages",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

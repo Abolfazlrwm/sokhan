@@ -62,6 +62,10 @@ class JobDetailOut(JobOut):
     summary: str | None = None
     text: str | None = None
     segments: list[SegmentOut] = []
+    # False once the retention policy removed the recording (retry is then
+    # impossible; the transcript stays).
+    audio_available: bool = True
+    audio_deleted_at: datetime | None = None
 
 
 class JobListResponse(BaseModel):

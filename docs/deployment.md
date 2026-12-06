@@ -1,0 +1,120 @@
+# Deploying Sokhan
+
+A production-minded guide for self-hosters. The compose file in
+`deploy/docker-compose.yml` is the reference topology: Postgres, Redis, the
+API, one Celery worker and the dashboard. Everything below works with the
+prebuilt GHCR images or a local build.
+
+## 1. Configure
+
+```bash
+cp .env.example deploy/.env
+```
+
+Set at least:
+
+| Variable | Why |
+| --- | --- |
+| `POSTGRES_PASSWORD` | required; compose refuses to start without it |
+| `SOKHAN_CORS_ORIGINS` | your public dashboard origin, only if the API is served on its own host |
+| `WEBHOOK_SIGNING_SECRET` | sign job-completion webhooks |
+| `ADMIN_API_KEY` | enables the plan-grant admin API (leave empty to disable it) |
+| `BOT_API_SECRET` / `TELEGRAM_BOT_TOKEN` | only for the Telegram bot |
+| `DEVICE_COOKIE_SECRET` | optional; otherwise a key is generated in the data volume |
+| `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy) |
+
+Every variable is documented inline in `.env.example`.
+
+## 2. Start
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d        # or: make up
+```
+
+The API migrates the database on startup (`AUTO_MIGRATE=true`); the worker
+and the dashboard wait until the API reports ready. The first transcription
+downloads the Whisper model into the `sokhan-data` volume.
+
+## 3. Put TLS in front
+
+Expose only the dashboard (port 3000) through a reverse proxy that
+terminates TLS and forwards `X-Forwarded-Proto`; the dashboard proxies
+`/api/*` to the API inside the compose network, so the session cookie is
+first-party and gets the `Secure` attribute automatically
+(`AUTH_COOKIE_SECURE=auto`). Example (Caddy):
+
+```text
+sokhan.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+Publish the API port (8000) only if API clients, the MCP server or the bot
+run outside the compose network — and then behind the same TLS proxy.
+
+## 4. Health, readiness and metrics
+
+| Endpoint | Use |
+| --- | --- |
+| `GET /healthz` | liveness: the process answers |
+| `GET /readyz` | readiness: database on the current schema, storage writable, broker reachable; 503 names the failing dependency |
+| `GET /metrics` | Prometheus (`METRICS_ENABLED=true`, optional `METRICS_TOKEN`) |
+
+Useful alerts on `/metrics`:
+
+- `sokhan_queue_oldest_job_age_seconds > 900` — the worker is down or overloaded
+- `increase(sokhan_jobs{status="failed"}[1h]) > 5` — something breaks transcriptions
+- `histogram_quantile(0.95, rate(sokhan_http_request_duration_seconds_bucket[5m]))` — API latency
+
+Set `LOG_FORMAT=json` (and `ACCESS_LOG=true`) to ship structured logs; every
+line carries the `request_id` echoed in the `X-Request-ID` response header.
+
+## 5. Scale the work
+
+Transcription is CPU-bound and runs in the worker. Add workers before
+adding API replicas:
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --scale worker=3
+```
+
+Jobs are claimed atomically and heartbeat while they run, so a worker that
+dies (OOM, redeploy) hands its job to another one after `JOB_STALE_SECONDS`;
+a file that crashes workers repeatedly is failed after `JOB_MAX_ATTEMPTS`.
+Several API replicas are safe too: migrations serialise on a Postgres
+advisory lock.
+
+## 6. Back up and upgrade
+
+Back up before every upgrade:
+
+```bash
+docker compose -f deploy/docker-compose.yml exec postgres \
+  pg_dump -U sokhan sokhan | gzip > sokhan-$(date +%F).sql.gz
+docker run --rm -v deploy_sokhan-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/sokhan-data-$(date +%F).tgz /data/audio
+```
+
+Then pull and restart; the schema upgrades itself:
+
+```bash
+docker compose -f deploy/docker-compose.yml pull
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+To run migrations as a separate step instead, set `AUTO_MIGRATE=false` and
+run `make migrate` (`sokhan migrate` inside the api container) before
+starting the new API; it refuses to serve an outdated schema.
+
+## 7. Operator commands
+
+Inside the api container (`docker compose ... run --rm api sokhan <command>`):
+
+| Command | What it does |
+| --- | --- |
+| `sokhan migrate` | upgrade the schema to the current head |
+| `sokhan stats` | jobs by status, accounts, transcribed hours (JSON) |
+| `sokhan purge-audio [--dry-run]` | apply `AUDIO_RETENTION_DAYS` now |
+| `sokhan recover-jobs` | re-enqueue queued and stalled jobs (after losing Redis) |
+
+See [troubleshooting.md](troubleshooting.md) when something does not work.

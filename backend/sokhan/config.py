@@ -25,15 +25,15 @@ class Settings(BaseSettings):
     auto_migrate: bool = True
 
     # Whisper
-    # Accuracy-first default: `large-v3-turbo` measured 37.5% WER on the
-    # Persian fixture vs 48.8% for `medium` and 70.0% for `small` (CPU
+    # Accuracy-first default: `large-v3-turbo` measured 40.0% WER on the
+    # Persian fixture vs 50.0% for `medium` and 72.5% for `small` (CPU
     # int8, beam 5, VAD on, no prompt; benchmarks/benchmark_wer.py) at the
     # same memory class as medium. Note that `large-v3` measured even
     # better in the past but needs >3.4 GB RAM just to load, which rules
     # out small VPS boxes; turbo stays the default.
     # Speed profiles: WHISPER_MODEL_SIZE=medium (balanced) or
     # Abol0pati/whisper-small-fa-sokhan (fast; the LoRA fine-tune measures
-    # 66.2% WER — 3.8 points better than untuned small, see
+    # 68.8% WER vs 72.5% untuned small, within the fixture's noise; see
     # benchmarks/README.md).
     whisper_model_size: str = "large-v3-turbo"
     whisper_device: str = "cpu"
@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # other than "stub" need the whole signal at once and force the legacy
     # full decode automatically.
     streaming_decode: bool = True
+
+    # Privacy: delete the stored audio of finished jobs after this many days
+    # (transcripts are kept). 0 keeps audio until the job is deleted.
+    audio_retention_days: int = 0
 
     # Crash recovery. A processing job whose heartbeat (refreshed with every
     # progress write) is older than JOB_STALE_SECONDS is considered orphaned
@@ -135,6 +139,15 @@ class Settings(BaseSettings):
     # once and kept in DATA_DIR/.device_cookie_key (shared by replicas that
     # share the volume). Changing it signs every browser out of "trusted".
     device_cookie_secret: str = ""
+
+    # Observability (see sokhan.observability): log level and format
+    # ("text" or "json"), one structured access line per request, and an
+    # opt-in Prometheus endpoint with an optional bearer token.
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    access_log: bool = False
+    metrics_enabled: bool = False
+    metrics_token: str = ""
 
     login_max_failures: int = 10
     login_failure_window_seconds: int = 900

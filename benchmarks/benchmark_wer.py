@@ -9,6 +9,16 @@ The point of this script is reproducibility: every number printed here comes
 from a run you can repeat locally, on the same public clips. Nothing is
 hand-written.
 
+Aggregation (since 1.7): WER and CER are *corpus* rates computed per
+utterance - each clip is aligned on its own and the edits are summed over
+all clips, divided by the total reference words/characters (the NIST/sclite
+definition). Earlier releases aligned the concatenated transcripts, which
+let the aligner match words across clip boundaries and understated WER by
+1-2.5 points; that legacy figure is still recorded as ``wer_joined``. Every
+run also stores a 95 % bootstrap confidence interval (``wer_ci95``, see
+benchmarks/stats.py) and the provenance of its inputs (fixture hash,
+package versions, git commit).
+
 Usage (from the repository root):
 
     python benchmarks/benchmark_wer.py --models tiny base small
@@ -29,10 +39,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
+import platform
+import subprocess
 import sys
 import time
 import wave
+from importlib import metadata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -40,6 +54,7 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 import jiwer  # noqa: E402
 import regression  # noqa: E402
+import stats  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
 from sokhan.core.fa_polish import polish_transcript  # noqa: E402
 from sokhan.core.persian import normalize_persian  # noqa: E402
@@ -134,12 +149,7 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
 
         ref_words = reference.split()
         hyp_words = hypothesis_normalized.split()
-        has_hyp = bool(hyp_words)
-        if ref_words:
-            word_errors = jiwer.wer(reference, hypothesis_normalized) if has_hyp else 1.0
-            char_errors = jiwer.cer(reference, hypothesis_normalized) if has_hyp else 1.0
-        else:  # skip degenerate empty references defensively
-            word_errors, char_errors = 0.0, 0.0
+        word_edits, char_edits = edit_counts(reference, hypothesis_normalized)
 
         per_clip.append(
             {
@@ -147,9 +157,12 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
                 "reference": reference,
                 "hypothesis": hypothesis_normalized,
                 "raw_hypothesis": hypothesis,
-                "wer": round(word_errors, 4),
-                "cer": round(char_errors, 4),
+                "wer": round(word_edits / len(ref_words), 4) if ref_words else 0.0,
+                "cer": round(char_edits / len(reference), 4) if reference else 0.0,
+                "errors": word_edits,
+                "char_errors": char_edits,
                 "ref_words": len(ref_words),
+                "ref_chars": len(reference),
                 "hyp_words": len(hyp_words),
             }
         )
@@ -157,8 +170,9 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
     wall_time = time.perf_counter() - wall_start
     joined_ref = " ".join(c["reference"] for c in per_clip)
     joined_hyp = " ".join(c["hypothesis"] for c in per_clip)
-    total_wer = jiwer.wer(joined_ref, joined_hyp) if joined_hyp.strip() else 1.0
-    total_cer = jiwer.cer(joined_ref, joined_hyp) if joined_hyp.strip() else 1.0
+    # Legacy figure only (cross-utterance alignment understates WER).
+    joined_wer = jiwer.wer(joined_ref, joined_hyp) if joined_hyp.strip() else 1.0
+    ci_low, ci_high = stats.bootstrap_ci(per_clip)
 
     return {
         "model": model_name,
@@ -168,9 +182,52 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
         "clips": len(per_clip),
         "audio_seconds": round(sum(c["duration"] for c in clips), 2),
         "wall_time_seconds": round(wall_time, 2),
-        "wer": round(total_wer, 4),
-        "cer": round(total_cer, 4),
+        "wer": round(stats.corpus_wer(per_clip), 4),
+        "wer_ci95": [round(ci_low, 4), round(ci_high, 4)],
+        "cer": round(stats.corpus_cer(per_clip), 4),
+        "wer_joined": round(joined_wer, 4),
         "per_clip": per_clip,
+    }
+
+
+def edit_counts(reference: str, hypothesis: str) -> tuple[int, int]:
+    """(word edits, character edits) of one utterance; empty output = all deleted."""
+    if not reference:
+        return 0, 0
+    if not hypothesis.strip():
+        return len(reference.split()), len(reference)
+    words = jiwer.process_words(reference, hypothesis)
+    chars = jiwer.process_characters(reference, hypothesis)
+    return (
+        words.substitutions + words.deletions + words.insertions,
+        chars.substitutions + chars.deletions + chars.insertions,
+    )
+
+
+def provenance(clips: list[dict]) -> dict:
+    """What exactly was measured: fixture hash, package versions, commit."""
+    digest = hashlib.sha256(MANIFEST.read_bytes())
+    for clip in sorted(clips, key=lambda item: item["audio"]):
+        digest.update(clip["audio"].encode("utf-8"))
+        digest.update(Path(clip["path"]).read_bytes())
+    packages = {}
+    for name in ("faster-whisper", "ctranslate2", "jiwer", "av", "numpy"):
+        try:
+            packages[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            packages[name] = None
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    return {
+        "fixture_sha256": digest.hexdigest(),
+        "packages": packages,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "git_commit": commit,
     }
 
 
@@ -223,9 +280,11 @@ def main() -> int:
         "dataset": "Mozilla Common Voice (fa), clean subset, CC-0",
         "manifest": "benchmarks/data/manifest.csv",
         "normalization": "v2: polish + normalize_persian applied to both reference and hypothesis",
+        "aggregation": "per-utterance corpus rate: summed edits / total reference words",
         "decoding": "beam_size=5, VAD filter on, no initial prompt, "
         "language-drift guard (mirrors the product engine), CPU int8",
         "total_audio_seconds": round(total_audio, 2),
+        "provenance": provenance(clips),
         "runs": [],
     }
 
@@ -233,8 +292,10 @@ def main() -> int:
         print(f"\n=== {model_name} ===", flush=True)
         run = run_model(model_name, clips, args.language)
         results["runs"].append(run)
+        low, high = run["wer_ci95"]
         print(
-            f"WER {run['wer'] * 100:.1f}%  |  CER {run['cer'] * 100:.1f}%  |  "
+            f"WER {run['wer'] * 100:.1f}% (95% CI {low * 100:.1f}-{high * 100:.1f})  |  "
+            f"CER {run['cer'] * 100:.1f}%  |  "
             f"wall {run['wall_time_seconds']}s for {run['audio_seconds']}s audio"
         )
 
@@ -261,12 +322,13 @@ def main() -> int:
             return 2
         print("regression gate passed")
 
-    print("\n| Model | Params | WER | CER |")
+    print("\n| Model | Params | WER (95% CI) | CER |")
     print("| --- | --- | --- | --- |")
     for run in results["runs"]:
+        low, high = run["wer_ci95"]
         print(
             f"| {run['model']} | {run['params']} | {run['wer'] * 100:.1f}% "
-            f"| {run['cer'] * 100:.1f}% |"
+            f"({low * 100:.1f}-{high * 100:.1f}) | {run['cer'] * 100:.1f}% |"
         )
     return 0
 

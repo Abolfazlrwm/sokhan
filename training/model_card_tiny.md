@@ -46,7 +46,7 @@ executed on CPU (2 cores, no GPU) on 2026-11-15. See the measured numbers
 below and the notebook + scripts in the Sokhan repo to reproduce or to do
 better on a real GPU. For a Persian fine-tune that DOES beat its weight
 class, see [`whisper-small-fa-sokhan`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan)
-(66.2% WER vs 70.0% untuned small under the same stack).
+(68.8% WER vs 72.5% untuned small under the same stack).
 
 ## Training data
 
@@ -74,13 +74,14 @@ initial prompt, and the language-drift guard; per-clip session archived at
 
 | model | WER (v1 harness, 11-15) | WER (v3 stack, 11-27) | CER (v3 stack) |
 | --- | --- | --- | --- |
-| whisper-tiny (baseline) | 93.9% | 93.8% | 42.7% |
-| **this model** | 103.7% | **95.0%** | **38.8%** |
+| whisper-tiny (baseline) | 93.9% | 97.5% | 44.0% |
+| **this model** | 103.7% | **100.0%** | **40.0%** |
 
-The v3 stack's VAD + drift guard narrow most of the v1 gap (103.7% -> 95.0%)
-and cut character errors by 3.9 points (38.8% vs 42.7%) — but the LoRA still
+v3 figures are per-utterance corpus rates (since 1.7). The v3 stack's VAD +
+drift guard narrow the v1 gap (103.7% -> 100.0%) and cut character errors
+by 4.0 points (40.0% vs 44.0%) — but the LoRA still
 does not beat untuned `tiny` on word error rate, and the whole tiny class
-sits far below `small` (70.0%) and `large-v3-turbo` (37.5%) on the same
+sits far below `small` (72.5%) and `large-v3-turbo` (40.0%) on the same
 fixture. Conclusion stands: at tiny scale (45 minutes of data, 2 epochs) LoRA
 does not improve Persian WER. Meaningful gains need the documented free-GPU
 path: `whisper-small` (or larger) trained on hours of data in

@@ -3,16 +3,29 @@
   "measured": "v3 stack (no initial prompt, VAD filter on, language-drift guard, fa_polish on both sides), CPU int8 decoding, beam_size=5; reproduced via benchmarks/benchmark_wer.py on 2026-11-27",
   "models": {
     "small": {
-      "wer": 0.7,
-      "cer": 0.25
+      "wer": 0.725,
+      "wer_ci95": [
+        0.557,
+        0.9118
+      ],
+      "cer": 0.2574
     },
     "medium": {
-      "wer": 0.488,
-      "cer": 0.154
+      "wer": 0.5,
+      "wer_ci95": [
+        0.3333,
+        0.6795
+      ],
+      "cer": 0.1582
     },
     "large-v3-turbo": {
-      "wer": 0.375,
-      "cer": 0.099
+      "wer": 0.4,
+      "wer_ci95": [
+        0.2949,
+        0.5467
+      ],
+      "cer": 0.1019
     }
-  }
+  },
+  "aggregation": "per-utterance corpus rate (summed edits / total reference words); recomputed exactly from the per-clip records of the 2026-11-27 runs"
 }

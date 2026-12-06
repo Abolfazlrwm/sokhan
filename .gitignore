@@ -17,6 +17,8 @@ node_modules/
 .next/
 out/
 *.tsbuildinfo
+test-results/
+playwright-report/
 
 # Environment
 .env

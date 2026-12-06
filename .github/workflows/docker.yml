@@ -23,6 +23,8 @@ on:
 permissions:
   contents: read
   packages: write
+  # Trivy findings are uploaded to the repository's code-scanning tab.
+  security-events: write
 
 env:
   # GHCR image names are lowercase; the repo owner is "Abolfazlrwm".
@@ -64,6 +66,7 @@ jobs:
             type=sha,prefix=sha-
 
       - name: Build and push ${{ matrix.image }}
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ matrix.context }}
@@ -76,3 +79,22 @@ jobs:
           sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Vulnerability scan of the image that was just published (by digest,
+      # so the scan matches the bytes users pull). Findings with a fix land in
+      # Security -> Code scanning; publishing is not blocked, triage is.
+      - name: Scan ${{ matrix.image }} (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@${{ steps.build.outputs.digest }}
+          format: sarif
+          output: trivy-${{ matrix.image }}.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Upload Trivy findings to code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: trivy-${{ matrix.image }}
