@@ -60,6 +60,11 @@ def create_app() -> FastAPI:
                 "CELERY_ENABLED=false - jobs run inline in the API process; "
                 "set it to true and run the worker in production"
             )
+            # Inline jobs die with the process: pick up whatever the last
+            # run left queued or half-done.
+            from sokhan.worker.tasks import recover_orphaned_jobs
+
+            recover_orphaned_jobs()
         yield
 
     app = FastAPI(

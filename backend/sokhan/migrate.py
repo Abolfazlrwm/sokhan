@@ -49,6 +49,7 @@ _LEGACY_MARKERS: tuple[tuple[str, tuple[str, str] | None], ...] = (
     ("0002", ("segments", "confidence")),
     ("0003", ("jobs", "callback_url")),
     ("0004", ("users", "plan")),
+    ("0005", ("jobs", "heartbeat_at")),
 )
 _CORE_TABLES = frozenset({"users", "jobs", "segments", "usage_records"})
 

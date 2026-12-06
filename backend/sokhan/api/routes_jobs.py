@@ -1,6 +1,7 @@
 """Job lifecycle: upload, status, transcripts, summary and delete."""
 
 import uuid
+from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -214,6 +215,39 @@ def get_job_transcript(
         status.HTTP_422_UNPROCESSABLE_ENTITY,
         "format must be txt, srt, vtt, json or docx",
     )
+
+
+@router.post("/{job_id}/retry", response_model=JobCreated, status_code=status.HTTP_202_ACCEPTED)
+def retry_job(
+    job_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> JobCreated:
+    """Queue a failed job again on its stored audio (no re-upload needed).
+
+    The retry passes the same plan gates as a new upload — the file cap and
+    the monthly allowance with its reservations — since it consumes the
+    same transcription minutes.
+    """
+    job = _get_owned_job(session, job_id, user)
+    if job.status != JobStatus.failed.value:
+        raise HTTPException(status.HTTP_409_CONFLICT, "only failed jobs can be retried")
+    if not Path(job.stored_path).is_file():
+        raise HTTPException(
+            status.HTTP_410_GONE, "the audio of this job is no longer stored; upload it again"
+        )
+    plan = resolve_plan(user)
+    ensure_file_cap(plan, job.duration_seconds)
+    ensure_monthly_quota(session, user, plan, incoming_seconds=job.duration_seconds or 0.0)
+    job.status = JobStatus.queued.value
+    job.error = None
+    job.progress = 0.0
+    job.attempts = 0
+    job.heartbeat_at = None
+    job.completed_at = None
+    session.commit()
+    enqueue_job(job.id)
+    return JobCreated(id=job.id, status=job.status)
 
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)

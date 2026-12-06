@@ -7,7 +7,7 @@ import enum
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from sokhan.db import Base
@@ -73,6 +73,12 @@ class Job(Base):
         DateTime(timezone=True), default=utcnow, index=True
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Liveness of the worker that owns a processing job: refreshed with every
+    # progress write. A stale heartbeat lets another delivery take over.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Pipeline runs started for this job; capped by JOB_MAX_ATTEMPTS so a
+    # file that kills the worker (OOM) cannot crash-loop it forever.
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     user: Mapped[User] = relationship(back_populates="jobs")
     segments: Mapped[list["Segment"]] = relationship(

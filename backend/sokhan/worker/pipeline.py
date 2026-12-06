@@ -30,11 +30,12 @@ generically while the full traceback goes to the server log (audit SEC-09).
 import logging
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 
 import av
 import numpy as np
-from sqlalchemy import delete
+from sqlalchemy import and_, delete, or_, update
 
 from sokhan.config import get_settings
 from sokhan.core import formats
@@ -72,6 +73,48 @@ _DURATION_SLACK_RATIO = 0.05
 
 GENERIC_FAILURE = "transcription failed because of an internal error"
 UNDECODABLE_AUDIO = "the audio could not be decoded; the file may be corrupted"
+
+
+WORKER_LOST = (
+    "the worker stopped repeatedly while processing this file; "
+    "it may be too long or too large for this server"
+)
+
+
+def claim_job(session: Any, job_id: str) -> bool:
+    """Atomically move a job to ``processing``; True if this caller owns it.
+
+    Claimable are queued jobs and processing jobs whose heartbeat is older
+    than ``JOB_STALE_SECONDS`` (their worker died). The compare-and-set
+    UPDATE makes duplicate deliveries — Celery redelivery with acks_late,
+    startup recovery, a lost-and-requeued message — safe: exactly one
+    caller wins, everyone else sees rowcount 0.
+    """
+    now = utcnow()
+    stale_before = now - timedelta(seconds=get_settings().job_stale_seconds)
+    result = session.execute(
+        update(Job)
+        .where(
+            Job.id == job_id,
+            or_(
+                Job.status == JobStatus.queued.value,
+                and_(
+                    Job.status == JobStatus.processing.value,
+                    or_(Job.heartbeat_at.is_(None), Job.heartbeat_at < stale_before),
+                ),
+            ),
+        )
+        .values(
+            status=JobStatus.processing.value,
+            heartbeat_at=now,
+            attempts=Job.attempts + 1,
+            error=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    session.expire_all()
+    return bool(result.rowcount)
 
 
 class JobRejectedError(Exception):
@@ -128,16 +171,23 @@ def process_job(
     callback: dict[str, Any] | None = None
     final_status = JobStatus.failed.value
     with session_scope() as session:
+        claimed = claim_job(session, job_id)
         job = session.get(Job, job_id)
         if job is None:
             logger.error("job %s not found", job_id)
             return JobStatus.failed.value
-        if job.status in (JobStatus.completed.value, JobStatus.processing.value):
-            # Already handled (or being handled by another worker).
+        if not claimed:
+            # Finished, failed, or alive in another worker (fresh heartbeat):
+            # a duplicate delivery must not run the pipeline twice.
             return job.status
-
-        job.status = JobStatus.processing.value
-        session.commit()
+        if job.attempts > get_settings().job_max_attempts:
+            # The worker died with this job more than once (OOM, kill):
+            # treat the file as poison instead of crash-looping on it.
+            job.status = JobStatus.failed.value
+            job.error = WORKER_LOST
+            session.commit()
+            logger.error("job %s abandoned after %d attempts", job_id, job.attempts)
+            return JobStatus.failed.value
 
         engine = transcriber or get_transcriber()
         summarizer = summarizer or get_summarizer()
@@ -180,6 +230,8 @@ def process_job(
                 if len(samples) / SAMPLE_RATE > allowed_seconds:
                     raise _too_long(len(samples) / SAMPLE_RATE, allowed_seconds)
                 job.duration_seconds = len(samples) / SAMPLE_RATE
+                job.heartbeat_at = utcnow()
+                session.commit()
                 try:
                     turns = speaker_engine.diarize(samples, SAMPLE_RATE)
                 except Exception:
@@ -211,6 +263,7 @@ def process_job(
                 if value <= (job_row.progress or 0.0) or now - last_saved_at < 1.0:
                     return
                 job_row.progress = value
+                job_row.heartbeat_at = utcnow()
                 session.commit()
                 last_saved_at = now
 
@@ -245,6 +298,7 @@ def process_job(
                     job.progress = min(
                         99.0, round(position / (position + 1) * 99.0, 1)
                     )
+                job.heartbeat_at = utcnow()
                 session.commit()
 
             total_duration = (

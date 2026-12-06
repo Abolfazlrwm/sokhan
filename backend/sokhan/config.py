@@ -73,6 +73,13 @@ class Settings(BaseSettings):
     # full decode automatically.
     streaming_decode: bool = True
 
+    # Crash recovery. A processing job whose heartbeat (refreshed with every
+    # progress write) is older than JOB_STALE_SECONDS is considered orphaned
+    # by a dead worker and may be taken over; after JOB_MAX_ATTEMPTS starts
+    # the file is failed instead of crash-looping the worker.
+    job_stale_seconds: int = 1800
+    job_max_attempts: int = 2
+
     # Diarization (optional, behind a feature flag)
     # stub = no speaker labels | energy = heuristic two-cluster splitter | pyannote = neural
     diarization_engine: str = "stub"

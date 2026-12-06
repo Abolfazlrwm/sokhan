@@ -24,4 +24,11 @@ celery_app.conf.update(
     task_track_started=True,
     broker_connection_retry_on_startup=True,
     worker_hijack_root_logger=False,
+    # Acknowledge after the task ran and redeliver when the worker process
+    # dies mid-job (OOM, redeploy); process_job's compare-and-set claim makes
+    # the redelivery safe. One message at a time per process, so a crash
+    # never strands prefetched jobs.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
 )
