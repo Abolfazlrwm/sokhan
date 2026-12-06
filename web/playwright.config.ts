@@ -1,0 +1,44 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// End-to-end tests drive the real dashboard against the real API (with the
+// deterministic fake speech engine, see scripts/e2e_backend.py). Build the
+// dashboard with API_PROXY_TARGET pointing at the E2E API first:
+//   API_PROXY_TARGET=http://127.0.0.1:8765 npm run build && npm run e2e
+// Locally the installed Microsoft Edge is used; CI installs Chromium.
+const API_PORT = 8765;
+const WEB_PORT = 3100;
+const python = process.env.E2E_PYTHON || "python";
+const local = !process.env.CI;
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  retries: local ? 0 : 1,
+  reporter: local ? "list" : [["github"], ["html", { open: "never" }]],
+  use: {
+    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    trace: "retain-on-failure",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], ...(local ? { channel: "msedge" } : {}) },
+    },
+  ],
+  webServer: [
+    {
+      command: `"${python}" ../scripts/e2e_backend.py`,
+      url: `http://127.0.0.1:${API_PORT}/healthz`,
+      env: { SOKHAN_E2E_PORT: String(API_PORT) },
+      reuseExistingServer: local,
+      timeout: 120_000,
+    },
+    {
+      command: `npx next start -p ${WEB_PORT}`,
+      url: `http://127.0.0.1:${WEB_PORT}/en/login`,
+      reuseExistingServer: local,
+      timeout: 120_000,
+    },
+  ],
+});
