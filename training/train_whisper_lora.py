@@ -35,8 +35,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sokhan.core.persian import normalize_persian  # noqa: E402
+from splits import speaker_disjoint_split  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -58,7 +60,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lora-rank", type=int, default=16)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument(
-        "--eval-fraction", type=float, default=0.02, help="hold-out share for WER eval"
+        "--eval-fraction",
+        type=float,
+        default=0.02,
+        help="hold-out share for WER eval; whole speakers are held out (no voice on both sides)",
+    )
+    parser.add_argument(
+        "--seed", type=int, default=1403, help="seed for the split, shuffling and initialisation"
     )
     parser.add_argument("--max-samples", type=int, default=0, help="0 = use the whole manifest")
     parser.add_argument(
@@ -104,6 +112,7 @@ def main() -> int:
         Seq2SeqTrainingArguments,
         WhisperForConditionalGeneration,
         WhisperProcessor,
+        set_seed,
     )
 
     try:
@@ -112,9 +121,18 @@ def main() -> int:
         raise SystemExit("pip install -r training/requirements.txt first") from exc
 
     rows = load_manifest(args.manifest, args.max_samples)
-    split_index = max(1, int(len(rows) * (1.0 - args.eval_fraction)))
-    train_rows, eval_rows = rows[:split_index], rows[split_index:]
-    print(f"train: {len(train_rows)}  eval: {len(eval_rows)}")
+    set_seed(args.seed)
+    # Whole speakers go to eval, in a seeded order (audit TRN-02): the old
+    # unshuffled tail shared voices with training and flattered eval WER.
+    train_rows, eval_rows = speaker_disjoint_split(rows, args.eval_fraction, args.seed)
+    held_out = {row.get("client_id") or "" for row in eval_rows}
+    print(
+        f"train: {len(train_rows)}  eval: {len(eval_rows)} "
+        f"({len(held_out)} held-out speakers, seed {args.seed})"
+    )
+    keep = ("audio", "text", "duration_seconds")
+    train_rows = [{key: row[key] for key in keep if key in row} for row in train_rows]
+    eval_rows = [{key: row[key] for key in keep if key in row} for row in eval_rows]
 
     processor = WhisperProcessor.from_pretrained(args.base_model)
     model = WhisperForConditionalGeneration.from_pretrained(args.base_model)
@@ -194,6 +212,8 @@ def main() -> int:
         fp16=torch.cuda.is_available(),
         report_to=[],
         disable_tqdm=args.no_tqdm,
+        seed=args.seed,
+        data_seed=args.seed,
     )
     trainer = Seq2SeqTrainer(
         model=model,

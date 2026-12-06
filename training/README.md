@@ -70,7 +70,20 @@ the model convertible back to a dense checkpoint. A free T4's 16 GB is enough.
    Real Common Voice releases ship no `duration` column, so the script reads
    audio headers with soundfile — no full decode.
 
-2. **Train.** LoRA adapters on `q_proj`/`v_proj` of `openai/whisper-small`:
+   **No evaluation leakage.** `validated.tsv` also lists every clip of
+   Common Voice's official `test`/`dev` splits. When `test.tsv`/`dev.tsv`
+   sit next to it, the preparer drops their clips, *every* clip of their
+   speakers and every recording of their sentences (spelling-insensitive),
+   so the official splits stay a clean evaluation set
+   (`--allow-eval-overlap` disables the guard). `--max-per-sentence`
+   (default 2) caps how often one prompt enters the manifest, and every
+   record keeps its `client_id` for the speaker-disjoint eval split below.
+
+2. **Train.** LoRA adapters on `q_proj`/`v_proj` of `openai/whisper-small`.
+   The in-loop eval set holds out *whole speakers* (`--eval-fraction`,
+   default 2 %) in an order fixed by `--seed` (default 1403), which also
+   seeds shuffling and initialisation — reruns are reproducible and the
+   eval WER is not flattered by voices the model trained on:
 
    ```bash
    pip install -r training/requirements.txt
