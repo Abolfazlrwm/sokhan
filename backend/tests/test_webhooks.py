@@ -26,6 +26,7 @@ from sokhan.core.webhooks import (  # noqa: E402
     signature_headers,
     verify_signature,
 )
+from sokhan.worker.pipeline import GENERIC_FAILURE  # noqa: E402
 
 SECRET = "wh-test-secret"
 BODY = b'{"event": "job.completed", "job_id": "abc"}'
@@ -287,14 +288,16 @@ def test_failed_job_fires_failure_webhook(
 
     detail = wait_for_job(client, auth, job_id)
     assert detail["status"] == "failed"
-    assert detail["error"] == "engine exploded"
+    # Raw exception text stays in the server log (audit SEC-09).
+    assert detail["error"] == GENERIC_FAILURE
+    assert "exploded" not in detail["error"]
 
     delivery = _wait_for_callback(webhook_capture)
     assert delivery["ok"]
     payload = json.loads(delivery["body"].decode("utf-8"))
     assert payload["event"] == "job.failed"
     assert payload["status"] == "failed"
-    assert payload["error"] == "engine exploded"
+    assert payload["error"] == GENERIC_FAILURE
 
 
 def test_job_without_callback_url_never_posts(

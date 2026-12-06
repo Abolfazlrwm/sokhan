@@ -16,14 +16,23 @@ chunks (`test_streaming.py` proves it) and the same transcript.
 Signed webhooks: when a job carries a callback_url, a completion/failure
 event is POSTed after the database session closes, so a slow endpoint can
 never hold a transaction open.
+
+Limits are re-checked against the **decoded** audio (audit SEC-03): the
+upload route only sees the container's metadata duration, which the uploader
+controls. Decoding stops as soon as the real length passes what the user's
+plan and remaining allowance admit, and the job fails with a clear reason.
+
+Failure messages stored on the job (and sent in webhooks) are public text:
+known rejections keep their explanation, anything unexpected is reported
+generically while the full traceback goes to the server log (audit SEC-09).
 """
 
 import logging
 import time
 from collections.abc import Iterator
-from dataclasses import replace
 from typing import Any
 
+import av
 import numpy as np
 from sqlalchemy import delete
 
@@ -36,17 +45,17 @@ from sokhan.core.audio import (
     probe_duration_seconds,
 )
 from sokhan.core.chunking import DEFAULT_OVERLAP_SECONDS, Chunk, chunk_samples, iter_chunks
-from sokhan.core.fa_polish import polish_transcript
 from sokhan.core.merge import merge_chunks
 from sokhan.core.persian import normalize_for_search
-from sokhan.core.punctuation import restore_punctuation
-from sokhan.core.quota import record_usage
+from sokhan.core.plans import plan_for_user
+from sokhan.core.postprocess import postprocess_segments
+from sokhan.core.quota import record_usage, reserved_seconds, used_seconds_in_month
 from sokhan.core.summary import Summarizer, get_summarizer
 from sokhan.core.transcribe import Transcriber, get_transcriber, reports_progress
 from sokhan.core.webhooks import build_payload, fire_job_callback
 from sokhan.db import session_scope
 from sokhan.diarization import Diarizer, SpeakerTurn, get_diarizer, label_segments
-from sokhan.models import Job, JobStatus, Segment, utcnow
+from sokhan.models import Job, JobStatus, Segment, User, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +63,59 @@ logger = logging.getLogger(__name__)
 # Clock for throttling progress writes; a module attribute so tests can
 # swap it without patching the process-wide `time.monotonic`.
 _progress_clock = time.monotonic
+
+# Slack between the probed (metadata) duration and the decoded one before a
+# job is stopped: container estimates (VBR MP3 without a Xing header, odd
+# WebM muxers) drift by a few percent on perfectly honest files.
+_DURATION_SLACK_SECONDS = 10.0
+_DURATION_SLACK_RATIO = 0.05
+
+GENERIC_FAILURE = "transcription failed because of an internal error"
+UNDECODABLE_AUDIO = "the audio could not be decoded; the file may be corrupted"
+
+
+class JobRejectedError(Exception):
+    """A job stopped for a reason the user should read verbatim."""
+
+
+def allowed_audio_seconds(session: Any, job: Job) -> float:
+    """The longest decoded audio this job may consume.
+
+    Bounded by the plan's per-file cap and by what is left of the month for
+    this job (its own reservation included), but never below the duration
+    the upload was admitted with — honest files must not fail here.
+    """
+    user = session.get(User, job.user_id)
+    settings = get_settings()
+    if user is None:
+        return float("inf")
+    plan = plan_for_user(user, settings, utcnow())
+    cap = plan.max_file_minutes * 60.0
+    others_reserved = reserved_seconds(session, job.user_id) - (job.duration_seconds or 0.0)
+    left = (
+        plan.monthly_minutes * 60.0
+        - used_seconds_in_month(session, job.user_id, utcnow())
+        - max(0.0, others_reserved)
+    )
+    admitted = job.duration_seconds or 0.0
+    budget = min(cap, max(admitted, left))
+    return budget + max(_DURATION_SLACK_SECONDS, admitted * _DURATION_SLACK_RATIO)
+
+
+def _too_long(decoded_seconds: float, allowed_seconds: float) -> JobRejectedError:
+    return JobRejectedError(
+        f"file_too_long: the decoded audio is longer than its metadata claimed "
+        f"(over {allowed_seconds / 60:.1f} minutes) and exceeds your plan's limits"
+    )
+
+
+def public_error(exc: BaseException) -> str:
+    """The message a user (and a webhook receiver) may see for a failure."""
+    if isinstance(exc, JobRejectedError):
+        return str(exc)[:1000]
+    if isinstance(exc, av.AVError):
+        return UNDECODABLE_AUDIO
+    return GENERIC_FAILURE
 
 
 def process_job(
@@ -94,6 +156,7 @@ def process_job(
             decoded_samples = 0
             estimated_duration: float | None = None
             stored_path = job.stored_path  # narrowed once: closures lose mypy narrowing
+            allowed_seconds = allowed_audio_seconds(session, job)
 
             if streaming:
                 estimated_duration = probe_duration_seconds(
@@ -104,6 +167,8 @@ def process_job(
                     nonlocal decoded_samples
                     for block in iter_mono_16k_blocks(stored_path):
                         decoded_samples += int(block.size)
+                        if decoded_samples / SAMPLE_RATE > allowed_seconds:
+                            raise _too_long(decoded_samples / SAMPLE_RATE, allowed_seconds)
                         yield block
 
                 chunk_source: Iterator[Chunk] | list[Chunk] = iter_chunks(
@@ -112,6 +177,8 @@ def process_job(
                 chunk_total: int | None = None
             else:
                 samples = decode_to_mono_16k(job.stored_path)
+                if len(samples) / SAMPLE_RATE > allowed_seconds:
+                    raise _too_long(len(samples) / SAMPLE_RATE, allowed_seconds)
                 job.duration_seconds = len(samples) / SAMPLE_RATE
                 try:
                     turns = speaker_engine.diarize(samples, SAMPLE_RATE)
@@ -193,16 +260,7 @@ def process_job(
             )
             if turns:
                 label_segments(merged, turns)
-            if settings.punctuation_enabled:
-                merged = [
-                    replace(segment, text=restore_punctuation(segment.text))
-                    for segment in merged
-                ]
-            if settings.fa_polish:
-                merged = [
-                    replace(segment, text=polish_transcript(segment.text))
-                    for segment in merged
-                ]
+            merged = postprocess_segments(merged, settings)
             job.text = formats.to_txt(merged)
             job.text_normalized = normalize_for_search(job.text)
             session.execute(delete(Segment).where(Segment.job_id == job_id))
@@ -235,11 +293,12 @@ def process_job(
         except Exception as exc:
             session.rollback()
             job = session.get(Job, job_id)
+            message = public_error(exc)
             if job is not None:
                 job.status = JobStatus.failed.value
-                job.error = str(exc)[:1000]
+                job.error = message
                 if job.callback_url:
-                    callback = build_payload(job, "job.failed", error=str(exc)[:1000])
+                    callback = build_payload(job, "job.failed", error=message)
                 session.commit()
             logger.exception("job %s failed", job_id)
             final_status = JobStatus.failed.value

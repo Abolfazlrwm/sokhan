@@ -3,7 +3,7 @@
 import uuid
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from sokhan.api.deps import get_current_user
 from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
 from sokhan.api.serializers import job_to_detail, job_to_out
+from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
-from sokhan.core.audio import delete_audio, probe_duration_seconds, save_upload
+from sokhan.core.audio import delete_audio, probe_duration_seconds
 from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_vtt
 from sokhan.core.webhooks import callback_url_problem
 from sokhan.db import get_db
@@ -64,18 +65,14 @@ def create_job(
         problem = callback_url_problem(callback_url, settings.webhook_allow_private_targets)
         if problem:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
-    data = file.file.read()
-    if not data:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "empty file")
-    if len(data) > settings.max_upload_mb * 1024 * 1024:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file too large")
-
     plan = resolve_plan(user)
-    # Cheap monthly gate first, before the audio touches the disk.
+    # Cheap gate before any byte is stored: an exhausted allowance is a 402
+    # without streaming a 200 MB body to disk first.
     ensure_monthly_quota(session, user, plan)
 
     job_id = str(uuid.uuid4())
-    path = save_upload(data, job_id, file.filename or "upload")
+    # Streamed to disk block by block under MAX_UPLOAD_MB (audit SEC-01).
+    path = store_upload(file, job_id)
     try:
         duration = probe_duration_seconds(path)
     except Exception as exc:
@@ -85,11 +82,16 @@ def create_job(
             "unsupported or corrupted audio file",
         ) from exc
 
-    # Per-file duration cap of the plan; the stored file must not leak on
-    # rejection, so it is deleted before the 402 goes out.
+    # Per-file cap, then the file itself must fit in what is left of the
+    # month after completed usage and pending reservations (audit SEC-02).
+    # The probed duration comes from container metadata the uploader
+    # controls; the worker re-checks the decoded length (audit SEC-03).
+    # The stored file must not leak on rejection.
     try:
         ensure_file_cap(plan, duration)
+        ensure_monthly_quota(session, user, plan, incoming_seconds=duration or 0.0)
     except HTTPException:
+        session.rollback()
         delete_audio(path)
         raise
 
@@ -112,7 +114,7 @@ def create_job(
 
 @router.get("", response_model=JobListResponse)
 def list_jobs(
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=200),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> JobListResponse:
@@ -120,7 +122,7 @@ def list_jobs(
         select(Job)
         .where(Job.user_id == user.id)
         .order_by(Job.created_at.desc())
-        .limit(min(limit, 200))
+        .limit(limit)
     ).all()
     total = session.scalar(
         select(func.count()).select_from(Job).where(Job.user_id == user.id)

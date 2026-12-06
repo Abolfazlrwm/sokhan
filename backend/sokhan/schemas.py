@@ -75,6 +75,8 @@ class QuotaResponse(BaseModel):
     max_file_minutes: int
     limit_minutes: int
     used_minutes: float
+    # Minutes held by queued/processing jobs (excluded from remaining).
+    reserved_minutes: float = 0.0
     remaining_minutes: float
     month: str
 

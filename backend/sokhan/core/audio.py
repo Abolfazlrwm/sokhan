@@ -10,7 +10,9 @@ proportional to the block size instead of the file length.
 
 import re
 from collections.abc import Iterator
+from io import BytesIO
 from pathlib import Path
+from typing import BinaryIO
 
 import av
 import numpy as np
@@ -23,6 +25,18 @@ SAMPLE_RATE = 16000
 ALLOWED_EXTENSIONS = {".mp3", ".m4a", ".mp4", ".wav", ".ogg", ".opus", ".webm", ".flac"}
 
 _SAFE_SUFFIX = re.compile(r"^[a-z0-9]{1,8}$")
+
+# Uploads are copied to disk in blocks of this size, so a request never
+# holds more than one block of the file in memory (audit SEC-01).
+UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+class UploadTooLargeError(Exception):
+    """The upload exceeded MAX_UPLOAD_MB while it was being stored."""
+
+
+class EmptyUploadError(Exception):
+    """The upload carried no bytes at all."""
 
 
 class StorageUnavailableError(Exception):
@@ -109,25 +123,58 @@ def audio_dir() -> Path:
     return directory
 
 
-def save_upload(data: bytes, job_id: str, original_filename: str) -> Path:
-    """Persist an upload under DATA_DIR/audio with a safe extension.
+def upload_path(job_id: str, original_filename: str) -> Path:
+    """Where an upload is stored: ``<job_id><allow-listed suffix>``.
 
-    Raises StorageUnavailableError when the directory or file cannot be
-    written; a partially written file is removed first.
+    The client's filename never reaches the filesystem; only a known audio
+    extension survives, everything else becomes ``.bin``.
     """
     suffix = Path(original_filename).suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS or not _SAFE_SUFFIX.match(suffix[1:]):
         suffix = ".bin"
     try:
-        path = audio_dir() / f"{job_id}{suffix}"
+        return audio_dir() / f"{job_id}{suffix}"
     except OSError as exc:
         raise StorageUnavailableError(str(exc)) from exc
+
+
+def save_upload_stream(
+    source: BinaryIO,
+    job_id: str,
+    original_filename: str,
+    max_bytes: int | None = None,
+) -> Path:
+    """Copy an upload to DATA_DIR/audio block by block.
+
+    Memory stays at one block regardless of the file size. Raises
+    UploadTooLargeError past ``max_bytes``, EmptyUploadError for a zero-byte
+    upload and StorageUnavailableError when the disk cannot be written; the
+    partial file is removed in every failure case.
+    """
+    path = upload_path(job_id, original_filename)
+    written = 0
     try:
-        path.write_bytes(data)
+        with path.open("wb") as target:
+            while block := source.read(UPLOAD_CHUNK_BYTES):
+                written += len(block)
+                if max_bytes is not None and written > max_bytes:
+                    raise UploadTooLargeError(f"upload exceeds {max_bytes} bytes")
+                target.write(block)
+    except UploadTooLargeError:
+        delete_audio(path)
+        raise
     except OSError as exc:
         delete_audio(path)
         raise StorageUnavailableError(str(exc)) from exc
+    if written == 0:
+        delete_audio(path)
+        raise EmptyUploadError("empty upload")
     return path
+
+
+def save_upload(data: bytes, job_id: str, original_filename: str) -> Path:
+    """Persist an in-memory upload (thin wrapper over the streaming copy)."""
+    return save_upload_stream(BytesIO(data), job_id, original_filename)
 
 
 def delete_audio(path: str | Path) -> None:

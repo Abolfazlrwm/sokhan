@@ -88,6 +88,12 @@ def wav_bytes():
 
 
 @pytest.fixture()
+def wav_factory():
+    """``wav_factory(seconds)`` -> WAV bytes of a 440 Hz tone."""
+    return make_wav_bytes
+
+
+@pytest.fixture()
 def fake_engine(monkeypatch):
     """Swap the real Whisper engine for the deterministic test double."""
     from sokhan.core.transcribe import FakeTranscriber

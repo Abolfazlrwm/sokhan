@@ -230,11 +230,29 @@ def test_openai_endpoint_answers_503_when_storage_is_unwritable(
 def test_failed_write_removes_the_partial_file(app, tmp_path, monkeypatch):
     from sokhan.core.audio import StorageUnavailableError, audio_dir, save_upload
 
-    def write_fails_midway(self, data):
-        self.open("wb").write(data[:1])
-        raise OSError(28, "No space left on device")
+    real_open = Path.open
 
-    monkeypatch.setattr(Path, "write_bytes", write_fails_midway)
+    class DiskFullsMidway:
+        """Writes one byte to the real file, then reports a full disk."""
+
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            self.handle.close()
+
+        def write(self, data):
+            self.handle.write(data[:1])
+            raise OSError(28, "No space left on device")
+
+    def open_then_fail(self, mode="r", *args, **kwargs):
+        handle = real_open(self, mode, *args, **kwargs)
+        return DiskFullsMidway(handle) if "w" in mode else handle
+
+    monkeypatch.setattr(Path, "open", open_then_fail)
 
     with pytest.raises(StorageUnavailableError):
         save_upload(b"RIFF....", "job-1", "clip.wav")

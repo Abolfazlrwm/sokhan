@@ -58,6 +58,7 @@ def quota(
         max_file_minutes=plan.max_file_minutes,
         limit_minutes=info.limit_minutes,
         used_minutes=info.used_minutes,
+        reserved_minutes=info.reserved_minutes,
         remaining_minutes=info.remaining_minutes,
         month=info.month,
     )
