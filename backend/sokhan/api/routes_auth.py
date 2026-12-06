@@ -14,9 +14,25 @@ Sign-in through the web flows (register, login, token-login) also sets the
 token as an httpOnly session cookie, so the dashboard never has to keep it
 in script-readable storage. The JSON body still carries `api_token` for API
 clients and the bot.
+
+Login throttling uses OWASP "device cookies" (audit SEC-08). Keying failures
+on the client IP does not work behind the web proxy — every browser request
+reaches the API from the web container's address, so anyone could lock a
+user out with a handful of wrong passwords. Instead, a successful sign-in
+leaves a signed ``sokhan_device`` cookie (an HMAC keyed by the user's
+password hash, so a password change revokes every device). Attempts that
+carry a valid device cookie are throttled per device; all other attempts
+share one bucket per email. An attacker can exhaust only the untrusted
+bucket — browsers the user signed in with before keep working.
+
+Unknown emails still pay for one scrypt evaluation, so response timing does
+not reveal which addresses have accounts (audit SEC-10).
 """
 
+import hashlib
+import hmac
 import re
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
@@ -43,6 +59,42 @@ _EMAIL_PATTERN = re.compile(r"^[\w.+-]+@[\w-]+(\.[\w-]+)+$")
 # RFC 5321 caps a forward-path at 320 octets; 254 for the address itself.
 _MAX_EMAIL_LENGTH = 254
 _MIN_PASSWORD_LENGTH = 8
+
+
+DEVICE_COOKIE = "sokhan_device"
+_DEVICE_COOKIE_MAX_AGE = 365 * 24 * 3600
+# Burned on unknown emails so they cost the same scrypt time as real ones.
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_hex(16))
+
+
+def _device_proof(user: User, nonce: str) -> str:
+    message = f"sokhan-device-v1:{user.id}:{nonce}".encode()
+    return hmac.new(user.password_hash.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def _trusted_device(request: Request, user: User | None) -> str | None:
+    """The device nonce if the request carries a valid cookie for ``user``."""
+    if user is None:
+        return None
+    nonce, _, proof = request.cookies.get(DEVICE_COOKIE, "").partition(".")
+    if not nonce or not proof or len(nonce) > 64:
+        return None
+    if not secrets.compare_digest(proof, _device_proof(user, nonce)):
+        return None
+    return nonce
+
+
+def _remember_device(request: Request, response: Response, user: User) -> None:
+    nonce = _trusted_device(request, user) or secrets.token_hex(16)
+    response.set_cookie(
+        DEVICE_COOKIE,
+        f"{nonce}.{_device_proof(user, nonce)}",
+        max_age=_DEVICE_COOKIE_MAX_AGE,
+        path="/",
+        httponly=True,
+        secure=_cookie_is_secure(request),
+        samesite=get_settings().auth_cookie_samesite,
+    )
 
 
 class Credentials(BaseModel):
@@ -139,6 +191,7 @@ def register(
     )
     session.add(user)
     session.commit()
+    _remember_device(request, response, user)
     return _start_session(request, response, user, token)
 
 
@@ -169,7 +222,9 @@ def login(
 ) -> AuthResponse:
     email = payload.email.strip().lower()
     throttle = get_login_throttle()
-    key = (request.client.host if request.client else "", email)
+    user = session.scalar(select(User).where(User.email == email))
+    device = _trusted_device(request, user)
+    key = ("device", email, device) if device else ("email", email)
     wait_seconds = throttle.retry_after(key)
     if wait_seconds:
         raise HTTPException(
@@ -178,8 +233,12 @@ def login(
             headers={"Retry-After": str(wait_seconds)},
         )
 
-    user = session.scalar(select(User).where(User.email == email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if user is None:
+        verify_password(payload.password, _DUMMY_PASSWORD_HASH)
+        authenticated = False
+    else:
+        authenticated = verify_password(payload.password, user.password_hash)
+    if user is None or not authenticated:
         throttle.record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
     throttle.reset(key)
@@ -187,6 +246,7 @@ def login(
     token = generate_token()
     user.token_hash = token_hash(token)
     session.commit()
+    _remember_device(request, response, user)
     return _start_session(request, response, user, token)
 
 
