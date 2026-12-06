@@ -23,6 +23,8 @@ Exit code 0 means the whole chain works on this machine.
 from __future__ import annotations
 
 import csv
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -155,22 +157,29 @@ def main() -> int:
                 raise SystemExit(f"missing output: {required}")
         print("train loop + adapter merge: OK")
 
-        if (work / "run/merged").exists():
-            try:
-                run(
-                    [
-                        "ct2-transformers-converter",
-                        "--model",
-                        str(work / "run/merged"),
-                        "--output_dir",
-                        str(work / "run/ct2"),
-                        "--quantization",
-                        "int8",
-                    ]
-                )
-                print("ct2 conversion: OK")
-            except SystemExit:
-                print("ct2 conversion: skipped (ctranslate2 not installed)")
+        # The served engine is faster-whisper, which loads CTranslate2
+        # models; convert when the converter is available. CI sets
+        # SOKHAN_SMOKE_REQUIRE_CT2=1 so a broken export fails the run.
+        converter = shutil.which("ct2-transformers-converter")
+        if converter is None:
+            if os.environ.get("SOKHAN_SMOKE_REQUIRE_CT2") == "1":
+                raise SystemExit("ct2-transformers-converter not found but required")
+            print("ct2 conversion: skipped (ctranslate2 not installed)")
+        else:
+            run(
+                [
+                    converter,
+                    "--model",
+                    str(work / "run/merged"),
+                    "--output_dir",
+                    str(work / "run/ct2"),
+                    "--quantization",
+                    "int8",
+                ]
+            )
+            if not (work / "run/ct2/model.bin").exists():
+                raise SystemExit("ct2 conversion produced no model.bin")
+            print("ct2 conversion: OK")
 
     print("SMOKE TEST PASSED - the fine-tuning chain works on this machine")
     return 0

@@ -39,9 +39,12 @@ jobs:
           python -m pip install --upgrade pip
           # CPU wheels: the smoke test never touches CUDA.
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -r training/requirements.txt pytest numpy
+          # ctranslate2: the export step to the format faster-whisper serves
+          pip install -r training/requirements.txt pytest numpy ctranslate2
           pip freeze | grep -iE "^(torch|torchaudio|transformers|datasets|peft|accelerate)=="
       - name: Data-pipeline unit tests
         run: python -m pytest training/tests -q
       - name: End-to-end smoke test (whisper-tiny, CPU)
+        env:
+          SOKHAN_SMOKE_REQUIRE_CT2: "1"
         run: python training/smoke_test.py
