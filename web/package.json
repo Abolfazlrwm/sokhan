@@ -1,6 +1,6 @@
 {
   "name": "sokhan-web",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Persian-first RTL web dashboard for Sokhan speech-to-text",
   "license": "PolyForm-Noncommercial-1.0.0",

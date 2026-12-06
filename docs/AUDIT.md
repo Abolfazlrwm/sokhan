@@ -57,7 +57,7 @@ Repository facts:
 | SEC-04 | Medium | OpenAI-compatible route leaks the temp upload when transcription raises, and passes an unvalidated `language` to the engine (500 + leaked file) | `api/routes_openai.py` | Fixed (06c255a) |
 | SEC-05 | Medium | Web dashboard sends no security headers (CSP, `X-Frame-Options`/`frame-ancestors`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) | `web/next.config.mjs` | Fixed (134ba13) |
 | SEC-06 | Medium | No `.dockerignore`: `web/Dockerfile` does `COPY . .`, so a local `node_modules/`, `.next/` or `.env.local` is shipped into the build context and possibly the image | `backend/`, `web/` | Fixed (c90bf2e) |
-| SEC-07 | Medium | Images are not pinned by digest, have no `HEALTHCHECK`; compose services have no health checks for api/web | `backend/Dockerfile`, `web/Dockerfile`, `deploy/docker-compose.yml` | Partly fixed (c90bf2e) — health checks added; digest pinning not done: Docker Hub answers 403 from the audit network, so no digest could be verified |
+| SEC-07 | Medium | Images are not pinned by digest, have no `HEALTHCHECK`; compose services have no health checks for api/web | `backend/Dockerfile`, `web/Dockerfile`, `deploy/docker-compose.yml` | Fixed (c90bf2e, c23988b) — health checks, base images pinned by digest (verified against Docker Hub by CI), Dependabot refreshes them |
 | SEC-08 | Medium | Login throttle keys on `(client IP, email)`, but in the compose topology every browser request reaches the API from the `web` container's IP, so the key collapses to the email: anyone can lock a user out of web sign-in for 15 min with 10 bad passwords. Next.js keeps a client-supplied `X-Forwarded-For` as-is, so trusting it would make things worse | `api/routes_auth.py`, `core/throttle.py` | Fixed (a431a0d) |
 | SEC-09 | Low | Failed job errors store and return raw exception text (may include server paths such as `/data/audio/<id>.mp3`) | `worker/pipeline.py` | Fixed (06c255a) |
 | SEC-10 | Low | Login answers faster for unknown emails (no dummy scrypt) — a timing oracle; registration already discloses existing emails via 409, so impact is low | `api/routes_auth.py` | Fixed (a431a0d) |
@@ -93,17 +93,17 @@ compose.
 | ID | Sev | Finding | Files | Status |
 |---|---|---|---|---|
 | ASR-01 | Medium | Search normalization ignores Arabic diacritics (harakat), Persian/Arabic-Indic vs Latin digits, and presentation-form code points (NFKC), so "کتاب" does not find "کِتاب" and "۱۲" does not find "12" | `core/persian.py`, `search.py` | Fixed (0516a7c) |
-| ASR-02 | Medium | The fixture is 12 clips (~1 minute of audio); WER deltas of a few points are within noise at that size. The docs present point deltas without an uncertainty statement | `benchmarks/README.md`, `README*.md` | Open |
-| ASR-03 | Low | Benchmark result files do not record the fixture hash or package versions, so a later run cannot prove it measured the same inputs with the same stack | `benchmarks/benchmark_wer.py` | Open |
+| ASR-02 | Medium | The fixture is 12 clips (~1 minute of audio); WER deltas of a few points are within noise at that size. The docs present point deltas without an uncertainty statement | `benchmarks/README.md`, `README*.md` | Fixed (40feb0d) — bootstrap CIs and paired comparisons; docs state which differences are significant |
+| ASR-03 | Low | Benchmark result files do not record the fixture hash or package versions, so a later run cannot prove it measured the same inputs with the same stack | `benchmarks/benchmark_wer.py` | Fixed (40feb0d) — fixture hash, package versions, commit recorded per run |
 
 ### Training pipeline
 
 | ID | Sev | Finding | Files | Status |
 |---|---|---|---|---|
-| TRN-01 | Medium | `prepare_common_voice.py` reads `validated.tsv`, which also contains Common Voice's `test`/`dev` clips and speakers — a model trained from that manifest can be evaluated on clips (and voices) it saw | `training/prepare_common_voice.py` | Open |
-| TRN-02 | Medium | The in-loop eval split is the unshuffled tail of the manifest, not speaker-disjoint, and no seed is set — eval WER is optimistic and runs are not reproducible | `training/train_whisper_lora.py` | Open |
-| TRN-03 | Low | No duplicate-sentence filtering; training requirements are lower-bound only | `training/` | Open |
-| TRN-04 | Low | `training/smoke_test.py` (CPU, no GPU) is not run in CI | `.github/workflows/ci.yml` | Open |
+| TRN-01 | Medium | `prepare_common_voice.py` reads `validated.tsv`, which also contains Common Voice's `test`/`dev` clips and speakers — a model trained from that manifest can be evaluated on clips (and voices) it saw | `training/prepare_common_voice.py` | Fixed (402c710) |
+| TRN-02 | Medium | The in-loop eval split is the unshuffled tail of the manifest, not speaker-disjoint, and no seed is set — eval WER is optimistic and runs are not reproducible | `training/train_whisper_lora.py` | Fixed (402c710) |
+| TRN-03 | Low | No duplicate-sentence filtering; training requirements are lower-bound only | `training/` | Fixed (402c710) |
+| TRN-04 | Low | `training/smoke_test.py` (CPU, no GPU) is not run in CI | `.github/workflows/ci.yml` | Fixed (402c710, 128b212) — CI smoke test incl. the CTranslate2 export |
 
 ### Web dashboard
 
@@ -111,7 +111,7 @@ compose.
 |---|---|---|---|---|
 | WEB-01 | Medium | No ESLint config / `lint` script; type errors are only caught by `next build` | `web/package.json` | Fixed (134ba13) |
 | WEB-02 | Low | No automated check that `messages/fa.json` and `messages/en.json` carry the same keys | `web/messages/` | Fixed (134ba13) |
-| WEB-03 | Low | No component/E2E tests for the main flow (login → upload → progress → transcript) | `web/` | Open |
+| WEB-03 | Low | No component/E2E tests for the main flow (login → upload → progress → transcript) | `web/` | Fixed (ae6154a) — Playwright journey in CI |
 
 ### Telegram bot
 
@@ -130,7 +130,7 @@ compose.
 | OPS-02 | Medium | No CI job runs the test-suite against a real Postgres (search uses `pg_trgm` only there; migrations are never exercised) | `ci.yml` | Fixed (bc76b7e) |
 | OPS-03 | Medium | The compose smoke stops at `/healthz`; it never runs a transcription end-to-end, so worker/queue wiring is untested | `ci.yml` | Fixed (c90bf2e, bc76b7e) |
 | OPS-04 | Low | `hashFiles(...)` guards left over from the scaffolding phase make every CI step conditional although all paths exist | `ci.yml` | Fixed (bc76b7e) |
-| OPS-05 | Low | No image vulnerability scan (Trivy) of the published images | `docker.yml` | Open |
+| OPS-05 | Low | No image vulnerability scan (Trivy) of the published images | `docker.yml` | Fixed (c23988b) — Trivy on published images, SARIF to code scanning |
 | OPS-06 | Low | `pre-commit` lacks `ruff format` and a secret scanner; formatting is not enforced (40 files drift) | `.pre-commit-config.yaml` | Fixed (ee67b93, bc76b7e) |
 | OPS-07 | Low | `pr-title.yml` rejects `style`/`security` types that CONTRIBUTING-style guides commonly use; no coverage floor is enforced | `pr-title.yml`, `ci.yml` | Fixed (bc76b7e) |
 
@@ -145,7 +145,7 @@ compose.
 | ID | Sev | Finding | Files | Status |
 |---|---|---|---|---|
 | DOC-01 | Medium | README upgrade instructions (`alembic upgrade head`) cannot work on installs created by the API (COR-01) | `README.md`, `README.fa.md` | Fixed (1653fdf) |
-| DOC-02 | Low | No Makefile/justfile for the common commands; no deploy/troubleshooting/FAQ pages | repo root, `docs/` | Open |
+| DOC-02 | Low | No Makefile/justfile for the common commands; no deploy/troubleshooting/FAQ pages | repo root, `docs/` | Fixed (0a205f5) |
 
 ### Found during the fix phase
 
@@ -169,3 +169,24 @@ compose.
 
 Open items are kept above with their original severity; none is Critical or
 High.
+
+## Phase 2 — results (v1.7, observed)
+
+Every finding of the register is closed. Found and fixed during phase 2:
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| ASR-04 | Medium | Published WER aligned the *concatenated* transcripts, letting the aligner match words across clip boundaries: every headline number was 1.2–2.5 points too optimistic (turbo 37.5% → 40.0%) | `benchmarks/benchmark_wer.py` | Fixed (40feb0d) — per-utterance corpus WER, docs corrected |
+| ASR-05 | Medium | Docs claimed turbo beats medium and the fine-tune beats small; on 12 clips both differences are inside the 95 % interval (−24.7..+3.5 and −20.5..+11.3) | `README*.md`, model cards | Fixed (40feb0d) — claims restated with their uncertainty |
+| CLI-01 | Low | `sokhan stats` called `dict()` on a SQLAlchemy result (TypeError) — caught by its test before release; same pattern in the metrics collector failed mypy on 3.10 | `cli.py`, `observability.py` | Fixed (e3c05b3, 118c7f7) |
+| TST-01 | Low | Postgres CI job: a test's `DROP SCHEMA` deadlocked with an inline job thread left running by the previous test (test isolation only) | `backend/tests/conftest.py` | Fixed (118c7f7) |
+| TRN-05 | Low | `smoke_test.py` crashed instead of skipping when the CTranslate2 converter was missing | `training/smoke_test.py` | Fixed (128b212) |
+
+| Check | Result |
+|---|---|
+| Python suite (backend + bot + MCP + training, SQLite) | 382 passed, 1 skipped (Postgres-only), 1 deselected (`gpu_optional`) |
+| Postgres 16 job, Python 3.10/3.11/3.12 matrix | green in CI |
+| Playwright E2E (real dashboard + API, Chromium in CI, Edge locally) | 2 passed |
+| Training smoke (whisper-tiny on CPU, transformers 5.26, torch 2.15) | train loop, speaker-disjoint eval, adapter merge passed in CI |
+| Web | ESLint 0 warnings, tsc, catalogue parity (180 keys), `next build`; `npm audit` 0 vulnerabilities |
+| Supply chain | base images pinned by digest and pulled from Docker Hub by CI; Trivy SARIF on publish |
