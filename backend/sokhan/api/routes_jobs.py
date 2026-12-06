@@ -120,14 +120,9 @@ def list_jobs(
     session: Session = Depends(get_db),
 ) -> JobListResponse:
     jobs = session.scalars(
-        select(Job)
-        .where(Job.user_id == user.id)
-        .order_by(Job.created_at.desc())
-        .limit(limit)
+        select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc()).limit(limit)
     ).all()
-    total = session.scalar(
-        select(func.count()).select_from(Job).where(Job.user_id == user.id)
-    )
+    total = session.scalar(select(func.count()).select_from(Job).where(Job.user_id == user.id))
     return JobListResponse(items=[job_to_out(job) for job in jobs], total=int(total or 0))
 
 
@@ -206,9 +201,7 @@ def get_job_transcript(
         )
         return Response(
             document,
-            media_type=(
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            ),
+            media_type=("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
             headers={"Content-Disposition": _content_disposition(filename_base, "docx")},
         )
     raise HTTPException(

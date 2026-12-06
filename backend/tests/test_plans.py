@@ -193,9 +193,7 @@ def test_pro_monthly_allowance_enforced(client, seeded_user, wav_bytes):
 
 
 def test_quota_reports_plan_fields(client, seeded_user):
-    body = client.get(
-        "/quota", headers={"Authorization": f"Bearer {seeded_user['token']}"}
-    ).json()
+    body = client.get("/quota", headers={"Authorization": f"Bearer {seeded_user['token']}"}).json()
     assert body["plan"] == "free"
     assert body["max_file_minutes"] == 10
     assert body["limit_minutes"] == 30
@@ -208,9 +206,7 @@ def test_quota_reports_pro_after_grant(client, seeded_user, admin_headers):
         json={"plan": "pro", "days": 30},
         headers=admin_headers,
     )
-    body = client.get(
-        "/quota", headers={"Authorization": f"Bearer {seeded_user['token']}"}
-    ).json()
+    body = client.get("/quota", headers={"Authorization": f"Bearer {seeded_user['token']}"}).json()
     assert body["plan"] == "pro"
     assert body["max_file_minutes"] == 180
     assert body["limit_minutes"] == 1200
@@ -233,9 +229,7 @@ def test_plans_catalogue_is_public(client):
 
 
 def test_admin_disabled_without_key(client, seeded_user):
-    response = client.post(
-        "/admin/users/sara@example.com/plan", json={"plan": "pro", "days": 30}
-    )
+    response = client.post("/admin/users/sara@example.com/plan", json={"plan": "pro", "days": 30})
     assert response.status_code == 503
 
 
@@ -278,18 +272,18 @@ def test_admin_renewal_stacks_on_remaining_time(client, seeded_user, admin_heade
         json={"plan": "pro", "days": 10},
         headers=admin_headers,
     )
-    first = client.get(
-        "/admin/users/sara@example.com", headers=admin_headers
-    ).json()["plan_expires_at"]
+    first = client.get("/admin/users/sara@example.com", headers=admin_headers).json()[
+        "plan_expires_at"
+    ]
 
     client.post(
         "/admin/users/sara@example.com/plan",
         json={"plan": "pro", "days": 20},
         headers=admin_headers,
     )
-    second = client.get(
-        "/admin/users/sara@example.com", headers=admin_headers
-    ).json()["plan_expires_at"]
+    second = client.get("/admin/users/sara@example.com", headers=admin_headers).json()[
+        "plan_expires_at"
+    ]
 
     from datetime import datetime
 

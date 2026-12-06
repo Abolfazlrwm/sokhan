@@ -114,9 +114,7 @@ def fake_engine(monkeypatch):
     """Swap the real Whisper engine for the deterministic test double."""
     from sokhan.core.transcribe import FakeTranscriber
 
-    monkeypatch.setattr(
-        "sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber()
-    )
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber())
 
 
 @pytest.fixture()

@@ -190,8 +190,10 @@ def load_merged(merged: str, out_dir: Path) -> None:
                     WhisperFeatureExtractor(**fe_kwargs).save_pretrained(out_dir)
                 except Exception:
                     (out_dir / "preprocessor_config.json").write_text(
-                        _json.dumps(dict(pcfg.get("feature_extractor") or pcfg),
-                                    indent=2, sort_keys=True) + "\n"
+                        _json.dumps(
+                            dict(pcfg.get("feature_extractor") or pcfg), indent=2, sort_keys=True
+                        )
+                        + "\n"
                     )
                 if (out_dir / "preprocessor_config.json").is_file():
                     missing.remove("preprocessor_config.json")
@@ -248,8 +250,7 @@ def _whisper_web_onnx_config_class():
             # needs, and with output_attentions so the traced graphs carry the
             # attention outputs transformers.js reads for return_timestamps.
             # Only the merged file ships to the browser.
-            return {"use_cache": True, "output_attentions": True,
-                    "_attn_implementation": "eager"}
+            return {"use_cache": True, "output_attentions": True, "_attn_implementation": "eager"}
 
         @property
         def torch_to_onnx_output_map(self):
@@ -330,9 +331,7 @@ def export_onnx(model_dir: Path, onnx_dir: Path, repo: str) -> None:
     # out of the no-past decoder's inputs.
     custom_onnx_configs = {
         "encoder_model": cfg.with_behavior("encoder"),
-        "decoder_model": cfg.with_behavior(
-            "decoder", use_past=True, use_past_in_inputs=False
-        ),
+        "decoder_model": cfg.with_behavior("decoder", use_past=True, use_past_in_inputs=False),
         "decoder_with_past_model": cfg.with_behavior(
             "decoder", use_past=True, use_past_in_inputs=True
         ),
@@ -405,8 +404,12 @@ def export_onnx(model_dir: Path, onnx_dir: Path, repo: str) -> None:
 
     # tokenizer/processing configs ride along for transformers.js
     for name in (
-        "config.json", "generation_config.json", "preprocessor_config.json",
-        "processor_config.json", "tokenizer_config.json", "tokenizer.json",
+        "config.json",
+        "generation_config.json",
+        "preprocessor_config.json",
+        "processor_config.json",
+        "tokenizer_config.json",
+        "tokenizer.json",
         "special_tokens_map.json",
     ):
         src = model_dir / name
@@ -444,21 +447,34 @@ def push(repo: str, onnx_dir: Path) -> None:
         api.update_repo_settings(repo_id=repo, repo_type="model", private=False)
         print("repo is public — the demo picker can probe it")
     except Exception as err:  # visibility flip is best-effort; say how to fix
-        print(f"warning: could not set public visibility ({err}) — open "
-              f"https://huggingface.co/{repo}/settings and set it to Public")
+        print(
+            f"warning: could not set public visibility ({err}) — open "
+            f"https://huggingface.co/{repo}/settings and set it to Public"
+        )
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--base", default="openai/whisper-small",
-                    help="base whisper checkpoint (used only with --adapter)")
-    ap.add_argument("--adapter", default=None,
-                    help="PEFT LoRA adapter (local dir or Hub repo with adapter_config.json)")
-    ap.add_argument("--merged", default=None,
-                    help="already-merged transformers checkpoint folder or Hub repo id "
-                         "(skips the merge)")
-    ap.add_argument("--repo", default="Abol0pati/whisper-small-fa-sokhan-web",
-                    help="target Hub repo for the finished ONNX model")
+    ap.add_argument(
+        "--base",
+        default="openai/whisper-small",
+        help="base whisper checkpoint (used only with --adapter)",
+    )
+    ap.add_argument(
+        "--adapter",
+        default=None,
+        help="PEFT LoRA adapter (local dir or Hub repo with adapter_config.json)",
+    )
+    ap.add_argument(
+        "--merged",
+        default=None,
+        help="already-merged transformers checkpoint folder or Hub repo id (skips the merge)",
+    )
+    ap.add_argument(
+        "--repo",
+        default="Abol0pati/whisper-small-fa-sokhan-web",
+        help="target Hub repo for the finished ONNX model",
+    )
     ap.add_argument("--push", action="store_true", help="upload the finished repo to the Hub")
     args = ap.parse_args()
 

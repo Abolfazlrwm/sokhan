@@ -101,11 +101,13 @@ def test_low_confidence_segments_are_flagged_for_review(
 
     class UnsureTranscriber:
         def transcribe(self, samples, sample_rate, language):
-            return [Segment(start=0.0, end=1.0, text="یک جمله نامطمئن", avg_logprob=-1.6, confidence=0.2)]
+            return [
+                Segment(
+                    start=0.0, end=1.0, text="یک جمله نامطمئن", avg_logprob=-1.6, confidence=0.2
+                )
+            ]
 
-    monkeypatch.setattr(
-        "sokhan.worker.pipeline.get_transcriber", lambda: UnsureTranscriber()
-    )
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: UnsureTranscriber())
 
     response = _upload(client, auth, wav_bytes)
     job_id = response.json()["id"]
@@ -186,7 +188,9 @@ def test_other_users_cannot_read_a_job(client, auth, wav_bytes, fake_engine):
     response = _upload(client, auth, wav_bytes)
     job_id = response.json()["id"]
 
-    other = client.post("/auth/register", json={"email": "other@example.com", "password": "parool-1234"})
+    other = client.post(
+        "/auth/register", json={"email": "other@example.com", "password": "parool-1234"}
+    )
     headers = {"Authorization": f"Bearer {other.json()['api_token']}"}
 
     assert client.get(f"/jobs/{job_id}", headers=headers).status_code == 404

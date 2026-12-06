@@ -217,9 +217,7 @@ def test_pipeline_labels_segments_when_diarizer_present(
     detail = wait_for_job(client, auth, response.json()["id"])
     assert detail["status"] == "completed"
 
-    srt = client.get(
-        f"/jobs/{response.json()['id']}/transcript?format=srt", headers=auth
-    )
+    srt = client.get(f"/jobs/{response.json()['id']}/transcript?format=srt", headers=auth)
     assert srt.status_code == 200
     assert "[SPK_1]" in srt.text
 

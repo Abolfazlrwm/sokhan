@@ -23,7 +23,9 @@ def test_register_rejects_short_password(client):
 
 
 def test_register_rejects_invalid_email(client):
-    response = client.post("/auth/register", json={"email": "not-an-email", "password": "parool-1234"})
+    response = client.post(
+        "/auth/register", json={"email": "not-an-email", "password": "parool-1234"}
+    )
     assert response.status_code == 422
 
 
@@ -36,7 +38,9 @@ def test_login_roundtrip(client):
 
 def test_login_rejects_wrong_password(client):
     client.post("/auth/register", json=REGISTER)
-    response = client.post("/auth/login", json={"email": REGISTER["email"], "password": "wrong-pass"})
+    response = client.post(
+        "/auth/login", json={"email": REGISTER["email"], "password": "wrong-pass"}
+    )
     assert response.status_code == 401
 
 

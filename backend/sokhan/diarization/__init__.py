@@ -58,9 +58,7 @@ def get_diarizer(settings=None) -> Diarizer:
             return StubDiarizer()
         return PyannoteDiarizer(
             hf_token=str(settings.pyannote_hf_token),
-            model_name=str(
-                getattr(settings, "pyannote_model", "pyannote/speaker-diarization-3.1")
-            ),
+            model_name=str(getattr(settings, "pyannote_model", "pyannote/speaker-diarization-3.1")),
         )
     if engine == "energy":
         return EnergyClusterDiarizer()
@@ -91,9 +89,7 @@ def label_segments(
         best_speaker: str | None = None
         best_ratio = min_overlap_ratio
         for turn in turns:
-            overlap = min(float(segment.end), turn.end) - max(
-                float(segment.start), turn.start
-            )
+            overlap = min(float(segment.end), turn.end) - max(float(segment.start), turn.start)
             if overlap <= 0 or span <= 0:
                 continue
             ratio = overlap / span

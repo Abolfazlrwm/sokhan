@@ -85,8 +85,9 @@ def test_drift_guard_does_not_fire_on_clean_decode(monkeypatch):
 
         def transcribe(self, audio, **kwargs):
             _PersianModel.calls += 1
-            seg = type("S", (), {"text": "سلام بر تو همه", "start": 0.0, "end": 1.0,
-                                 "avg_logprob": -0.2})()
+            seg = type(
+                "S", (), {"text": "سلام بر تو همه", "start": 0.0, "end": 1.0, "avg_logprob": -0.2}
+            )()
             return iter([seg]), None
 
     get_settings.cache_clear()
@@ -118,8 +119,7 @@ def test_drift_guard_retries_and_keeps_the_persian_retry(monkeypatch):
                 text, logprob = "در هر حال اینکارو کردی", -0.3
             else:
                 text, logprob = "Er hær hálf einhver kjærði?", -0.8
-            seg = type("S", (), {"text": text, "start": 0.0, "end": 2.0,
-                                 "avg_logprob": logprob})()
+            seg = type("S", (), {"text": text, "start": 0.0, "end": 2.0, "avg_logprob": logprob})()
             return iter([seg]), None
 
     logging.disable(logging.WARNING)

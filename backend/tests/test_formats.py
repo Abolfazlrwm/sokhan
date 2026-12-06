@@ -34,12 +34,17 @@ def test_srt_marks_speaker_when_present():
 
 
 def test_txt_joins_segments_with_newlines():
-    assert to_txt([Segment(start=0, end=1, text="الف"), Segment(start=1, end=2, text="ب")]) == "الف\nب"
+    assert (
+        to_txt([Segment(start=0, end=1, text="الف"), Segment(start=1, end=2, text="ب")]) == "الف\nب"
+    )
 
 
 def test_docx_contains_title_and_segments():
     data = to_docx(
-        [Segment(start=0, end=1.5, text="سلام بر تو"), Segment(start=2, end=4, text="حالت چطور است")],
+        [
+            Segment(start=0, end=1.5, text="سلام بر تو"),
+            Segment(start=2, end=4, text="حالت چطور است"),
+        ],
         title="جلسه هفته",
     )
     document = Document(io.BytesIO(data))

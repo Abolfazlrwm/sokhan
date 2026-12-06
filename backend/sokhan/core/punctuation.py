@@ -69,9 +69,7 @@ _TOKEN_EDGES = "،؛:.!?؟…«»()\"'\u200c"
 
 
 def _is_question(text: str) -> bool:
-    return any(
-        token.strip(_TOKEN_EDGES) in _QUESTION_WORDS for token in text.split()
-    )
+    return any(token.strip(_TOKEN_EDGES) in _QUESTION_WORDS for token in text.split())
 
 
 def _has_terminal(text: str) -> bool:

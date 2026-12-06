@@ -60,9 +60,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--eval-fraction", type=float, default=0.02, help="hold-out share for WER eval"
     )
-    parser.add_argument(
-        "--max-samples", type=int, default=0, help="0 = use the whole manifest"
-    )
+    parser.add_argument("--max-samples", type=int, default=0, help="0 = use the whole manifest")
     parser.add_argument(
         "--resume",
         action="store_true",
@@ -140,9 +138,7 @@ def main() -> int:
         waveform = torch.from_numpy(audio.mean(axis=1))
         if rate != 16_000:
             waveform = torchaudio.functional.resample(waveform, rate, 16_000)
-        features = processor(
-            audio=waveform.numpy(), sampling_rate=16_000, return_tensors="pt"
-        )
+        features = processor(audio=waveform.numpy(), sampling_rate=16_000, return_tensors="pt")
         labels = processor.tokenizer(row["text"], return_tensors="pt")
         return {
             "input_features": features.input_features[0],
@@ -163,9 +159,7 @@ def main() -> int:
     def collate(batch: list[dict]) -> dict:
         # Dataset.map round-trips tensors through Arrow, so features arrive
         # as nested lists; rebuild them before stacking.
-        features = torch.stack(
-            [torch.as_tensor(item["input_features"]) for item in batch]
-        )
+        features = torch.stack([torch.as_tensor(item["input_features"]) for item in batch])
         labels = processor.tokenizer.pad(
             [{"input_ids": item["labels"]} for item in batch], return_tensors="pt"
         )

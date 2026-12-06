@@ -52,9 +52,7 @@ def decode_to_mono_16k(path: str | Path) -> np.ndarray:
     return decode_audio(str(path), sampling_rate=SAMPLE_RATE)
 
 
-def iter_mono_16k_blocks(
-    path: str | Path, block_seconds: float = 30.0
-) -> Iterator[np.ndarray]:
+def iter_mono_16k_blocks(path: str | Path, block_seconds: float = 30.0) -> Iterator[np.ndarray]:
     """Stream-decode any media file to mono float32 PCM at 16 kHz.
 
     Yields blocks of roughly `block_seconds` (the final block may be
@@ -75,9 +73,7 @@ def iter_mono_16k_blocks(
             for resampled in resampler.resample(frame):
                 # Same conversion faster-whisper applies after its s16
                 # resampling: int16 samples scaled back into [-1, 1].
-                chunk = (
-                    resampled.to_ndarray().reshape(-1).astype(np.float32) / 32768.0
-                )
+                chunk = resampled.to_ndarray().reshape(-1).astype(np.float32) / 32768.0
                 pending = np.concatenate([pending, chunk])
                 while pending.size >= block_samples:
                     yield pending[:block_samples]

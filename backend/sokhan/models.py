@@ -42,9 +42,7 @@ class User(Base):
     # Subscription tier ("free" or "pro"). A "pro" value only grants the
     # pro limits while plan_expires_at is in the future — see core/plans.py.
     plan: Mapped[str] = mapped_column(String(16), default="free", nullable=False)
-    plan_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     jobs: Mapped[list["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")

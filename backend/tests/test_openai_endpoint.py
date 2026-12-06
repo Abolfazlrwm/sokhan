@@ -100,7 +100,9 @@ def test_transcriptions_rejects_empty_file(client, seeded_user):
     assert response.status_code == 422
 
 
-def test_transcriptions_returns_402_when_quota_exhausted(client, seeded_user, wav_bytes, monkeypatch):
+def test_transcriptions_returns_402_when_quota_exhausted(
+    client, seeded_user, wav_bytes, monkeypatch
+):
     monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: FakeTranscriber())
     with session_scope() as session:
         session.add(Usage(user_id=seeded_user["id"], job_id=None, seconds=30 * 60))

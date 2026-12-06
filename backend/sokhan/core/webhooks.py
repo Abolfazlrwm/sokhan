@@ -144,7 +144,9 @@ def _guarded_create_connection(
     for info in infos:
         try:
             return socket.create_connection(
-                (str(info[4][0]), port), timeout, source_address  # type: ignore[arg-type]
+                (str(info[4][0]), port),
+                timeout,  # type: ignore[arg-type]  # socket's private default sentinel
+                source_address,
             )
         except OSError as exc:
             last_error = exc
@@ -226,9 +228,7 @@ def deliver(
             post(url, body, headers, timeout)
             return True
         except Exception:
-            logger.warning(
-                "webhook to %s failed (attempt %d/%d)", url, attempt + 1, attempts
-            )
+            logger.warning("webhook to %s failed (attempt %d/%d)", url, attempt + 1, attempts)
             if attempt + 1 < attempts and backoff_seconds > 0:
                 time.sleep(backoff_seconds)
     return False

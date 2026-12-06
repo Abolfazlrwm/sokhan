@@ -3,9 +3,7 @@
 import os
 import sys
 
-BENCHMARKS_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "benchmarks")
-)
+BENCHMARKS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "benchmarks"))
 if BENCHMARKS_DIR not in sys.path:
     sys.path.insert(0, BENCHMARKS_DIR)
 

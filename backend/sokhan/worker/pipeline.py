@@ -209,9 +209,7 @@ def process_job(
             allowed_seconds = allowed_audio_seconds(session, job)
 
             if streaming:
-                estimated_duration = probe_duration_seconds(
-                    stored_path, allow_full_decode=False
-                )
+                estimated_duration = probe_duration_seconds(stored_path, allow_full_decode=False)
 
                 def counted_blocks() -> Iterator[np.ndarray]:
                     nonlocal decoded_samples
@@ -289,15 +287,11 @@ def process_job(
                 if chunk_total is not None:
                     job.progress = round(position / chunk_total * 100.0, 1)
                 elif estimated_duration:
-                    job.progress = min(
-                        99.0, round(chunk.end / estimated_duration * 99.0, 1)
-                    )
+                    job.progress = min(99.0, round(chunk.end / estimated_duration * 99.0, 1))
                 else:
                     # No length estimate available (headerless stream): still
                     # monotonic, converging towards 99 until the job ends.
-                    job.progress = min(
-                        99.0, round(position / (position + 1) * 99.0, 1)
-                    )
+                    job.progress = min(99.0, round(position / (position + 1) * 99.0, 1))
                 job.heartbeat_at = utcnow()
                 session.commit()
 

@@ -18,9 +18,7 @@ def load_baseline(path: str | Path) -> dict[str, float]:
     }
 
 
-def check_regression(
-    runs: list[dict], baseline: dict[str, float], max_points: float
-) -> list[str]:
+def check_regression(runs: list[dict], baseline: dict[str, float], max_points: float) -> list[str]:
     """Human-readable regressions for runs whose model has a recorded baseline.
 
     `max_points` is the tolerated WER increase in percentage points; a run

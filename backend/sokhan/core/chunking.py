@@ -147,9 +147,7 @@ def iter_chunks(
             # buf starts `overlap` samples after the candidate's window end
             # region, so the non-overlapping tail is buf[overlap:].
             tail = buf[overlap:]
-            samples = (
-                np.concatenate([candidate.samples, tail]) if tail.size else candidate.samples
-            )
+            samples = np.concatenate([candidate.samples, tail]) if tail.size else candidate.samples
             yield replace(
                 candidate,
                 end=total / sample_rate,
