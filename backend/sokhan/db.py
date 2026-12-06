@@ -56,13 +56,16 @@ def get_session_factory() -> sessionmaker[Session]:
 
 
 def create_all() -> None:
-    """Create all tables if missing, plus Postgres-specific search helpers."""
-    engine = get_engine()
-    Base.metadata.create_all(engine)
-    if engine.dialect.name == "postgresql":
-        from sokhan.search import ensure_postgres_search_objects
+    """Create or upgrade the schema to the current Alembic head.
 
-        ensure_postgres_search_objects(engine)
+    Kept under its historical name for callers and tests; the work is done
+    by Alembic (``sokhan.migrate``) so every database carries a version stamp
+    and later releases can migrate it. Postgres search helpers (pg_trgm
+    extension and index) are ensured afterwards.
+    """
+    from sokhan.migrate import upgrade_database
+
+    upgrade_database(get_engine())
 
 
 def reset() -> None:

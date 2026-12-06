@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     celery_enabled: bool = True
     data_dir: str = "./data"
+    # Upgrade the database schema (Alembic) when the API starts. Disable to
+    # run `alembic -c alembic.ini upgrade head` yourself, e.g. as a separate
+    # deploy step; the API then refuses to start on an outdated schema.
+    auto_migrate: bool = True
 
     # Whisper
     # Accuracy-first default: `large-v3-turbo` measured 37.5% WER on the

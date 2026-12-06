@@ -36,7 +36,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     # SHA-256 of the active API token; the raw token is only shown once.
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
+    telegram_id: Mapped[int | None] = mapped_column(
+        BigInteger, unique=True, index=True, nullable=True
+    )
     # Subscription tier ("free" or "pro"). A "pro" value only grants the
     # pro limits while plan_expires_at is in the future — see core/plans.py.
     plan: Mapped[str] = mapped_column(String(16), default="free", nullable=False)

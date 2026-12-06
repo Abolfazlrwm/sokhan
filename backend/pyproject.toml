@@ -55,6 +55,10 @@ diarize = ["torch>=2.1", "pyannote.audio>=3.1"]
 [tool.setuptools.packages.find]
 include = ["sokhan*"]
 
+[tool.setuptools.package-data]
+# Alembic's revision template ships with the migrations (sokhan/migrations).
+"sokhan.migrations" = ["script.py.mako"]
+
 [tool.setuptools.dynamic]
 # Single source of truth: sokhan.__version__ tracks the release tag.
 version = { attr = "sokhan.__version__" }
@@ -63,4 +67,4 @@ version = { attr = "sokhan.__version__" }
 python_version = "3.11"
 ignore_missing_imports = true
 check_untyped_defs = true
-exclude = "alembic"
+exclude = "sokhan/migrations/"

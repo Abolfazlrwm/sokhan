@@ -172,14 +172,22 @@ The worker downloads the configured Whisper model on first transcription
 `sokhan-data` volume (`HF_HOME=/data/huggingface`), so recreating the containers does not
 download it again. To enable summaries, set
 `SUMMARY_ENABLED=true` and your LLM variables in a `.env` file next to
-`docker-compose.yml`. To apply schema migrations manually:
+`docker-compose.yml`.
+
+**Schema upgrades are automatic.** On startup the API migrates the database
+to the current Alembic head (`AUTO_MIGRATE=true`, the default). Databases
+created by releases up to 1.5 — which bootstrapped tables without a version
+stamp — are detected, stamped at the revision they already match and then
+upgraded; existing rows are never rewritten. To run migrations as a separate
+deploy step instead, set `AUTO_MIGRATE=false` (the API then refuses to start
+on an outdated schema) and run:
 
 ```bash
 docker compose -f deploy/docker-compose.yml run --rm api \
   alembic -c /app/alembic.ini upgrade head
 ```
 
-(The API also creates tables on startup; Alembic is there for upgrades.)
+Back up the `postgres-data` volume before upgrading across releases.
 
 ### Prebuilt images (skip the build)
 

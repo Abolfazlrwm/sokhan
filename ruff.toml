@@ -11,5 +11,5 @@ ignore = ["B008"]
 
 [lint.per-file-ignores]
 "backend/tests/*" = ["E501"]
-"backend/alembic/versions/*" = ["E501"]
+"backend/sokhan/migrations/versions/*" = ["E501"]
 "bot/tests/*" = ["E501"]
