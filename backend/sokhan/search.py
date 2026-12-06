@@ -9,7 +9,7 @@ index so substring queries stay fast on large archives; SQLite
 docs/architecture.md.
 """
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -33,8 +33,13 @@ def search_jobs(session: Session, user_id: str, query: str, limit: int = 50) -> 
             Job.filename.ilike(like, escape="\\"),
         ]
         if session.get_bind().dialect.name == "postgresql":
-            # Trigram similarity tolerates small typos on Postgres archives.
-            conditions.append(func.similarity(Job.text_normalized, normalized) > 0)
+            # Typo tolerance on Postgres: word similarity of the query against
+            # the closest stretch of the transcript must reach
+            # pg_trgm.word_similarity_threshold (0.6 by default). The former
+            # `similarity(...) > 0` matched any transcript sharing a single
+            # trigram with the query - i.e. nearly every Persian transcript.
+            # `%>` is served by the GIN trigram index.
+            conditions.append(Job.text_normalized.op("%>")(normalized))
         stmt = stmt.where(or_(*conditions))
     return list(session.scalars(stmt.order_by(Job.created_at.desc()).limit(limit)))
 
