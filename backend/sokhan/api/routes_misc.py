@@ -1,8 +1,18 @@
-"""Health, plans, quota and archive search endpoints."""
+"""Health, readiness, plans, quota and archive search endpoints.
 
+``/healthz`` is pure liveness (the process answers). ``/readyz`` is the
+readiness probe for orchestrators and the compose health check: it verifies
+the database (reachable and on the schema revision this release needs),
+upload storage and — when Celery is enabled — the broker, and answers 503
+naming the failing dependency. Error details go to the log, not the client.
+"""
+
+import logging
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from sokhan import __version__
@@ -24,6 +34,55 @@ from sokhan.schemas import (
 from sokhan.search import search_jobs
 
 router = APIRouter(tags=["misc"])
+logger = logging.getLogger(__name__)
+
+
+def _check_database() -> str:
+    from sokhan.db import get_engine
+    from sokhan.migrate import current_revision, head_revision
+
+    with get_engine().connect() as connection:
+        connection.execute(text("SELECT 1"))
+        if current_revision(connection) != head_revision():
+            return "outdated_schema"
+    return "ok"
+
+
+def _check_storage() -> str:
+    from sokhan.core.audio import audio_dir
+
+    directory = audio_dir()
+    probe = directory / ".readyz"
+    probe.write_bytes(b"")
+    probe.unlink()
+    return "ok"
+
+
+def _check_broker() -> str:
+    from sokhan.worker.celery_app import celery_app
+
+    with celery_app.connection_for_write() as connection:
+        connection.ensure_connection(max_retries=1, timeout=2)
+    return "ok"
+
+
+@router.get("/readyz", responses={503: {"description": "a dependency is unavailable"}})
+def readyz() -> JSONResponse:
+    checks = {"database": _check_database, "storage": _check_storage}
+    if get_settings().celery_enabled:
+        checks["broker"] = _check_broker
+    results: dict[str, str] = {}
+    for name, check in checks.items():
+        try:
+            results[name] = check()
+        except Exception:
+            logger.warning("readiness check %s failed", name, exc_info=True)
+            results[name] = "unavailable"
+    ready = all(value == "ok" for value in results.values())
+    return JSONResponse(
+        {"status": "ready" if ready else "not_ready", "checks": results},
+        status_code=200 if ready else 503,
+    )
 
 
 @router.get("/healthz", response_model=HealthResponse)
