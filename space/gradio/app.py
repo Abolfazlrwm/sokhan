@@ -14,9 +14,9 @@ untuned baseline, which is the honest way to hear what a fine-tune changes.
 Downloads: the polished transcript as SRT subtitles alongside the text.
 
 Numbers first: under the repo's v3 measurement stack the fine-tuned
-checkpoint measures WER 66.2% vs 70.0% for untuned small on the 12-clip
+checkpoint measures WER 68.8% vs 72.5% for untuned small on the 12-clip
 Common Voice (fa) fixture (benchmarks/README.md) — the backend's default
-engine, large-v3-turbo, is further ahead at 37.5%. Persian Common Voice is
+engine, large-v3-turbo, is further ahead at 40.0%. Persian Common Voice is
 colloquial and noisy, so every model still makes mistakes; this demo exists
 so people can try the engine without self-hosting anything.
 """
@@ -154,7 +154,7 @@ Common Voice فارسی (آموزش رایگان روی T4 کولب) و با ه�
 نسخهٔ سرور: پولیش ارتوگرافی فارسی (نیم‌فاصله، حروف عربی، فعل‌های شکسته) و
 بازگردانی نشانه‌گذاری.
 
-مدل ریزتنظیم‌شده در اندازه‌گیری ثابت پروژه به **WER 66.2%** رسیده
+مدل ریزتنظیم‌شده در اندازه‌گیری ثابت پروژه به **WER 68.8%** رسیده
 (پایه‌ی بدون تنظیم: ۷۰٪؛ موتور پیش‌فرض محصول، large-v3-turbo: ۳۷.۵٪) —
 اما داده‌ی آموزش کم است و Common Voice فارسی محاوره‌ای و پرنویز است؛
 همه‌ی مدل‌ها اشتباه می‌کنند. برای مقایسه، همان صدا را با هر دو مدل اجرا کنید.

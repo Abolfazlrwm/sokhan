@@ -171,9 +171,7 @@ def test_delete_only_touches_the_callers_data(app, seeded_user, wav_factory, cli
     keep = _stored_job(seeded_user["id"], wav_factory, age_days=1, job_id="keep")
     headers = {"Authorization": f"Bearer {other['api_token']}"}
     assert (
-        _delete(
-            client, headers, confirm="other@example.com", password="parool-5678"
-        ).status_code
+        _delete(client, headers, confirm="other@example.com", password="parool-5678").status_code
         == 204
     )
     assert keep.exists()

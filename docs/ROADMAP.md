@@ -104,10 +104,10 @@ plus the highest-value experiments:
   visit it probes the Hub for that repo and, the moment it exists, adds
   it to the model picker on its own and makes it the default on
   non-WebGPU browsers — zero code change after the publish. Measured
-  incentive: under the v3 decode stack the fine-tune runs 3.8 WER points
-  ahead of the untuned small the demo falls back to (66.2% vs 70.0%,
+  incentive: under the v3 decode stack the fine-tune runs 3.7 WER points
+  ahead of the untuned small the demo falls back to (68.8% vs 72.5%,
   benchmarks/README.md). In the meantime the demo already auto-selects
-  `large-v3-turbo` on WebGPU browsers — the best-measured engine (37.5%
+  `large-v3-turbo` on WebGPU browsers — the best-measured engine (40.0%
   WER) — so the accuracy jump shipped without the fine-tune
 - [ ] Extend the benchmark fixture beyond 12 clips (issue #29, target:
   200 clips stratified by age/gender and accent bands) so WER deltas

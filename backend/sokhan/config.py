@@ -25,15 +25,15 @@ class Settings(BaseSettings):
     auto_migrate: bool = True
 
     # Whisper
-    # Accuracy-first default: `large-v3-turbo` measured 37.5% WER on the
-    # Persian fixture vs 48.8% for `medium` and 70.0% for `small` (CPU
+    # Accuracy-first default: `large-v3-turbo` measured 40.0% WER on the
+    # Persian fixture vs 50.0% for `medium` and 72.5% for `small` (CPU
     # int8, beam 5, VAD on, no prompt; benchmarks/benchmark_wer.py) at the
     # same memory class as medium. Note that `large-v3` measured even
     # better in the past but needs >3.4 GB RAM just to load, which rules
     # out small VPS boxes; turbo stays the default.
     # Speed profiles: WHISPER_MODEL_SIZE=medium (balanced) or
     # Abol0pati/whisper-small-fa-sokhan (fast; the LoRA fine-tune measures
-    # 66.2% WER — 3.8 points better than untuned small, see
+    # 68.8% WER vs 72.5% untuned small, within the fixture's noise; see
     # benchmarks/README.md).
     whisper_model_size: str = "large-v3-turbo"
     whisper_device: str = "cpu"

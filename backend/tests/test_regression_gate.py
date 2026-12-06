@@ -40,9 +40,10 @@ def test_models_missing_from_baseline_are_ignored():
 def test_load_baseline_reads_the_committed_file():
     path = os.path.join(BENCHMARKS_DIR, "results", "baseline.json")
     baseline = regression.load_baseline(path)
-    # v3 stack (no prompt, VAD on, drift guard; fa_polish on both sides);
-    # the numbers must match benchmarks/results/baseline.json — regenerate
-    # that file via benchmarks/benchmark_wer.py whenever the stack changes.
-    assert abs(baseline["small"] - 0.70) < 1e-9
-    assert abs(baseline["medium"] - 0.488) < 1e-9
-    assert abs(baseline["large-v3-turbo"] - 0.375) < 1e-9
+    # v3 stack (no prompt, VAD on, drift guard; fa_polish on both sides),
+    # per-utterance aggregation since 1.7; the numbers must match
+    # benchmarks/results/baseline.json - regenerate that file via
+    # benchmarks/benchmark_wer.py whenever the stack changes.
+    assert abs(baseline["small"] - 0.725) < 1e-9
+    assert abs(baseline["medium"] - 0.5) < 1e-9
+    assert abs(baseline["large-v3-turbo"] - 0.4) < 1e-9

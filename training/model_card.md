@@ -58,14 +58,14 @@ CTranslate2 4.9.1), CPU int8.
 
 | model | WER (v1 harness) | WER (v2 harness) | WER (v3 stack: VAD + drift guard, no prompt) |
 | --- | --- | --- | --- |
-| openai whisper-small (baseline) | 80.5% | 75.0% | 70.0% |
-| **whisper-small-fa-sokhan** | **79.3%** | **75.0%** | **66.2%** |
-| openai whisper-medium (untuned, for scale) | — | 56.2% | 48.8% |
+| openai whisper-small (baseline) | 80.5% | 75.0% | 72.5% |
+| **whisper-small-fa-sokhan** | **79.3%** | **75.0%** | **68.8%** |
+| openai whisper-medium (untuned, for scale) | — | 56.2% | 50.0% |
 
 The v3 column (per-clip session archived at
 `benchmarks/results/archive/20261127-131850-Abol0pati_whisper-small-fa-sokhan.json`)
 flips the earlier tie: under the stack the product actually ships, this
-checkpoint runs **3.8 WER points ahead of the untuned baseline** —
+checkpoint runs **3.7 WER points ahead of the untuned baseline** —
 the stack's VAD + drift-guard improvements compound on the fine-tuned
 weights.
 
@@ -78,7 +78,7 @@ this checkpoint measures 72.0% vs 76.8% without — the prompt is worth
 noise floor; the direction matches the in-training eval but the ceiling
 is unknown until the same notebook runs over the full ~10-hour manifest
 (`MAX_SAMPLES=0`, ~2 h on a free T4) — and the measured untuned
-small-vs-medium gap (70.0% vs 48.8% under v3) says the next fine-tune
+small-vs-medium gap (72.5% vs 50.0% under v3) says the next fine-tune
 should target `whisper-medium`, not more data on `small`. Common Voice fa is
 colloquial and noisy — these WER numbers are much higher than typical
 read-speech benchmarks. Do not cite this model as production-ready

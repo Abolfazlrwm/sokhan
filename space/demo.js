@@ -31,15 +31,15 @@ const SAMPLES = [
   },
 ];
 
-// Best-accuracy engine (measured 37.5% WER on the Persian server fixture vs
-// 70.0% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
+// Best-accuracy engine (measured 40.0% WER on the Persian server fixture vs
+// 72.5% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
 // small stays the default everywhere else. The user's manual pick is
 // remembered, but only ever restored when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
 // The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
 // is NOT listed statically: the option is injected only when the Hub actually
 // serves the repo, so an unpublished export can never break the picker. Once
-// injected it becomes the default on non-WebGPU browsers (66.2% WER vs 70.0%
+// injected it becomes the default on non-WebGPU browsers (68.8% WER vs 72.5%
 // for untuned small under the v3 stack, same ~250 MB download class).
 const FINETUNED_MODEL = "Abol0pati/whisper-small-fa-sokhan-web";
 const FINETUNED_PROBE =
@@ -297,7 +297,7 @@ function restorePunctuationParagraph(text) {
 // ---------- model auto-pick ----------
 // WebGPU browsers get the best-measured engine by default; everyone else
 // keeps small — unless the Sokhan fine-tune for the browser is actually on
-// the Hub, in which case that (66.2% WER vs 70.0% untuned small) becomes the
+// the Hub, in which case that (68.8% WER vs 72.5% untuned small) becomes the
 // default. An explicit choice (localStorage) wins, but a stored turbo pick is
 // only restored when this browser still supports WebGPU.
 

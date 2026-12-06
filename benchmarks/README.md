@@ -24,27 +24,35 @@ filter on, and a language-drift guard** — a forced-fa decode that comes back
 mostly in another script is retried once deterministically (temperature 0,
 VAD forced on) and the more-Persian result wins.
 
-| Model | Params | WER (v3) | CER (v3) | Wall time | vs v2 |
+| Model | Params | WER (v3) | 95% CI | CER (v3) | Wall time |
 | --- | --- | --- | --- | --- | --- |
-| tiny | 39 M | 93.8% | 42.7% | 15.8 s | +1.1 |
-| Abol0pati/whisper-tiny-fa-sokhan (fine-tuned) | 39 M | 95.0% | 38.8% | 6.1 s | −8.7 |
-| small | 244 M | 70.0% | 25.0% | 24.7 s | −5.0 |
-| Abol0pati/whisper-small-fa-sokhan (fine-tuned) | 244 M | 66.2% | 22.9% | 23.0 s | −8.8 |
-| medium | 769 M | 48.8% | 15.4% | 68.2 s | −7.4 |
-| **large-v3-turbo (default)** | 809 M | **37.5%** | **9.9%** | 84.5 s | −6.3 |
+| tiny | 39 M | 97.5% | 90.6–106.5 | 44.0% | 15.8 s |
+| Abol0pati/whisper-tiny-fa-sokhan (fine-tuned) | 39 M | 100.0% | 90.3–112.5 | 40.0% | 6.1 s |
+| small | 244 M | 72.5% | 55.7–91.2 | 25.7% | 24.7 s |
+| Abol0pati/whisper-small-fa-sokhan (fine-tuned) | 244 M | 68.8% | 50.6–89.5 | 23.6% | 23.0 s |
+| medium | 769 M | 50.0% | 33.3–68.0 | 15.8% | 68.2 s |
+| **large-v3-turbo (default)** | 809 M | **40.0%** | 29.5–54.7 | **10.2%** | 84.5 s |
+
+Rates are per-utterance corpus rates with 95 % bootstrap intervals (see
+[Aggregation and uncertainty](#aggregation-and-uncertainty-since-17)); WER
+can exceed 100 % when a model inserts words. Paired comparisons on the same
+clips: `small` → `medium` −22.5 points (95 % CI −36.4 to −11.0) and `small`
+→ `large-v3-turbo` −32.5 (−51.3 to −14.4) are real; `medium` → turbo −10.0
+(−24.7 to +3.5) and `small` → the fine-tune −3.7 (−20.5 to +11.3) are **not
+separable on this fixture**.
 
 Every guarded model improved — the v2 orthography prompt was actively
 hurting the modern decode configs, and the drift guard recovers a clip
 that Whisper decoded as **Icelandic** (`در هر حال اینکارو کردی` →
 `Er hær hálf einhver kjærði?`, retried → `ار هر حال انکار کردی`). The
 fine-tuned row is measured in [the fine-tuned section below](#the-fine-tuned-checkpoint-under-the-v3-stack-measured-2026-11-27)
-— under the stack the product actually ships, the LoRA checkpoint now
-beats untuned `small` by 3.8 WER points. The tiny class is measured for
-completeness (both rows, 2026-11-27 sessions archived under
-`results/archive/`): the v3 stack narrows most of the fine-tuned tiny's
-v1 gap (103.7% → 95.0%) and cuts its CER below untuned tiny (38.8% vs
-42.7%), but tiny-scale LoRA still does not win on WER — the honest
-tiny-class conclusion in the model card stands.
+— under the stack the product actually ships, the LoRA checkpoint scores
+3.7 WER points below untuned `small`, a gap the 12-clip fixture cannot
+distinguish from noise. The tiny class is measured for completeness (both
+rows, 2026-11-27 sessions archived under `results/archive/`): the
+fine-tuned tiny cuts CER below untuned tiny (40.0% vs 44.0%), but
+tiny-scale LoRA still does not win on WER — the honest tiny-class
+conclusion in the model card stands.
 
 The v4 sweep (`--quick`-style probes over beam 3/8, best_of+patience,
 temperature 0, `condition_on_previous_text`) moved nothing else: beam 5
@@ -57,14 +65,51 @@ just to load** (int8), which OOMs on small VPS boxes — the turbo default
 keeps the same memory class as `medium`. On a GPU host it remains one
 environment variable away: `WHISPER_MODEL_SIZE=large-v3`.
 
+## Aggregation and uncertainty (since 1.7)
+
+**Aggregation.** WER and CER are corpus rates computed per utterance: each
+clip is aligned on its own, the edits (substitutions + deletions +
+insertions) are summed over all clips and divided by the total reference
+words (characters for CER) — the NIST/sclite definition. Releases up to 1.6
+aligned the *concatenated* transcripts instead, which lets the aligner
+match words across clip boundaries and understated WER by 1.2–2.5 points
+(turbo 37.5% → 40.0%, medium 48.8% → 50.0%, small 70.0% → 72.5%). The
+numbers above were recomputed exactly from the stored per-clip records —
+no re-run needed — and every result file keeps the legacy figure as
+`wer_joined` for continuity.
+
+**Uncertainty.** Twelve clips (61 s) give wide intervals. `benchmark_wer.py`
+now stores a 95 % percentile-bootstrap interval with every run
+(`wer_ci95`, 2 000 resamples, fixed seed), and `stats.py` compares two
+runs on the clips they share:
+
+```bash
+python benchmarks/stats.py benchmarks/results/results.json
+python benchmarks/stats.py benchmarks/results/results.json \
+    --compare benchmarks/results/archive/20261127-131850-Abol0pati_whisper-small-fa-sokhan.json \
+    --model-a small --model-b Abol0pati/whisper-small-fa-sokhan
+```
+
+A difference whose interval contains zero is reported as inconclusive. On
+this fixture only the jumps from `small` to the larger engines clear that
+bar; extending the fixture (`extend_fixture.py`) is the way to resolve the
+rest.
+
+**Provenance.** Each results file records the SHA-256 of the manifest plus
+every clip, the versions of faster-whisper, CTranslate2, jiwer, PyAV and
+NumPy, the Python version, the platform and the git commit, so a later run
+can prove it measured the same inputs with the same stack.
+
 ## The fine-tuned checkpoint under the v3 stack (measured, 2026-11-27)
 
 The LoRA fine-tune of `whisper-small` (500 clips, free Colab T4) was
 previously measured under the v1 harness only, where it beat untuned
 `small` by 1.2 WER points (79.3% vs 80.5%) and tied it under v2 (75.0%).
 Re-measured with the v3 decode stack — beam 5, VAD on, no prompt, drift
-guard, the exact product engine — it moves to **WER 66.2% / CER 22.9%**,
-now **3.8 points better than untuned `small` (70.0%)**. The stack's
+guard, the exact product engine — it moves to **WER 68.8% / CER 23.6%**
+(per-utterance aggregation), **3.7 points below untuned `small` (72.5%)**;
+the paired 95 % interval (−20.5 to +11.3 points) contains zero, so a
+larger speaker-disjoint evaluation is needed before calling it better. The stack's
 improvements compound on the fine-tuned weights; the full per-clip output
 lives in
 [results/archive/20261127-131850-Abol0pati_whisper-small-fa-sokhan.json](results/archive/20261127-131850-Abol0pati_whisper-small-fa-sokhan.json).
@@ -78,7 +123,7 @@ Practical consequences, both measured and honest:
 - **The browser demo offers the fine-tuned ONNX build.** The ONNX export
   (`Abol0pati/whisper-small-fa-sokhan-web`, produced by
   [training/export_web_onnx.py](../training/export_web_onnx.py)) is wired
-  into the demo's model picker next to untuned `small` — the −3.8-point
+  into the demo's model picker next to untuned `small` — the −3.7-point
   demo upgrade, gated only on publishing that repo from a notebook
   session (the CTranslate2 build alone cannot feed transformers.js).
 
@@ -88,7 +133,7 @@ The demo decodes greedily (transformers.js default) while the backend
 engine runs beam 5 — an apparent gap worth measuring rather than
 assuming. On this fixture, with the same `small` model and the product
 protocol, beam search moves nothing: **beam 1 (greedy) 70.0% WER, beam 2
-71.2%, beam 5 70.0%** (v2 normalization, VAD on, drift guard). The repo's
+71.2%, beam 5 70.0%** (legacy joined-text aggregation) (v2 normalization, VAD on, drift guard). The repo's
 own sweep harness agrees under its v1-style normalization:
 
     python benchmarks/tune_decode.py --models small --beams 1 5
@@ -224,7 +269,8 @@ python benchmarks/benchmark_wer.py --models small Abol0pati/whisper-small-fa-sok
 ```
 
 Update 2026-11-27: re-measured under the v3 decode stack this checkpoint
-moves to WER 66.2% / CER 22.9% — now clearly ahead of untuned `small`.
+moves to WER 68.8% / CER 23.6% (per-utterance) — ahead of untuned `small`
+on the point estimate, within the fixture's noise.
 See [the fine-tuned section above](#the-fine-tuned-checkpoint-under-the-v3-stack-measured-2026-11-27).
 
 Next run on the same notebook: `MAX_SAMPLES = 0` (the full 10-hour

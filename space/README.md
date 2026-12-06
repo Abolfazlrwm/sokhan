@@ -40,9 +40,9 @@ Three models are selectable: untuned **base** and **small** so anyone can
 hear the difference, plus an opt-in **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
-measured WER 37.5% on the Persian fixture — the same engine the
+measured WER 40.0% on the Persian fixture — the same engine the
 self-hosted backend runs by default. The **fine-tuned** browser build
-(`Abol0pati/whisper-small-fa-sokhan-web`, WER 66.2% vs 70.0% untuned small
+(`Abol0pati/whisper-small-fa-sokhan-web`, WER 68.8% vs 72.5% untuned small
 under the v3 decode stack) is wired in but never shown until it exists:
 on every visit the page probes the Hub for that repo's `config.json`, and
 only when the ONNX export (produced by notebook cell 11 via

@@ -147,7 +147,7 @@ assert.strictEqual(r.value, "Abol0pati/whisper-small-fa-sokhan-web",
   "no gpu + published fine-tune -> fine-tuned default");
 assert.ok(r.hint.includes("فاین"), "hint explains the fine-tuned default");
 
-// Hub repo present, WebGPU -> turbo still wins (37.5% vs 66.2% WER)
+// Hub repo present, WebGPU -> turbo still wins (40.0% vs 68.8% WER)
 r = await pick(null, true, true);
 assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
   "gpu + published fine-tune -> turbo default");

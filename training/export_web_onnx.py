@@ -286,8 +286,8 @@ ONNX (encoder + KV-cache decoder, int8-quantized decoder) so
 [transformers.js](https://huggingface.co/docs/transformers.js) can run it
 entirely in the browser — no server, no upload of your audio.
 
-Measured on the repo's reproducible Common Voice fa fixture: WER 66.2% vs
-70.0% for the untuned whisper-small under the same v3 decode stack
+Measured on the repo's reproducible Common Voice fa fixture: WER 68.8% vs
+72.5% for the untuned whisper-small under the same v3 decode stack
 ([benchmarks](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks)).
 
 Try it in the [Sokhan web demo]({demo}) — the page offers this model
