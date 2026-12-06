@@ -1,6 +1,6 @@
 """Plans and subscriptions: plan resolution, per-file caps, admin grants."""
 
-from datetime import UTC, timedelta
+from datetime import timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -267,7 +267,7 @@ def test_admin_grants_pro_subscription(client, seeded_user, admin_headers):
         assert user.plan == "pro"
         expires = user.plan_expires_at
         if expires.tzinfo is None:  # SQLite hands naive datetimes back
-            expires = expires.replace(tzinfo=UTC)
+            expires = expires.replace(tzinfo=timezone.utc)
         delta = expires - (before + timedelta(days=30))
         assert abs(delta.total_seconds()) < 5
 

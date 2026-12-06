@@ -64,7 +64,7 @@ include = ["sokhan*"]
 version = { attr = "sokhan.__version__" }
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.10"
 ignore_missing_imports = true
 check_untyped_defs = true
 exclude = "sokhan/migrations/"
