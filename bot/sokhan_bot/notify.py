@@ -141,9 +141,9 @@ class CompletionNotifier:
         versions) skip live progress entirely.
         """
         watch = self.store.watch(job_id)
-        message_id = watch.get("message_id") if watch else None
-        if not message_id:
+        if not watch or not watch.get("message_id"):
             return
+        message_id = watch["message_id"]
 
         percent = max(0.0, min(100.0, float(job.get("progress") or 0.0)))
         status = str(job.get("status") or "queued")
@@ -171,9 +171,9 @@ class CompletionNotifier:
     async def _forget_progress_message(self, job_id: str, chat_id: int) -> None:
         """Delete the progress message once a job left the running state."""
         watch = self.store.watch(job_id)
-        message_id = watch.get("message_id") if watch else None
-        if not message_id:
+        if not watch or not watch.get("message_id"):
             return
+        message_id = watch["message_id"]
         self.store.drop_message_id(job_id)
         try:
             await self.bot.delete_message(chat_id, message_id)

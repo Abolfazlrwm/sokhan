@@ -7,6 +7,7 @@ def fa_digits(value: object) -> str:
     """Persian numerals for any value — the bot's UI language is Persian."""
     return str(value).translate(_FA_DIGITS)
 
+
 WELCOME = (
     "سلام! من سخن هستم.\n\n"
     "پیام صوتی یا فایل را برایم بفرست تا متن رونویسی‌شده را برایت بنویسم و "
@@ -84,6 +85,24 @@ RATE_LIMITED = "کمی آهسته‌تر! لطفاً چند ثانیهٔ دیگ�
 SERVER_UNREACHABLE = "اتصال به سرور سخن برقرار نشد؛ کمی بعد دوباره امتحان کن."
 
 DOWNLOAD_FAILED = "دانلود فایل ممکن نشد؛ دوباره امتحان کن."
+
+# Telegram's Bot API lets bots download files up to 20 MB only.
+FILE_TOO_BIG_FOR_TELEGRAM = (
+    "حجم این فایل {size_mb} مگابایت است، ولی تلگرام به ربات‌ها فقط اجازهٔ دریافت "
+    "فایل‌های تا ۲۰ مگابایت را می‌دهد.\n"
+    "فایل‌های بزرگ‌تر را از داشبورد وب سخن بارگذاری کن:\n{web_url}"
+)
+
+UNSUPPORTED_FILE = (
+    "این فایل صوتی یا ویدیویی نیست. پیام صوتی، فایل صوتی (mp3، m4a، wav، ogg، "
+    "opus، flac) یا ویدیو بفرست."
+)
+
+CORRUPTED_AUDIO = "این فایل خوانده نشد؛ ممکن است خراب باشد یا قالبش پشتیبانی نشود."
+
+UPLOAD_TOO_LARGE = "حجم این فایل از سقف مجاز سرور بیشتر است."
+
+INVALID_JOB_ID = "شناسهٔ پردازش معتبر نیست؛ باید همان شناسه‌ای باشد که ربات فرستاده است."
 
 STATUS_LABELS = {
     "queued": "در صف",
