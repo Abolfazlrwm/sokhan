@@ -19,8 +19,10 @@ Login throttling uses OWASP "device cookies" (audit SEC-08). Keying failures
 on the client IP does not work behind the web proxy — every browser request
 reaches the API from the web container's address, so anyone could lock a
 user out with a handful of wrong passwords. Instead, a successful sign-in
-leaves a signed ``sokhan_device`` cookie (an HMAC keyed by the user's
-password hash, so a password change revokes every device). Attempts that
+leaves a signed ``sokhan_device`` cookie: a fresh random nonce plus an
+HMAC over the user id and nonce, keyed by a server-side secret
+(``DEVICE_COOKIE_SECRET``, or a random key persisted in DATA_DIR on first
+use; rotating it revokes every device cookie). Attempts that
 carry a valid device cookie are throttled per device; all other attempts
 share one bucket per email. An attacker can exhaust only the untrusted
 bucket — browsers the user signed in with before keep working.
@@ -67,9 +69,36 @@ _DEVICE_COOKIE_MAX_AGE = 365 * 24 * 3600
 _DUMMY_PASSWORD_HASH = hash_password(secrets.token_hex(16))
 
 
-def _device_proof(user: User, nonce: str) -> str:
-    message = f"sokhan-device-v1:{user.id}:{nonce}".encode()
-    return hmac.new(user.password_hash.encode("utf-8"), message, hashlib.sha256).hexdigest()
+_NONCE = re.compile(r"^[0-9a-f]{32}$")
+_device_key_cache: bytes | None = None
+
+
+def _device_key() -> bytes:
+    """Server-side HMAC key for device cookies (never derived from user data)."""
+    global _device_key_cache
+    configured = get_settings().device_cookie_secret
+    if configured:
+        return configured.encode("utf-8")
+    if _device_key_cache is None:
+        from pathlib import Path
+
+        path = Path(get_settings().data_dir) / ".device_cookie_key"
+        try:
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(secrets.token_bytes(32))
+                path.chmod(0o600)
+            _device_key_cache = path.read_bytes()
+        except OSError:
+            # Read-only storage: a per-process key still protects the
+            # cookies; they just do not survive a restart.
+            _device_key_cache = secrets.token_bytes(32)
+    return _device_key_cache
+
+
+def _device_proof(user_id: str, nonce: str) -> str:
+    message = f"sokhan-device-v1:{user_id}:{nonce}".encode()
+    return hmac.new(_device_key(), message, hashlib.sha256).hexdigest()
 
 
 def _trusted_device(request: Request, user: User | None) -> str | None:
@@ -77,18 +106,20 @@ def _trusted_device(request: Request, user: User | None) -> str | None:
     if user is None:
         return None
     nonce, _, proof = request.cookies.get(DEVICE_COOKIE, "").partition(".")
-    if not nonce or not proof or len(nonce) > 64:
+    if not _NONCE.match(nonce) or not proof:
         return None
-    if not secrets.compare_digest(proof, _device_proof(user, nonce)):
+    if not secrets.compare_digest(proof, _device_proof(user.id, nonce)):
         return None
     return nonce
 
 
 def _remember_device(request: Request, response: Response, user: User) -> None:
-    nonce = _trusted_device(request, user) or secrets.token_hex(16)
+    # Always a fresh server-generated nonce: nothing from the request is
+    # ever echoed back into the cookie.
+    nonce = secrets.token_hex(16)
     response.set_cookie(
         DEVICE_COOKIE,
-        f"{nonce}.{_device_proof(user, nonce)}",
+        f"{nonce}.{_device_proof(user.id, nonce)}",
         max_age=_DEVICE_COOKIE_MAX_AGE,
         path="/",
         httponly=True,
@@ -209,8 +240,9 @@ def get_login_throttle() -> FailureThrottle:
 
 
 def reset_login_throttle() -> None:
-    global _login_throttle
+    global _login_throttle, _device_key_cache
     _login_throttle = None
+    _device_key_cache = None
 
 
 @router.post("/login", response_model=AuthResponse)

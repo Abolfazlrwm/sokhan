@@ -26,8 +26,9 @@ automatic — the API migrates the database on startup — but back up the
   job with `file_too_long` (SEC-03).
 - **Login lockout protection with device cookies**: an attacker can no
   longer lock a user out of the dashboard with wrong passwords; browsers
-  that signed in before keep working. Unknown emails cost the same scrypt
-  time as real ones (SEC-08, SEC-10).
+  that signed in before keep working (`DEVICE_COOKIE_SECRET`, or a key
+  generated in `DATA_DIR`). Unknown emails cost the same scrypt time as
+  real ones (SEC-08, SEC-10).
 - Security headers on every dashboard page: CSP, `X-Frame-Options`,
   `nosniff`, `Referrer-Policy`, `Permissions-Policy` (SEC-05).
 - Failed jobs and webhooks carry a public reason instead of raw exception
@@ -85,7 +86,8 @@ automatic — the API migrates the database on startup — but back up the
 - The Alembic directory moved from `backend/alembic/` to
   `backend/sokhan/migrations/`; `alembic -c /app/alembic.ini upgrade head`
   works unchanged.
-- New settings: `AUTO_MIGRATE`, `JOB_STALE_SECONDS`, `JOB_MAX_ATTEMPTS`.
+- New settings: `AUTO_MIGRATE`, `JOB_STALE_SECONDS`, `JOB_MAX_ATTEMPTS`,
+  `DEVICE_COOKIE_SECRET`.
 
 ### Changes since 1.5.0 that were already on main
 

@@ -131,6 +131,11 @@ class Settings(BaseSettings):
     webhook_attempts: int = 2
     webhook_allow_private_targets: bool = False
 
+    # HMAC key for the login device cookies; empty = a random key generated
+    # once and kept in DATA_DIR/.device_cookie_key (shared by replicas that
+    # share the volume). Changing it signs every browser out of "trusted".
+    device_cookie_secret: str = ""
+
     login_max_failures: int = 10
     login_failure_window_seconds: int = 900
 

@@ -82,20 +82,30 @@ def test_forged_device_cookie_is_treated_as_untrusted(app, tight_login_limit):
         assert attacker.post("/auth/login", json=REGISTER).status_code == 429
 
 
-def test_password_change_revokes_device_cookies(app, client, tight_login_limit):
-    """The proof is keyed by the password hash; a new hash voids it."""
-    import sokhan.db as db
-    from sokhan.auth import hash_password
-    from sokhan.models import User
+def test_rotating_the_device_secret_revokes_device_cookies(
+    app, client, tight_login_limit, monkeypatch
+):
+    """Cookies are signed with a server key; a new key voids them all."""
+    from sokhan.api import routes_auth
+    from sokhan.config import get_settings
 
     client.post("/auth/register", json=REGISTER)
-    with db.session_scope() as session:
-        user = session.query(User).filter_by(email=REGISTER["email"]).one()
-        user.password_hash = hash_password("another-pass-1")
+    monkeypatch.setenv("DEVICE_COOKIE_SECRET", "rotated-secret")
+    get_settings.cache_clear()
     for _ in range(3):
         client.post("/auth/login", json=WRONG)
-    blocked = client.post("/auth/login", json={**REGISTER, "password": "another-pass-1"})
-    assert blocked.status_code == 429
+    assert client.post("/auth/login", json=REGISTER).status_code == 429
+    assert routes_auth._device_key() == b"rotated-secret"
+
+
+def test_device_cookie_never_echoes_request_input(app, client, tight_login_limit):
+    client.post("/auth/register", json=REGISTER)
+    client.cookies.set("sokhan_device", "evil;path=/.abc")
+    response = client.post("/auth/login", json=REGISTER)
+    cookie = next(
+        c for c in response.headers.get_list("set-cookie") if c.startswith("sokhan_device=")
+    )
+    assert "evil" not in cookie
 
 
 def test_unknown_email_costs_a_password_hash(client, monkeypatch):
