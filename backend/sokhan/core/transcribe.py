@@ -51,11 +51,7 @@ def script_ratio(text: str, blocks: tuple[tuple[int, int], ...]) -> float:
     letters = [c for c in text if c.isalpha()]
     if not letters:
         return 1.0
-    inside = sum(
-        1
-        for c in letters
-        if any(low <= ord(c) <= high for low, high in blocks)
-    )
+    inside = sum(1 for c in letters if any(low <= ord(c) <= high for low, high in blocks))
     return inside / len(letters)
 
 
@@ -96,9 +92,7 @@ ProgressCallback = Callable[[float], None]
 
 
 class Transcriber(Protocol):
-    def transcribe(
-        self, samples: np.ndarray, sample_rate: int, language: str
-    ) -> list[Segment]: ...
+    def transcribe(self, samples: np.ndarray, sample_rate: int, language: str) -> list[Segment]: ...
 
 
 def reports_progress(engine: object) -> bool:
@@ -168,9 +162,7 @@ class FasterWhisperTranscriber:
         if (
             language
             and language != "auto"
-            and looks_like_wrong_language(
-                " ".join(s.text for s in segments), language
-            )
+            and looks_like_wrong_language(" ".join(s.text for s in segments), language)
         ):
             # Deterministic retry with the VAD filter forced on: the drift
             # clip's noise floor was what pulled the decoder off-language.
@@ -184,16 +176,10 @@ class FasterWhisperTranscriber:
                 "condition_on_previous_text": False,
                 "vad_filter": True,
             }
-            retry_segments = self._collect(
-                model.transcribe(samples, **retry_options)
-            )
+            retry_segments = self._collect(model.transcribe(samples, **retry_options))
             blocks = _LANGUAGE_SCRIPT_BLOCKS[language]
-            first_ratio = script_ratio(
-                " ".join(s.text for s in segments), blocks
-            )
-            retry_ratio = script_ratio(
-                " ".join(s.text for s in retry_segments), blocks
-            )
+            first_ratio = script_ratio(" ".join(s.text for s in segments), blocks)
+            retry_ratio = script_ratio(" ".join(s.text for s in retry_segments), blocks)
             if retry_ratio > first_ratio:
                 segments = retry_segments
 

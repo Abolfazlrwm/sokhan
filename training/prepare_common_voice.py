@@ -33,8 +33,7 @@ def probe_duration(audio_path: Path) -> float:
         import soundfile as sf
     except ImportError as exc:  # pragma: no cover - dependency guard
         raise SystemExit(
-            "soundfile is required to probe clip durations; "
-            "pip install soundfile"
+            "soundfile is required to probe clip durations; pip install soundfile"
         ) from exc
     info = sf.info(str(audio_path))
     return info.frames / info.samplerate
@@ -70,9 +69,10 @@ def main() -> int:
     total_seconds = 0.0
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
-    with tsv_path.open(encoding="utf-8", newline="") as source, args.output.open(
-        "w", encoding="utf-8"
-    ) as sink:
+    with (
+        tsv_path.open(encoding="utf-8", newline="") as source,
+        args.output.open("w", encoding="utf-8") as sink,
+    ):
         reader = csv.DictReader(source, delimiter="\t")
         for row in reader:
             sentence = (row.get("sentence") or "").strip()
@@ -119,8 +119,7 @@ def main() -> int:
 
     print(f"kept: {kept} clips ({total_seconds / 3600:.2f} h)")
     print(
-        f"skipped: {skipped_votes} by votes, {skipped_duration} by duration, "
-        f"{skipped_text} by text"
+        f"skipped: {skipped_votes} by votes, {skipped_duration} by duration, {skipped_text} by text"
     )
     print(f"manifest: {args.output}")
     return 0

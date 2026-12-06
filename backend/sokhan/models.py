@@ -5,16 +5,16 @@ All timestamps are stored timezone-aware in UTC.
 
 import enum
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from sokhan.db import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(UTC)
+    return datetime.now(timezone.utc)
 
 
 def new_id() -> str:
@@ -36,13 +36,13 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     # SHA-256 of the active API token; the raw token is only shown once.
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
+    telegram_id: Mapped[int | None] = mapped_column(
+        BigInteger, unique=True, index=True, nullable=True
+    )
     # Subscription tier ("free" or "pro"). A "pro" value only grants the
     # pro limits while plan_expires_at is in the future — see core/plans.py.
     plan: Mapped[str] = mapped_column(String(16), default="free", nullable=False)
-    plan_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     jobs: Mapped[list["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -71,6 +71,12 @@ class Job(Base):
         DateTime(timezone=True), default=utcnow, index=True
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Liveness of the worker that owns a processing job: refreshed with every
+    # progress write. A stale heartbeat lets another delivery take over.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Pipeline runs started for this job; capped by JOB_MAX_ATTEMPTS so a
+    # file that kills the worker (OOM) cannot crash-loop it forever.
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     user: Mapped[User] = relationship(back_populates="jobs")
     segments: Mapped[list["Segment"]] = relationship(

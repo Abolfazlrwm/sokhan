@@ -26,6 +26,7 @@ from sokhan.core.webhooks import (  # noqa: E402
     signature_headers,
     verify_signature,
 )
+from sokhan.worker.pipeline import GENERIC_FAILURE  # noqa: E402
 
 SECRET = "wh-test-secret"
 BODY = b'{"event": "job.completed", "job_id": "abc"}'
@@ -81,17 +82,19 @@ def test_signature_rejects_stale_timestamp():
 
 def test_signature_rejects_wrong_secret_and_garbage():
     headers = signature_headers(SECRET, BODY)
-    assert not verify_signature("other-secret", BODY, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"])
+    assert not verify_signature(
+        "other-secret", BODY, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"]
+    )
     assert not verify_signature(SECRET, BODY, "v1=deadbeef", "not-a-number")
     assert not verify_signature(SECRET, BODY, "", "123")
-    assert not verify_signature("", BODY, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"])
+    assert not verify_signature(
+        "", BODY, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"]
+    )
 
 
 def test_signature_matches_manual_hmac():
     headers = signature_headers(SECRET, BODY, timestamp=1700000000)
-    expected = hmac.new(
-        SECRET.encode(), b"1700000000." + BODY, hashlib.sha256
-    ).hexdigest()
+    expected = hmac.new(SECRET.encode(), b"1700000000." + BODY, hashlib.sha256).hexdigest()
     assert headers["X-Sokhan-Signature"] == f"t=1700000000,v1={expected}"
 
 
@@ -116,12 +119,16 @@ def test_deliver_posts_signed_body_first_try():
     url, body, headers, timeout = calls[0]
     assert url == "https://hooks.example/sokhan"
     assert body is BODY
-    assert verify_signature(SECRET, body, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"])
+    assert verify_signature(
+        SECRET, body, headers["X-Sokhan-Signature"], headers["X-Sokhan-Timestamp"]
+    )
 
 
 def test_deliver_omits_signature_without_secret():
     seen = {}
-    deliver("https://hooks.example/sokhan", BODY, secret="", post=lambda *a: seen.update(headers=a[2]))
+    deliver(
+        "https://hooks.example/sokhan", BODY, secret="", post=lambda *a: seen.update(headers=a[2])
+    )
     assert "X-Sokhan-Signature" not in seen
 
 
@@ -225,9 +232,7 @@ def test_completed_job_fires_signed_webhook(
     wait_for_job,
     fake_engine,
 ):
-    response = _upload(
-        client, auth, wav_bytes, callback_url="https://hooks.example/sokhan"
-    )
+    response = _upload(client, auth, wav_bytes, callback_url="https://hooks.example/sokhan")
     assert response.status_code == 201
     job_id = response.json()["id"]
 
@@ -275,26 +280,24 @@ def test_failed_job_fires_failure_webhook(
         def transcribe(self, samples, sample_rate, language):
             raise RuntimeError("engine exploded")
 
-    monkeypatch.setattr(
-        "sokhan.worker.pipeline.get_transcriber", lambda: ExplodingEngine()
-    )
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: ExplodingEngine())
 
-    response = _upload(
-        client, auth, wav_bytes, callback_url="https://hooks.example/sokhan"
-    )
+    response = _upload(client, auth, wav_bytes, callback_url="https://hooks.example/sokhan")
     assert response.status_code == 201
     job_id = response.json()["id"]
 
     detail = wait_for_job(client, auth, job_id)
     assert detail["status"] == "failed"
-    assert detail["error"] == "engine exploded"
+    # Raw exception text stays in the server log (audit SEC-09).
+    assert detail["error"] == GENERIC_FAILURE
+    assert "exploded" not in detail["error"]
 
     delivery = _wait_for_callback(webhook_capture)
     assert delivery["ok"]
     payload = json.loads(delivery["body"].decode("utf-8"))
     assert payload["event"] == "job.failed"
     assert payload["status"] == "failed"
-    assert payload["error"] == "engine exploded"
+    assert payload["error"] == GENERIC_FAILURE
 
 
 def test_job_without_callback_url_never_posts(
@@ -334,9 +337,7 @@ def test_dead_endpoint_does_not_fail_the_job(
     # attribute, so this one patch redirects the real callback path.
     monkeypatch.setattr(webhooks, "_default_post", dead_post)
 
-    response = _upload(
-        client, auth, wav_bytes, callback_url="https://hooks.example/sokhan"
-    )
+    response = _upload(client, auth, wav_bytes, callback_url="https://hooks.example/sokhan")
     assert response.status_code == 201
     detail = wait_for_job(client, auth, response.json()["id"])
     assert detail["status"] == "completed"
@@ -391,3 +392,35 @@ def test_delivery_refuses_hosts_that_resolve_privately(monkeypatch):
     with pytest.raises(urllib.error.URLError) as caught:
         webhooks._default_post("http://hooks.example/sokhan", b"{}", {}, 1.0)
     assert isinstance(caught.value.reason, webhooks.BlockedTargetError)
+
+
+def test_events_carry_a_delivery_id_in_body_and_header(monkeypatch):
+    """Receivers dedupe on a per-event id that retries keep (audit SEC-11)."""
+    from types import SimpleNamespace
+
+    sent = []
+
+    def flaky(url, body, headers, timeout):
+        sent.append((json.loads(body), headers))
+        if len(sent) == 1:
+            raise OSError("first attempt fails")
+
+    monkeypatch.setattr(webhooks, "_default_post", flaky)
+    monkeypatch.setattr(webhooks.time, "sleep", lambda seconds: None)
+    job = SimpleNamespace(
+        id="j1",
+        status="completed",
+        language="fa",
+        duration_seconds=1.0,
+        text="سلام",
+        completed_at=None,
+        callback_url="https://hooks.example/x",
+    )
+    first = webhooks.build_payload(job, "job.completed")
+    second = webhooks.build_payload(job, "job.completed")
+    assert first["delivery_id"] != second["delivery_id"]
+    assert webhooks.fire_job_callback(first) is True
+    assert len(sent) == 2
+    ids = {body["delivery_id"] for body, _ in sent}
+    assert ids == {first["delivery_id"]}
+    assert all(headers["X-Sokhan-Delivery"] == first["delivery_id"] for _, headers in sent)

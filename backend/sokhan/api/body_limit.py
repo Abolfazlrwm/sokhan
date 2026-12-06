@@ -20,9 +20,7 @@ class BodySizeLimitMiddleware:
 
         declared = dict(scope.get("headers") or []).get(b"content-length")
         if declared is not None and declared.isdigit() and int(declared) > self.max_body_bytes:
-            response = JSONResponse(
-                {"detail": _DETAIL}, status_code=_PAYLOAD_TOO_LARGE
-            )
+            response = JSONResponse({"detail": _DETAIL}, status_code=_PAYLOAD_TOO_LARGE)
             await response(scope, receive, send)
             return
 

@@ -110,9 +110,7 @@ def build_srt(segments: list[DemoSegment]) -> str:
     return "\n".join(blocks)
 
 
-def transcribe(
-    audio_path: str | None, label: str
-) -> tuple[str, str, str | None]:
+def transcribe(audio_path: str | None, label: str) -> tuple[str, str, str | None]:
     """Transcribe one clip; returns (transcript, stats line, srt filepath)."""
     if not audio_path or not Path(audio_path).exists():
         return "", "یک فایل صوتی انتخاب یا ضبط کنید.", None
@@ -126,9 +124,7 @@ def transcribe(
     for segment in segments:
         text = post_process(segment.text.strip())
         if text:
-            demo_segments.append(
-                DemoSegment(start=segment.start, end=segment.end, text=text)
-            )
+            demo_segments.append(DemoSegment(start=segment.start, end=segment.end, text=text))
     elapsed = time.perf_counter() - start
 
     transcript = " ".join(seg.text for seg in demo_segments).strip()

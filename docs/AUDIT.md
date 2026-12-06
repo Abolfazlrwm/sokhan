@@ -1,0 +1,171 @@
+# Sokhan — engineering audit
+
+Living register of the end-to-end audit started on 2026-12-05 against
+`main @ 12a8d39` (v1.5.0). Every finding has a severity, the files it
+touches, a status and — once closed — the PR that closed it. Nothing here
+is an estimate: each "observed" line comes from a command that was run.
+
+Severity scale:
+
+- **Critical** — data loss, broken upgrades/installs, or a remotely
+  exploitable weakness.
+- **High** — wrong results, abuse of paid resources, or a hard failure on a
+  supported platform.
+- **Medium** — defence-in-depth gaps, robustness, misleading docs.
+- **Low** — hygiene, polish, minor inconsistencies.
+
+Status: **Open**, **Fixed** (with the commit on `audit/engineering-fixes`, PR #55), **Won't fix** (with the reason).
+
+## Phase 0 — baseline (observed)
+
+Environment: Windows 11, CPython 3.11.16 (uv venv), Node 24.16 / npm 12,
+Docker 29.6. Clean clone of `origin/main`. The maintainer's local folder
+was verified byte-identical to `origin/main` (line endings aside) before
+any work started, so no unpushed work was at risk.
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `ruff check backend bot training benchmarks space deploy scripts` | ✅ clean (ruff 0.17.6) |
+| Format | `ruff format --check …` (same dirs) | ❌ 40 files would be reformatted — formatting is not enforced anywhere |
+| Types | `mypy --config-file backend/pyproject.toml backend/sokhan` | ✅ 41 files, no issues (mypy 2.4.1); bot is not type-checked |
+| Tests | `pytest -m "not gpu_optional" backend/tests bot/tests --cov-branch` | ✅ 248 passed, 1 deselected, 168 s |
+| Coverage | same run, branch coverage | **84 %** total (2464 statements, 590 branches); bot: `handlers.py` 33 %, `client.py` 28 %, `main.py` 0 % |
+| Web build | `cd web && npm ci && npm run build` | ✅ 11 static pages + 1 dynamic route |
+| Web lint | `npm run lint` | ❌ no `lint` script and no ESLint config exist |
+| Compose | `docker compose -f deploy/docker-compose.yml config -q` | ✅ (with `POSTGRES_PASSWORD` set) |
+| Secrets (history) | `gitleaks git` over 183 commits | ✅ no leaks |
+| Secrets (tree) | `gitleaks dir` over the tracked files (`git archive HEAD`) | ✅ no leaks |
+| Python deps | `pip-audit` (backend + bot env) | ✅ no known vulnerabilities |
+| JS deps | `npm audit` | ✅ 0 vulnerabilities |
+| GitHub Actions | last 40 runs on `main` | ✅ all green (some superseded runs cancelled by concurrency) |
+
+Repository facts:
+
+- The GitHub description advertises **"Telegram + MCP"**, but no MCP server
+  exists anywhere in the tree (`git grep -i mcp` finds nothing) — see MCP-01.
+- `main` has branch protection without required status checks or reviews.
+
+## Findings
+
+### Security
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| SEC-01 | High | Uploads are read fully into memory (`file.file.read()`) before the size check — a 200 MB cap means 200 MB of RAM per concurrent upload on both upload routes | `api/routes_jobs.py`, `api/routes_openai.py` | Fixed (06c255a) |
+| SEC-02 | High | Quota bypass: the monthly gate only checks `used >= limit`, and usage is recorded at completion, so a free user can queue any number of jobs (each up to the per-file cap) while `used` is still 0 | `api/limits.py`, `core/quota.py` | Fixed (06c255a) |
+| SEC-03 | High | Per-file cap bypass: the cap is checked against container **metadata** (`probe_duration_seconds`), which the uploader controls; a long file with a forged short duration is transcribed in full | `api/routes_jobs.py`, `worker/pipeline.py` | Fixed (06c255a) |
+| SEC-04 | Medium | OpenAI-compatible route leaks the temp upload when transcription raises, and passes an unvalidated `language` to the engine (500 + leaked file) | `api/routes_openai.py` | Fixed (06c255a) |
+| SEC-05 | Medium | Web dashboard sends no security headers (CSP, `X-Frame-Options`/`frame-ancestors`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) | `web/next.config.mjs` | Fixed (134ba13) |
+| SEC-06 | Medium | No `.dockerignore`: `web/Dockerfile` does `COPY . .`, so a local `node_modules/`, `.next/` or `.env.local` is shipped into the build context and possibly the image | `backend/`, `web/` | Fixed (c90bf2e) |
+| SEC-07 | Medium | Images are not pinned by digest, have no `HEALTHCHECK`; compose services have no health checks for api/web | `backend/Dockerfile`, `web/Dockerfile`, `deploy/docker-compose.yml` | Partly fixed (c90bf2e) — health checks added; digest pinning not done: Docker Hub answers 403 from the audit network, so no digest could be verified |
+| SEC-08 | Medium | Login throttle keys on `(client IP, email)`, but in the compose topology every browser request reaches the API from the `web` container's IP, so the key collapses to the email: anyone can lock a user out of web sign-in for 15 min with 10 bad passwords. Next.js keeps a client-supplied `X-Forwarded-For` as-is, so trusting it would make things worse | `api/routes_auth.py`, `core/throttle.py` | Fixed (a431a0d) |
+| SEC-09 | Low | Failed job errors store and return raw exception text (may include server paths such as `/data/audio/<id>.mp3`) | `worker/pipeline.py` | Fixed (06c255a) |
+| SEC-10 | Low | Login answers faster for unknown emails (no dummy scrypt) — a timing oracle; registration already discloses existing emails via 409, so impact is low | `api/routes_auth.py` | Fixed (a431a0d) |
+| SEC-11 | Low | Webhooks carry no delivery id, so receivers can only dedupe on `(job_id, event)`; the timestamp window (5 min) is the only replay control | `core/webhooks.py` | Fixed (d2f65a1) |
+| SEC-12 | Low | `benchmark.yml` uses `actions/upload-artifact@v7.0.2` by tag, not by commit SHA (every other action is SHA-pinned) | `.github/workflows/benchmark.yml` | Fixed (d2f65a1) |
+
+Verified **not** vulnerable (no change needed): constant-time comparison for
+`ADMIN_API_KEY`, `BOT_API_SECRET`, CSRF and webhook HMAC
+(`secrets.compare_digest` / `hmac.compare_digest`); webhook SSRF guard pins
+the resolved address, refuses redirects and proxies; search escapes
+`%`/`_`/`\` and uses bound parameters (no SQL injection); upload filenames
+never reach the filesystem (stored as `<uuid><allow-listed suffix>`); the
+dashboard renders transcripts as React text (no `dangerouslySetInnerHTML`
+except the constant theme script); session cookie is `HttpOnly`,
+`SameSite=Lax`, `Secure` on HTTPS; Postgres and Redis are not published by
+compose.
+
+### Correctness (backend)
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| COR-01 | Critical | Schema management is broken for upgrades: the API runs `Base.metadata.create_all()` at startup and never stamps `alembic_version`, so the documented `alembic upgrade head` fails on every compose install (it replays `0001` and hits "relation users already exists"), and databases created by older releases never receive new columns (`create_all` does not alter tables) | `main.py`, `db.py`, `alembic/` | Fixed (1653fdf) |
+| COR-02 | High | Python 3.10 is advertised (`requires-python >=3.10`, classifiers) but `datetime.UTC` (3.11+) is imported in `models.py` and `core/plans.py`: the package installs on 3.10 and fails at import | `backend/pyproject.toml`, `models.py`, `core/plans.py` | Fixed (42a95d8) |
+| COR-03 | Medium | The OpenAI-compatible route skips `FA_POLISH`, so the same audio gets different text from `/v1/audio/transcriptions` and `/jobs` although `.env.example` documents the polish as "applied to every finished transcript" | `api/routes_openai.py`, `worker/pipeline.py` | Fixed (06c255a) |
+| COR-04 | Medium | A worker killed mid-job (OOM, redeploy) leaves the job in `processing` forever: the task is acked early and `process_job` refuses to touch `processing` rows | `worker/pipeline.py`, `worker/tasks.py` | Fixed (c22a754) |
+| COR-05 | Medium | `/healthz` is a static liveness answer; there is no readiness probe that checks the database (and broker when Celery is on) | `api/routes_misc.py` | Fixed (c90bf2e) |
+| COR-06 | Low | `GET /jobs?limit=-1` is passed to SQL as `LIMIT -1` (unbounded on SQLite, 500 on Postgres) | `api/routes_jobs.py` | Fixed (06c255a) |
+| COR-07 | Low | `max_retries=1` on the Celery task has no effect (no `autoretry_for`/`self.retry`) | `worker/tasks.py` | Fixed (c22a754) |
+| COR-08 | Low | Five bot client tests were emptied by accident in `b3b43e3` (file kept, content lost) | `bot/tests/test_client_errors.py` | Fixed (0ac7d4a) |
+
+### ASR quality and Persian text
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| ASR-01 | Medium | Search normalization ignores Arabic diacritics (harakat), Persian/Arabic-Indic vs Latin digits, and presentation-form code points (NFKC), so "کتاب" does not find "کِتاب" and "۱۲" does not find "12" | `core/persian.py`, `search.py` | Fixed (0516a7c) |
+| ASR-02 | Medium | The fixture is 12 clips (~1 minute of audio); WER deltas of a few points are within noise at that size. The docs present point deltas without an uncertainty statement | `benchmarks/README.md`, `README*.md` | Open |
+| ASR-03 | Low | Benchmark result files do not record the fixture hash or package versions, so a later run cannot prove it measured the same inputs with the same stack | `benchmarks/benchmark_wer.py` | Open |
+
+### Training pipeline
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| TRN-01 | Medium | `prepare_common_voice.py` reads `validated.tsv`, which also contains Common Voice's `test`/`dev` clips and speakers — a model trained from that manifest can be evaluated on clips (and voices) it saw | `training/prepare_common_voice.py` | Open |
+| TRN-02 | Medium | The in-loop eval split is the unshuffled tail of the manifest, not speaker-disjoint, and no seed is set — eval WER is optimistic and runs are not reproducible | `training/train_whisper_lora.py` | Open |
+| TRN-03 | Low | No duplicate-sentence filtering; training requirements are lower-bound only | `training/` | Open |
+| TRN-04 | Low | `training/smoke_test.py` (CPU, no GPU) is not run in CI | `.github/workflows/ci.yml` | Open |
+
+### Web dashboard
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| WEB-01 | Medium | No ESLint config / `lint` script; type errors are only caught by `next build` | `web/package.json` | Fixed (134ba13) |
+| WEB-02 | Low | No automated check that `messages/fa.json` and `messages/en.json` carry the same keys | `web/messages/` | Fixed (134ba13) |
+| WEB-03 | Low | No component/E2E tests for the main flow (login → upload → progress → transcript) | `web/` | Open |
+
+### Telegram bot
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| BOT-01 | High | The bot's handlers are `async` but call a **synchronous** `httpx.Client` (30 s timeout, multi-MB uploads): every backend call blocks the event loop, freezing the bot for all chats | `bot/sokhan_bot/handlers.py`, `client.py` | Fixed (0ac7d4a) |
+| BOT-02 | Medium | Files above Telegram's 20 MB Bot-API download limit fail with a generic "download failed" instead of an explanation; non-audio documents are uploaded and rejected with an English status code inside a Persian message | `bot/sokhan_bot/handlers.py` | Fixed (0ac7d4a) |
+| BOT-03 | Low | `/track` and the summary callback put an unvalidated job id into the API path | `bot/sokhan_bot/handlers.py` | Fixed (0ac7d4a) |
+| BOT-04 | Low | Bot code is not type-checked in CI | `.github/workflows/ci.yml` | Fixed (0ac7d4a, bc76b7e) |
+
+### DevOps, CI/CD and supply chain
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| OPS-01 | Medium | CI tests one Python version (3.12) although 3.10–3.12 are advertised (and 3.10 is broken, COR-02) | `ci.yml` | Fixed (bc76b7e) |
+| OPS-02 | Medium | No CI job runs the test-suite against a real Postgres (search uses `pg_trgm` only there; migrations are never exercised) | `ci.yml` | Fixed (bc76b7e) |
+| OPS-03 | Medium | The compose smoke stops at `/healthz`; it never runs a transcription end-to-end, so worker/queue wiring is untested | `ci.yml` | Fixed (c90bf2e, bc76b7e) |
+| OPS-04 | Low | `hashFiles(...)` guards left over from the scaffolding phase make every CI step conditional although all paths exist | `ci.yml` | Fixed (bc76b7e) |
+| OPS-05 | Low | No image vulnerability scan (Trivy) of the published images | `docker.yml` | Open |
+| OPS-06 | Low | `pre-commit` lacks `ruff format` and a secret scanner; formatting is not enforced (40 files drift) | `.pre-commit-config.yaml` | Fixed (ee67b93, bc76b7e) |
+| OPS-07 | Low | `pr-title.yml` rejects `style`/`security` types that CONTRIBUTING-style guides commonly use; no coverage floor is enforced | `pr-title.yml`, `ci.yml` | Fixed (bc76b7e) |
+
+### MCP
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| MCP-01 | Medium | The repository description promises MCP but there is no MCP server | — | Fixed (MCP server, see below) |
+
+### Documentation and developer experience
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| DOC-01 | Medium | README upgrade instructions (`alembic upgrade head`) cannot work on installs created by the API (COR-01) | `README.md`, `README.fa.md` | Fixed (1653fdf) |
+| DOC-02 | Low | No Makefile/justfile for the common commands; no deploy/troubleshooting/FAQ pages | repo root, `docs/` | Open |
+
+### Found during the fix phase
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| SRCH-01 | High | Postgres search OR-ed `similarity(text_normalized, q) > 0`, true for any transcript sharing one trigram with the query: practically every Persian transcript matched every search on Postgres | `search.py` | Fixed (0516a7c) — `%>` word-similarity operator, CI postgres test |
+| MIG-01 | Low | `users.telegram_id` was a unique *constraint* in the model but a unique *index* in migration 0001 (found by the new autogenerate parity test) | `models.py` | Fixed (1653fdf) |
+| TYP-01 | Low | numpy array annotations type-checked only against the newest numpy stubs; Python 3.10 (older numpy) failed mypy | `core/audio.py`, `core/chunking.py`, `diarization/energy.py` | Fixed |
+
+## Phase 1 — results (observed)
+
+| Check | Result |
+|---|---|
+| Tests (backend + bot + MCP, SQLite) | 349 passed, 1 skipped (Postgres-only test), 1 deselected (`gpu_optional`) |
+| Tests on Postgres 16 (CI `postgres` job) | passed |
+| Tests on CPython 3.10 | passed locally (3.10.19) and in the CI matrix |
+| Coverage (branch) | 84 % total; bot `handlers.py` 33 % → 56 %; floor 82 % enforced in CI |
+| Lint / format / types | ruff check + ruff format clean; mypy clean for backend, bot and MCP server |
+| Web | ESLint 0 warnings, `tsc --noEmit`, catalogue parity, `next build` OK; `npm audit` 0 vulnerabilities |
+| Compose smoke (CI) | API reaches `/readyz` = ready on Postgres + Redis (migrations run at startup) |
+
+Open items are kept above with their original severity; none is Critical or
+High.

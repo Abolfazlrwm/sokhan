@@ -1,0 +1,19 @@
+# Build context hygiene (audit SEC-06): only what the image needs.
+**/__pycache__/
+**/*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+data/
+*.sqlite3
+*.db
+.env
+.env.*

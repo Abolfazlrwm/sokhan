@@ -112,6 +112,15 @@ built for Persian speakers from the first commit:
 - **Job pipeline** — upload, progress polling, transcript downloads; Celery +
   Redis in production, inline threads (`CELERY_ENABLED=false`) when you don't
   want Redis at all
+- **MCP server for AI agents** — [`mcp-server/`](mcp-server/README.md)
+  ships `sokhan-mcp`, a Model Context Protocol server: Claude Desktop,
+  Cursor or any MCP client can transcribe a local file, poll a job, fetch
+  SRT/VTT, search the archive and read the quota on your own instance
+- **Crash-safe jobs** — a worker killed mid-job no longer strands it:
+  jobs are claimed atomically, heartbeat while running and are picked up
+  again after a crash; failed jobs can be retried on their stored audio
+  (`POST /jobs/{id}/retry`, "Try again" in the dashboard). `GET /readyz`
+  reports database/schema, storage and broker readiness
 - **Plans & quotas** — two tiers out of the box: **Free** (10-minute files,
   30 minutes/month) and **Pro** (180-minute files, 1,200 minutes/month,
   active while the subscription is unexpired). Both upload paths (`POST
@@ -172,14 +181,22 @@ The worker downloads the configured Whisper model on first transcription
 `sokhan-data` volume (`HF_HOME=/data/huggingface`), so recreating the containers does not
 download it again. To enable summaries, set
 `SUMMARY_ENABLED=true` and your LLM variables in a `.env` file next to
-`docker-compose.yml`. To apply schema migrations manually:
+`docker-compose.yml`.
+
+**Schema upgrades are automatic.** On startup the API migrates the database
+to the current Alembic head (`AUTO_MIGRATE=true`, the default). Databases
+created by releases up to 1.5 — which bootstrapped tables without a version
+stamp — are detected, stamped at the revision they already match and then
+upgraded; existing rows are never rewritten. To run migrations as a separate
+deploy step instead, set `AUTO_MIGRATE=false` (the API then refuses to start
+on an outdated schema) and run:
 
 ```bash
 docker compose -f deploy/docker-compose.yml run --rm api \
   alembic -c /app/alembic.ini upgrade head
 ```
 
-(The API also creates tables on startup; Alembic is there for upgrades.)
+Back up the `postgres-data` volume before upgrading across releases.
 
 ### Prebuilt images (skip the build)
 

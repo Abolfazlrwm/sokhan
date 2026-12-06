@@ -5,7 +5,93 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-06
+
+Engineering-audit release: every Critical and High finding of the audit
+register (`docs/AUDIT.md`) is fixed, plus a new MCP server. Upgrades are
+automatic — the API migrates the database on startup — but back up the
+`postgres-data` volume first, as before any upgrade.
+
+### Security
+
+- **Uploads are streamed to disk** in 1 MiB blocks under `MAX_UPLOAD_MB`
+  instead of being read into memory whole (SEC-01).
+- **The monthly allowance can no longer be overrun by queueing**: queued
+  and processing jobs reserve their minutes and a file must fit in what is
+  left; Postgres locks the user row so concurrent uploads cannot share the
+  last minutes. `/quota` and the 402 detail report `reserved_minutes`,
+  `requested_minutes` and `remaining_minutes` (SEC-02).
+- **Forged container durations are caught**: the worker stops decoding once
+  the real length passes the plan cap / remaining allowance and fails the
+  job with `file_too_long` (SEC-03).
+- **Login lockout protection with device cookies**: an attacker can no
+  longer lock a user out of the dashboard with wrong passwords; browsers
+  that signed in before keep working (`DEVICE_COOKIE_SECRET`, or a key
+  generated in `DATA_DIR`). Unknown emails cost the same scrypt time as
+  real ones (SEC-08, SEC-10).
+- Security headers on every dashboard page: CSP, `X-Frame-Options`,
+  `nosniff`, `Referrer-Policy`, `Permissions-Policy` (SEC-05).
+- Failed jobs and webhooks carry a public reason instead of raw exception
+  text (SEC-09); webhooks gain a per-event `delivery_id` /
+  `X-Sokhan-Delivery` header that retries keep (SEC-11).
+- The OpenAI-compatible route always removes its temp file and validates
+  `language` against Whisper's codes (SEC-04); `.dockerignore` files keep
+  local `node_modules`, `.venv` and `.env` out of images (SEC-06); the last
+  tag-referenced action is SHA-pinned (SEC-12).
+
+### Fixed
+
+- **Schema upgrades work** (Critical, COR-01): the API used to bootstrap
+  tables with `create_all()` and never stamp Alembic, so `alembic upgrade
+  head` failed on every compose install and old databases never got new
+  columns. Migrations now ship inside the package and run at startup
+  (`AUTO_MIGRATE`, default on); unversioned databases from ≤ 1.5 are dated,
+  stamped and upgraded without touching existing rows; several API
+  replicas serialise on a Postgres advisory lock.
+- **Postgres archive search returned nearly everything**: a
+  `similarity(...) > 0` clause matched any transcript sharing one trigram
+  with the query. It now uses the `%>` word-similarity operator.
+- **Jobs no longer hang in `processing` after a worker crash** (COR-04): a
+  compare-and-set claim, a heartbeat, `acks_late` redelivery, recovery on
+  worker/API start and an attempt cap against files that kill the worker.
+- Python 3.10, advertised since 1.0, works again (COR-02).
+- The OpenAI-compatible endpoint applies the same Persian polish as queued
+  jobs (COR-03); `GET /jobs?limit=` is validated (COR-06).
+- Telegram bot: backend calls no longer block the event loop for every chat
+  (BOT-01); files over Telegram's 20 MB limit, non-audio documents and
+  decode failures get Persian explanations (BOT-02); job ids are validated
+  (BOT-03); the accidentally emptied client tests are restored (COR-08).
+
 ### Added
+
+- **MCP server** (`mcp-server/`, `sokhan-mcp`): Model Context Protocol
+  tools for AI agents — transcribe a local file, poll a job, fetch
+  TXT/SRT/VTT/JSON, search the archive, read the quota, retry a job.
+- **Retry failed jobs**: `POST /jobs/{id}/retry` and a "Try again" button
+  in the dashboard re-queue a failed job on its stored audio.
+- **`GET /readyz`** readiness probe (database on the current schema,
+  storage, broker); compose health checks for api, worker and web.
+- Search folds Arabic diacritics, Persian/Arabic-Indic digits,
+  presentation forms and hamza seats (migration 0006 recomputes stored
+  keys) (ASR-01).
+- The upload page shows minutes held by running jobs and explains when a
+  file does not fit in what is left.
+
+### Changed
+
+- CI tests Python 3.10–3.12, runs the backend suite on a real Postgres,
+  waits for `/readyz` in the compose smoke, enforces `ruff format`, mypy on
+  the bot and MCP server, ESLint, message-catalogue parity and an 82 %
+  coverage floor.
+- The Alembic directory moved from `backend/alembic/` to
+  `backend/sokhan/migrations/`; `alembic -c /app/alembic.ini upgrade head`
+  works unchanged.
+- New settings: `AUTO_MIGRATE`, `JOB_STALE_SECONDS`, `JOB_MAX_ATTEMPTS`,
+  `DEVICE_COOKIE_SECRET`.
+
+### Changes since 1.5.0 that were already on main
+
+#### Added
 
 - **Accuracy stack v3 — the default engine is now `large-v3-turbo`.**
   Measured on the same 12-clip Common Voice fa fixture, CPU int8,
@@ -91,7 +177,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   token (stale cookie and bearer both 401), and the bot's bearer path needs
   no CSRF token and is unchanged.
 
-### Changed
+#### Changed
 
 - **The Colab training cell is now interrupt-proof.** Cell 6 launches
   `train_whisper_lora.py` as a detached background process

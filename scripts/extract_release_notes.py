@@ -4,6 +4,7 @@ Used by the Release workflow: `python scripts/extract_release_notes.py vX.Y.Z`.
 The changelog is the single source of truth — a tag without a matching
 section fails loudly instead of shipping empty notes.
 """
+
 import re
 import sys
 
@@ -13,9 +14,7 @@ def extract(text: str, version: str) -> str:
     pattern = rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
     match = re.search(pattern, text, re.MULTILINE | re.DOTALL)
     if not match:
-        raise SystemExit(
-            f"no CHANGELOG.md section for [{version}] — add one before tagging"
-        )
+        raise SystemExit(f"no CHANGELOG.md section for [{version}] — add one before tagging")
     return match.group(1).strip()
 
 

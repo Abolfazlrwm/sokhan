@@ -47,10 +47,12 @@ def load_clips() -> list[dict]:
     with MANIFEST.open(encoding="utf-8") as fh:
         for row in csv.DictReader(fh, delimiter="|"):
             if row["reference"].strip():
-                rows.append({
-                    "path": REPO / "benchmarks" / "data" / row["audio_file"],
-                    "ref": norm(row["reference"]),
-                })
+                rows.append(
+                    {
+                        "path": REPO / "benchmarks" / "data" / row["audio_file"],
+                        "ref": norm(row["reference"]),
+                    }
+                )
     return rows
 
 
@@ -102,9 +104,7 @@ def main() -> int:
             for label in args.prompts:
                 for cond in args.conds:
                     for vad in args.vads:
-                        wer, _, secs = evaluate(
-                            model, clips, PROMPTS[label], beam, cond, vad
-                        )
+                        wer, _, secs = evaluate(model, clips, PROMPTS[label], beam, cond, vad)
                         print(
                             f"{model_name:12s} beam={beam} prompt={label:11s}"
                             f" cond_prev={str(cond):5s} vad={str(vad):5s}"

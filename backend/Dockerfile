@@ -8,7 +8,6 @@ WORKDIR /app
 
 COPY pyproject.toml alembic.ini ./
 COPY sokhan ./sokhan
-COPY alembic ./alembic
 
 RUN pip install --no-cache-dir .
 

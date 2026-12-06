@@ -1,0 +1,213 @@
+"""Crash recovery for the job pipeline (audit COR-04, COR-07).
+
+A worker killed mid-job used to leave the row in ``processing`` forever.
+Now the row is claimed with a compare-and-set, kept alive by a heartbeat,
+taken over once the heartbeat is stale, capped in attempts, and recovered
+on worker/API start. Failed jobs can be retried on their stored audio.
+"""
+
+from datetime import timedelta
+
+import pytest
+import sokhan.db as db
+from sokhan.core.transcribe import FakeTranscriber
+from sokhan.models import Job, JobStatus, utcnow
+from sokhan.worker import pipeline, tasks
+from sokhan.worker.celery_app import celery_app
+
+
+def _make_job(user_id, tmp_path, wav_factory, **fields):
+    audio_path = tmp_path / f"{fields.get('id', 'job')}.wav"
+    audio_path.write_bytes(wav_factory(2.0))
+    values = dict(
+        user_id=user_id,
+        filename="clip.wav",
+        stored_path=str(audio_path),
+        duration_seconds=2.0,
+        status=JobStatus.queued.value,
+    )
+    values.update(fields)
+    with db.session_scope() as session:
+        job = Job(**values)
+        session.add(job)
+        session.flush()
+        return job.id
+
+
+def _job(job_id):
+    with db.session_scope() as session:
+        job = session.get(Job, job_id)
+        session.expunge(job)
+        return job
+
+
+def test_claim_is_exclusive(app, seeded_user, tmp_path, wav_factory):
+    job_id = _make_job(seeded_user["id"], tmp_path, wav_factory)
+    with db.session_scope() as session:
+        assert pipeline.claim_job(session, job_id) is True
+        assert pipeline.claim_job(session, job_id) is False
+    job = _job(job_id)
+    assert job.status == "processing"
+    assert job.attempts == 1
+    assert job.heartbeat_at is not None
+
+
+def test_live_processing_job_is_not_run_twice(app, seeded_user, tmp_path, wav_factory):
+    job_id = _make_job(
+        seeded_user["id"],
+        tmp_path,
+        wav_factory,
+        status=JobStatus.processing.value,
+        heartbeat_at=utcnow(),
+        attempts=1,
+    )
+    assert pipeline.process_job(job_id, transcriber=FakeTranscriber()) == "processing"
+    assert _job(job_id).attempts == 1
+
+
+def test_stale_processing_job_is_taken_over_and_completed(app, seeded_user, tmp_path, wav_factory):
+    job_id = _make_job(
+        seeded_user["id"],
+        tmp_path,
+        wav_factory,
+        status=JobStatus.processing.value,
+        heartbeat_at=utcnow() - timedelta(hours=2),
+        attempts=1,
+    )
+    assert pipeline.process_job(job_id, transcriber=FakeTranscriber()) == "completed"
+    job = _job(job_id)
+    assert job.attempts == 2
+    assert job.progress == 100.0
+
+
+def test_pre_upgrade_processing_rows_without_heartbeat_are_recoverable(
+    app, seeded_user, tmp_path, wav_factory
+):
+    job_id = _make_job(seeded_user["id"], tmp_path, wav_factory, status=JobStatus.processing.value)
+    assert pipeline.process_job(job_id, transcriber=FakeTranscriber()) == "completed"
+
+
+def test_poison_job_is_failed_after_max_attempts(app, seeded_user, tmp_path, wav_factory):
+    job_id = _make_job(
+        seeded_user["id"],
+        tmp_path,
+        wav_factory,
+        status=JobStatus.processing.value,
+        heartbeat_at=utcnow() - timedelta(hours=2),
+        attempts=2,  # JOB_MAX_ATTEMPTS default
+    )
+    assert pipeline.process_job(job_id, transcriber=FakeTranscriber()) == "failed"
+    assert _job(job_id).error == pipeline.WORKER_LOST
+
+
+def test_completed_and_failed_jobs_are_never_reclaimed(app, seeded_user, tmp_path, wav_factory):
+    done = _make_job(
+        seeded_user["id"], tmp_path, wav_factory, id="done", status=JobStatus.completed.value
+    )
+    failed = _make_job(
+        seeded_user["id"], tmp_path, wav_factory, id="failed", status=JobStatus.failed.value
+    )
+    assert pipeline.process_job(done, transcriber=FakeTranscriber()) == "completed"
+    assert pipeline.process_job(failed, transcriber=FakeTranscriber()) == "failed"
+
+
+def test_recovery_enqueues_queued_and_stale_jobs_only(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    user = seeded_user["id"]
+    queued = _make_job(user, tmp_path, wav_factory, id="q")
+    stale = _make_job(
+        user,
+        tmp_path,
+        wav_factory,
+        id="s",
+        status="processing",
+        heartbeat_at=utcnow() - timedelta(hours=1),
+    )
+    _make_job(user, tmp_path, wav_factory, id="l", status="processing", heartbeat_at=utcnow())
+    _make_job(user, tmp_path, wav_factory, id="c", status="completed")
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    assert set(tasks.recover_orphaned_jobs()) == {queued, stale}
+    assert set(enqueued) == {queued, stale}
+
+
+def test_inline_api_start_recovers_orphans(app, seeded_user, tmp_path, wav_factory, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    job_id = _make_job(seeded_user["id"], tmp_path, wav_factory)
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    with TestClient(app):
+        pass
+    assert enqueued == [job_id]
+
+
+def test_celery_is_configured_for_crash_safety():
+    conf = celery_app.conf
+    assert conf.task_acks_late is True
+    assert conf.task_reject_on_worker_lost is True
+    assert conf.worker_prefetch_multiplier == 1
+
+
+# --- retry endpoint -----------------------------------------------------------
+
+
+@pytest.fixture()
+def failed_job(app, seeded_user, tmp_path, wav_factory):
+    from sokhan.core.audio import audio_dir
+
+    path = audio_dir() / "failed-job.wav"
+    path.write_bytes(wav_factory(2.0))
+    return _make_job(
+        seeded_user["id"],
+        tmp_path,
+        wav_factory,
+        id="failed-job",
+        stored_path=str(path),
+        status=JobStatus.failed.value,
+        error="boom",
+        attempts=2,
+    )
+
+
+def test_retry_requeues_a_failed_job(client, auth, failed_job, fake_engine, wait_for_job):
+    response = client.post(f"/jobs/{failed_job}/retry", headers=auth)
+    assert response.status_code == 202
+    assert response.json()["status"] == "queued"
+    detail = wait_for_job(client, auth, failed_job)
+    assert detail["status"] == "completed"
+    assert detail["error"] is None
+
+
+def test_retry_refuses_jobs_that_did_not_fail(client, auth, failed_job, fake_engine, wait_for_job):
+    client.post(f"/jobs/{failed_job}/retry", headers=auth)
+    wait_for_job(client, auth, failed_job)
+    assert client.post(f"/jobs/{failed_job}/retry", headers=auth).status_code == 409
+
+
+def test_retry_needs_the_stored_audio(client, auth, failed_job):
+    from pathlib import Path
+
+    Path(_job(failed_job).stored_path).unlink()
+    assert client.post(f"/jobs/{failed_job}/retry", headers=auth).status_code == 410
+
+
+def test_retry_respects_the_monthly_allowance(client, auth, failed_job, monkeypatch):
+    from sokhan.config import get_settings
+
+    monkeypatch.setenv("FREE_MINUTES_PER_USER_PER_MONTH", "1")
+    get_settings.cache_clear()
+    with db.session_scope() as session:
+        session.get(Job, failed_job).duration_seconds = 120.0
+    response = client.post(f"/jobs/{failed_job}/retry", headers=auth)
+    assert response.status_code == 402
+    assert _job(failed_job).status == "failed"
+
+
+def test_retry_is_owner_only(client, failed_job):
+    other = client.post(
+        "/auth/register", json={"email": "other@example.com", "password": "parool-9876"}
+    ).json()
+    headers = {"Authorization": f"Bearer {other['api_token']}"}
+    assert client.post(f"/jobs/{failed_job}/retry", headers=headers).status_code == 404

@@ -36,9 +36,7 @@ def _get_user_by_email(session: Session, email: str) -> User:
 @router.get("/users/{email}", response_model=PlanAssignmentOut)
 def get_user_plan(email: str, session: Session = Depends(get_db)) -> PlanAssignmentOut:
     user = _get_user_by_email(session, email)
-    return PlanAssignmentOut(
-        email=user.email, plan=user.plan, plan_expires_at=user.plan_expires_at
-    )
+    return PlanAssignmentOut(email=user.email, plan=user.plan, plan_expires_at=user.plan_expires_at)
 
 
 @router.post("/users/{email}/plan", response_model=PlanAssignmentOut)
@@ -72,6 +70,4 @@ def assign_plan(
         user.plan = "free"
         user.plan_expires_at = None
     session.commit()
-    return PlanAssignmentOut(
-        email=user.email, plan=user.plan, plan_expires_at=user.plan_expires_at
-    )
+    return PlanAssignmentOut(email=user.email, plan=user.plan, plan_expires_at=user.plan_expires_at)

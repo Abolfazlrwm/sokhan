@@ -85,8 +85,11 @@ def load_split(split: str) -> list[dict]:
     """
     from huggingface_hub import hf_hub_download, list_repo_files
 
-    files = [f for f in list_repo_files(MIRROR, repo_type="dataset")
-             if f.startswith(f"data/{split}-") and f.endswith(".parquet")]
+    files = [
+        f
+        for f in list_repo_files(MIRROR, repo_type="dataset")
+        if f.startswith(f"data/{split}-") and f.endswith(".parquet")
+    ]
     if not files:
         raise SystemExit(f"no parquet shard for split {split!r} in {MIRROR}")
     rows: list[dict] = []
@@ -110,13 +113,20 @@ def wav_duration(raw: bytes) -> float:
 def decode_with_v3(model: WhisperModel, path: Path, language: str) -> str:
     """One engine pass under the v3 protocol, mirroring benchmark_wer.py."""
     segments, _info = model.transcribe(
-        str(path), language=language, beam_size=5, vad_filter=True,
+        str(path),
+        language=language,
+        beam_size=5,
+        vad_filter=True,
     )
     hypothesis = " ".join(segment.text for segment in segments).strip()
     if looks_like_wrong_language(hypothesis, language):
         retry, _info = model.transcribe(
-            str(path), language=language, beam_size=5, vad_filter=True,
-            temperature=0.0, condition_on_previous_text=False,
+            str(path),
+            language=language,
+            beam_size=5,
+            vad_filter=True,
+            temperature=0.0,
+            condition_on_previous_text=False,
         )
         hypothesis = " ".join(segment.text for segment in retry).strip()
     return hypothesis.strip()
@@ -125,15 +135,31 @@ def decode_with_v3(model: WhisperModel, path: Path, language: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--count", type=int, default=20, help="candidates to sample")
-    ap.add_argument("--split", default="test", choices=["test", "validation"],
-                    help="held-out mirror split to sample from (default: test)")
-    ap.add_argument("--engines", nargs="+", default=["large-v3-turbo", "medium"],
-                    help="two independent faster-whisper models for the agreement check")
+    ap.add_argument(
+        "--split",
+        default="test",
+        choices=["test", "validation"],
+        help="held-out mirror split to sample from (default: test)",
+    )
+    ap.add_argument(
+        "--engines",
+        nargs="+",
+        default=["large-v3-turbo", "medium"],
+        help="two independent faster-whisper models for the agreement check",
+    )
     ap.add_argument("--seed", type=int, default=42, help="sampling seed (reproducible)")
-    ap.add_argument("--max-agreement", type=float, default=0.25,
-                    help="agreement WER below which a candidate is pre-flagged keep=yes")
-    ap.add_argument("--out-dir", type=Path, default=DATA_DIR / "candidates",
-                    help="where candidate wavs + candidates.csv are written")
+    ap.add_argument(
+        "--max-agreement",
+        type=float,
+        default=0.25,
+        help="agreement WER below which a candidate is pre-flagged keep=yes",
+    )
+    ap.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DATA_DIR / "candidates",
+        help="where candidate wavs + candidates.csv are written",
+    )
     ap.add_argument("--language", default="fa")
     args = ap.parse_args()
 
@@ -161,8 +187,10 @@ def main() -> int:
         if normalize_for_wer(row["text"]) in known:
             continue  # same sentence already verified in the fixture
         pool.append({**row, "seconds": seconds})
-    print(f"candidates in band {MIN_SECONDS}-{MAX_SECONDS}s, {MIN_WORDS}-{MAX_WORDS} words, "
-          f"not already in the fixture: {len(pool)}")
+    print(
+        f"candidates in band {MIN_SECONDS}-{MAX_SECONDS}s, {MIN_WORDS}-{MAX_WORDS} words, "
+        f"not already in the fixture: {len(pool)}"
+    )
 
     random.Random(args.seed).shuffle(pool)
     picked = pool[: args.count]
@@ -177,9 +205,18 @@ def main() -> int:
         models.append((name, WhisperModel(name, device="cpu", compute_type="int8")))
 
     csv_path = args.out_dir / "candidates.csv"
-    fields = ["audio", "duration_s", "mirror_text",
-              "engine_a", "engine_a_text", "engine_b", "engine_b_text",
-              "agreement_wer", "keep", "reference_after_listening"]
+    fields = [
+        "audio",
+        "duration_s",
+        "mirror_text",
+        "engine_a",
+        "engine_a_text",
+        "engine_b",
+        "engine_b_text",
+        "agreement_wer",
+        "keep",
+        "reference_after_listening",
+    ]
     with csv_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, delimiter="|")
         writer.writeheader()
@@ -193,35 +230,41 @@ def main() -> int:
             for label, model in models:
                 started = time.perf_counter()
                 transcripts[label] = decode_with_v3(model, wav_path, args.language)
-                print(f"  [{i}/{len(picked)}] {label}: "
-                      f"{time.perf_counter() - started:.1f}s -> {transcripts[label][:60]}")
+                print(
+                    f"  [{i}/{len(picked)}] {label}: "
+                    f"{time.perf_counter() - started:.1f}s -> {transcripts[label][:60]}"
+                )
             engine_a, engine_b = args.engines
             a_norm = normalize_for_wer(transcripts[engine_a])
             b_norm = normalize_for_wer(transcripts[engine_b])
             agreement = jiwer.wer(a_norm, b_norm) if a_norm and b_norm else 1.0
             keep = "yes" if agreement <= args.max_agreement else "review"
             kept += keep == "yes"
-            writer.writerow({
-                "audio": f"candidates/{name}",
-                "duration_s": round(row["seconds"], 2),
-                "mirror_text": row["text"],
-                "engine_a": engine_a,
-                "engine_a_text": transcripts[engine_a],
-                "engine_b": engine_b,
-                "engine_b_text": transcripts[engine_b],
-                "agreement_wer": round(agreement, 4),
-                "keep": keep,
-                "reference_after_listening": "",
-            })
+            writer.writerow(
+                {
+                    "audio": f"candidates/{name}",
+                    "duration_s": round(row["seconds"], 2),
+                    "mirror_text": row["text"],
+                    "engine_a": engine_a,
+                    "engine_a_text": transcripts[engine_a],
+                    "engine_b": engine_b,
+                    "engine_b_text": transcripts[engine_b],
+                    "agreement_wer": round(agreement, 4),
+                    "keep": keep,
+                    "reference_after_listening": "",
+                }
+            )
 
     print(f"\nwrote {len(picked)} candidates to {args.out_dir}")
     print(f"pre-flagged keep=yes (agreement <= {args.max_agreement:.0%}): {kept}/{len(picked)}")
-    print("next — the human step this tool cannot do:\n"
-          "  1. listen to each wav, confirm/correct the transcript\n"
-          "  2. put the verified text in `reference_after_listening`\n"
-          "  3. append those rows to benchmarks/data/manifest.csv (format: audio|reference)\n"
-          "  4. delete the rejected rows, commit, and re-run the benchmark session\n"
-          "     (benchmarks/README.md documents the exact procedure)")
+    print(
+        "next — the human step this tool cannot do:\n"
+        "  1. listen to each wav, confirm/correct the transcript\n"
+        "  2. put the verified text in `reference_after_listening`\n"
+        "  3. append those rows to benchmarks/data/manifest.csv (format: audio|reference)\n"
+        "  4. delete the rejected rows, commit, and re-run the benchmark session\n"
+        "     (benchmarks/README.md documents the exact procedure)"
+    )
     return 0
 
 

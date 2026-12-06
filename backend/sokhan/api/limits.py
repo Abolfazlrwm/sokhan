@@ -5,8 +5,11 @@ Both upload paths must apply the same two gates in the same order:
 1. the plan's **per-file duration cap** (free = 10 min) — needs the decoded
    or probed duration, so it runs after the file is on disk; callers clean
    the stored file up on rejection
-2. the plan's **monthly allowance** — pure DB arithmetic, cheap enough to
-   run before the audio is even saved
+2. the plan's **monthly allowance** — the file must fit in what is left
+   after the completed usage *and* the minutes reserved by the user's
+   queued/processing jobs (``sokhan.core.quota``); on Postgres the user row
+   is locked first, so two concurrent uploads cannot both squeeze into the
+   same remaining minutes
 
 Both failures surface as an honest HTTP 402 with a machine-readable
 `detail.code` (`file_too_long` / `quota_exceeded`) so the web dashboard and
@@ -14,6 +17,7 @@ the Telegram bot can show a targeted upgrade message.
 """
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sokhan.config import get_settings
@@ -27,9 +31,18 @@ def resolve_plan(user: User) -> Plan:
     return plan_for_user(user, get_settings(), utcnow())
 
 
-def ensure_monthly_quota(session: Session, user: User, plan: Plan) -> None:
+def ensure_monthly_quota(
+    session: Session, user: User, plan: Plan, incoming_seconds: float = 0.0
+) -> None:
+    """Admit ``incoming_seconds`` of new audio or raise a 402.
+
+    Callers that go on to create a job must commit (or roll back) promptly:
+    on Postgres the user row stays locked until then, serialising concurrent
+    uploads of the same account. SQLite ignores the lock clause.
+    """
+    session.execute(select(User.id).where(User.id == user.id).with_for_update())
     try:
-        ensure_quota(session, user.id, utcnow(), plan.monthly_minutes)
+        ensure_quota(session, user.id, utcnow(), plan.monthly_minutes, incoming_seconds)
     except QuotaExceededError as exc:
         raise HTTPException(
             status.HTTP_402_PAYMENT_REQUIRED,
@@ -37,6 +50,9 @@ def ensure_monthly_quota(session: Session, user: User, plan: Plan) -> None:
                 "code": "quota_exceeded",
                 "plan": plan.code,
                 "used_minutes": exc.used_minutes,
+                "reserved_minutes": exc.reserved_minutes,
+                "requested_minutes": exc.requested_minutes,
+                "remaining_minutes": exc.remaining_minutes,
                 "limit_minutes": exc.limit_minutes,
             },
         ) from exc

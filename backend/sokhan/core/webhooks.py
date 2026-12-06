@@ -29,6 +29,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -143,7 +144,9 @@ def _guarded_create_connection(
     for info in infos:
         try:
             return socket.create_connection(
-                (str(info[4][0]), port), timeout, source_address  # type: ignore[arg-type]
+                (str(info[4][0]), port),
+                timeout,  # type: ignore[arg-type]  # socket's private default sentinel
+                source_address,
             )
         except OSError as exc:
             last_error = exc
@@ -210,13 +213,14 @@ def deliver(
     attempts: int = 2,
     backoff_seconds: float = 1.0,
     post: Poster | None = None,
+    extra_headers: dict[str, str] | None = None,
 ) -> bool:
     """POST a webhook body, retrying once; return whether any attempt landed."""
     if post is None:
         # Resolved at call time so deployments (and tests) can swap the
         # transport by patching the module attribute.
         post = _default_post
-    headers: dict[str, str] = {}
+    headers: dict[str, str] = dict(extra_headers or {})
     if secret:
         headers.update(signature_headers(secret, body))
     for attempt in range(max(1, attempts)):
@@ -224,9 +228,7 @@ def deliver(
             post(url, body, headers, timeout)
             return True
         except Exception:
-            logger.warning(
-                "webhook to %s failed (attempt %d/%d)", url, attempt + 1, attempts
-            )
+            logger.warning("webhook to %s failed (attempt %d/%d)", url, attempt + 1, attempts)
             if attempt + 1 < attempts and backoff_seconds > 0:
                 time.sleep(backoff_seconds)
     return False
@@ -243,6 +245,9 @@ def build_payload(
     base = api_base_url if api_base_url is not None else settings.api_base_url
     text = job.text or ""
     return {
+        # Unique per event and stable across retries: receivers dedupe on it
+        # instead of (job_id, event), which a retried job repeats (SEC-11).
+        "delivery_id": str(uuid.uuid4()),
         "event": event,
         "job_id": job.id,
         "status": job.status,
@@ -276,6 +281,7 @@ def fire_job_callback(payload: dict[str, Any]) -> bool:
         secret=settings.webhook_signing_secret,
         timeout=settings.webhook_timeout_seconds,
         attempts=settings.webhook_attempts,
+        extra_headers={"X-Sokhan-Delivery": str(payload.get("delivery_id") or "")},
     )
     if delivered:
         logger.info("webhook delivered for job %s", payload.get("job_id"))

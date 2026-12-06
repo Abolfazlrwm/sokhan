@@ -101,11 +101,13 @@ def test_low_confidence_segments_are_flagged_for_review(
 
     class UnsureTranscriber:
         def transcribe(self, samples, sample_rate, language):
-            return [Segment(start=0.0, end=1.0, text="یک جمله نامطمئن", avg_logprob=-1.6, confidence=0.2)]
+            return [
+                Segment(
+                    start=0.0, end=1.0, text="یک جمله نامطمئن", avg_logprob=-1.6, confidence=0.2
+                )
+            ]
 
-    monkeypatch.setattr(
-        "sokhan.worker.pipeline.get_transcriber", lambda: UnsureTranscriber()
-    )
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: UnsureTranscriber())
 
     response = _upload(client, auth, wav_bytes)
     job_id = response.json()["id"]
@@ -186,7 +188,9 @@ def test_other_users_cannot_read_a_job(client, auth, wav_bytes, fake_engine):
     response = _upload(client, auth, wav_bytes)
     job_id = response.json()["id"]
 
-    other = client.post("/auth/register", json={"email": "other@example.com", "password": "parool-1234"})
+    other = client.post(
+        "/auth/register", json={"email": "other@example.com", "password": "parool-1234"}
+    )
     headers = {"Authorization": f"Bearer {other.json()['api_token']}"}
 
     assert client.get(f"/jobs/{job_id}", headers=headers).status_code == 404
@@ -230,11 +234,29 @@ def test_openai_endpoint_answers_503_when_storage_is_unwritable(
 def test_failed_write_removes_the_partial_file(app, tmp_path, monkeypatch):
     from sokhan.core.audio import StorageUnavailableError, audio_dir, save_upload
 
-    def write_fails_midway(self, data):
-        self.open("wb").write(data[:1])
-        raise OSError(28, "No space left on device")
+    real_open = Path.open
 
-    monkeypatch.setattr(Path, "write_bytes", write_fails_midway)
+    class DiskFullsMidway:
+        """Writes one byte to the real file, then reports a full disk."""
+
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            self.handle.close()
+
+        def write(self, data):
+            self.handle.write(data[:1])
+            raise OSError(28, "No space left on device")
+
+    def open_then_fail(self, mode="r", *args, **kwargs):
+        handle = real_open(self, mode, *args, **kwargs)
+        return DiskFullsMidway(handle) if "w" in mode else handle
+
+    monkeypatch.setattr(Path, "open", open_then_fail)
 
     with pytest.raises(StorageUnavailableError):
         save_upload(b"RIFF....", "job-1", "clip.wav")

@@ -40,8 +40,10 @@ def main(path: str) -> None:
         )
 
     print()
-    print("*Measured with branch coverage (`--cov-branch`) over "
-          "`sokhan` and `sokhan_bot` on the non-GPU test suite.*")
+    print(
+        "*Measured with branch coverage (`--cov-branch`) over "
+        "`sokhan` and `sokhan_bot` on the non-GPU test suite.*"
+    )
 
 
 if __name__ == "__main__":

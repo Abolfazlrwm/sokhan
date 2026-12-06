@@ -1,8 +1,8 @@
 """FastAPI application entrypoint.
 
 `create_app()` keeps the factory pattern so tests can build a fresh app per
-test. Database tables are created on startup; the transcription engine loads
-lazily on first use.
+test. The database schema is migrated to the Alembic head on startup
+(``AUTO_MIGRATE``); the transcription engine loads lazily on first use.
 """
 
 import logging
@@ -18,9 +18,23 @@ from sokhan import __version__
 from sokhan.api.body_limit import MULTIPART_OVERHEAD_BYTES, BodySizeLimitMiddleware
 from sokhan.config import get_settings
 from sokhan.core.audio import StorageUnavailableError, audio_dir
-from sokhan.db import configure, create_all
+from sokhan.db import configure, create_all, get_engine
 
 logger = logging.getLogger("sokhan")
+
+
+def _require_current_schema() -> None:
+    """With AUTO_MIGRATE=false, refuse to serve on an outdated schema."""
+    from sokhan.migrate import current_revision, head_revision
+
+    with get_engine().connect() as connection:
+        current = current_revision(connection)
+    head = head_revision()
+    if current != head:
+        raise RuntimeError(
+            f"database schema is at revision {current!r}, this release needs {head!r}: "
+            "run `alembic -c alembic.ini upgrade head` or set AUTO_MIGRATE=true"
+        )
 
 
 def create_app() -> FastAPI:
@@ -29,7 +43,10 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure()
-        create_all()
+        if settings.auto_migrate:
+            create_all()
+        else:
+            _require_current_schema()
         try:
             audio_dir()
         except OSError as exc:
@@ -43,6 +60,11 @@ def create_app() -> FastAPI:
                 "CELERY_ENABLED=false - jobs run inline in the API process; "
                 "set it to true and run the worker in production"
             )
+            # Inline jobs die with the process: pick up whatever the last
+            # run left queued or half-done.
+            from sokhan.worker.tasks import recover_orphaned_jobs
+
+            recover_orphaned_jobs()
         yield
 
     app = FastAPI(

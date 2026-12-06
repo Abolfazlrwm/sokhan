@@ -1,9 +1,17 @@
-"""aiogram message and callback handlers for the Sokhan bot."""
+"""aiogram message and callback handlers for the Sokhan bot.
 
+Every backend call goes through ``asyncio.to_thread``: the HTTP client is
+synchronous (30 s timeout, multi-MB uploads), and calling it directly from
+an ``async`` handler froze the whole bot for every chat while one request
+was in flight (audit BOT-01).
+"""
+
+import asyncio
 import io
 import logging
 import time
 from collections.abc import Callable
+from pathlib import PurePath
 from typing import TypeVar
 
 from aiogram import Bot, F, Router
@@ -23,6 +31,9 @@ from sokhan_bot.client import (
     FileTooLongError,
     QuotaError,
     SokhanClient,
+    UnsupportedMediaError,
+    UploadTooLargeError,
+    is_job_id,
 )
 from sokhan_bot.notify import progress_message
 from sokhan_bot.split import split_message
@@ -31,6 +42,21 @@ from sokhan_bot.store import TokenStore
 logger = logging.getLogger(__name__)
 
 _RATE_LIMIT_SECONDS = 10.0
+# Telegram's Bot API refuses downloads above 20 MB.
+TELEGRAM_DOWNLOAD_LIMIT_BYTES = 20 * 1024 * 1024
+_AUDIO_SUFFIXES = frozenset(
+    {".mp3", ".m4a", ".mp4", ".wav", ".ogg", ".oga", ".opus", ".webm", ".flac", ".aac"}
+)
+
+
+def is_media_document(mime_type: str | None, filename: str | None) -> bool:
+    """Whether a Telegram *document* plausibly holds audio or video."""
+    if mime_type and mime_type.split("/", 1)[0] in ("audio", "video"):
+        return True
+    if not filename:
+        return False
+    return PurePath(filename).suffix.lower() in _AUDIO_SUFFIXES
+
 
 T = TypeVar("T")
 
@@ -39,9 +65,7 @@ def _job_keyboard(job_id: str, web_base_url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=texts.SUMMARY_BUTTON, callback_data=f"summary:{job_id}"
-                ),
+                InlineKeyboardButton(text=texts.SUMMARY_BUTTON, callback_data=f"summary:{job_id}"),
                 InlineKeyboardButton(
                     text=texts.WEB_ARCHIVE_BUTTON,
                     url=f"{web_base_url}/fa/jobs/{job_id}",
@@ -68,9 +92,7 @@ class Handlers:
             self.media,
             F.voice | F.audio | F.video | F.video_note | F.document,
         )
-        self.router.callback_query.register(
-            self.summary, F.data.startswith("summary:")
-        )
+        self.router.callback_query.register(self.summary, F.data.startswith("summary:"))
 
     def _rate_limited(self, chat_id: int) -> bool:
         now = time.monotonic()
@@ -80,12 +102,16 @@ class Handlers:
         return False
 
     async def _ensure_token(self, message: Message) -> str | None:
-        token = self.store.get(message.chat.id)
-        if token:
-            return token
+        cached = self.store.get(message.chat.id)
+        if cached:
+            return cached
+        sender = message.from_user
+        if sender is None:
+            # Channel posts and anonymous admins carry no user to register.
+            return None
         try:
-            token = self.client.register_telegram(
-                message.from_user.id, message.from_user.username
+            token = await asyncio.to_thread(
+                self.client.register_telegram, sender.id, sender.username
             )
         except BackendError:
             logger.exception("telegram register failed")
@@ -94,13 +120,16 @@ class Handlers:
         self.store.set(message.chat.id, token)
         return token
 
-    def _authed(self, chat_id: int, user: User, call: Callable[[str], T]) -> T:
-        """Run `call(token)`, re-registering once if the API revoked the token.
+    async def _authed(self, chat_id: int, user: User | None, call: Callable[[str], T]) -> T:
+        """Run `call(token)` off the event loop, re-registering once if revoked.
 
         A web logout or a newer sign-in revokes the token cached for this
         chat; without the retry every later request would fail. Raises
         BackendError when the backend is unreachable or rejects again.
         """
+        return await asyncio.to_thread(self._authed_blocking, chat_id, user, call)
+
+    def _authed_blocking(self, chat_id: int, user: User | None, call: Callable[[str], T]) -> T:
         token = self.store.get(chat_id)
         if token:
             try:
@@ -108,6 +137,8 @@ class Handlers:
             except AuthError:
                 logger.info("token for chat %s was revoked; re-registering", chat_id)
                 self.store.forget(chat_id)
+        if user is None:
+            raise AuthError("no Telegram user to re-register this chat with")
         token = self.client.register_telegram(user.id, user.username)
         self.store.set(chat_id, token)
         return call(token)
@@ -119,7 +150,7 @@ class Handlers:
         # The cached token doubles as the connect code, so make sure it still
         # works before showing it; a backend outage keeps the cached one.
         try:
-            self._authed(message.chat.id, message.from_user, self.client.get_quota)
+            await self._authed(message.chat.id, message.from_user, self.client.get_quota)
         except BackendError:
             pass
         token = self.store.get(message.chat.id) or token
@@ -130,7 +161,7 @@ class Handlers:
         if not token:
             return
         try:
-            info = self._authed(message.chat.id, message.from_user, self.client.get_quota)
+            info = await self._authed(message.chat.id, message.from_user, self.client.get_quota)
         except BackendError:
             await message.answer(texts.SERVER_UNREACHABLE)
             return
@@ -147,7 +178,7 @@ class Handlers:
     async def upgrade(self, message: Message) -> None:
         """Render the plan catalogue so users know what a subscription buys."""
         try:
-            plans = self.client.get_plans()
+            plans = await asyncio.to_thread(self.client.get_plans)
         except BackendError:
             await message.answer(texts.SERVER_UNREACHABLE)
             return
@@ -173,8 +204,11 @@ class Handlers:
         if not job_id:
             await message.answer("شناسهٔ پردازش را بنویس، مثلاً: /track 3f2a…")
             return
+        if not is_job_id(job_id):
+            await message.answer(texts.INVALID_JOB_ID)
+            return
         try:
-            job = self._authed(
+            job = await self._authed(
                 message.chat.id, message.from_user, lambda t: self.client.get_job(t, job_id)
             )
         except BackendError:
@@ -200,6 +234,20 @@ class Handlers:
         if media is None:
             return
         filename = getattr(media, "file_name", None) or f"voice-{media.file_unique_id}.ogg"
+        if media is message.document and not is_media_document(
+            getattr(media, "mime_type", None), getattr(media, "file_name", None)
+        ):
+            await message.answer(texts.UNSUPPORTED_FILE)
+            return
+        size = getattr(media, "file_size", None) or 0
+        if size > TELEGRAM_DOWNLOAD_LIMIT_BYTES:
+            await message.answer(
+                texts.FILE_TOO_BIG_FOR_TELEGRAM.format(
+                    size_mb=texts.fa_digits(round(size / (1024 * 1024), 1)),
+                    web_url=f"{self.client.settings.web_base_url}/fa/new",
+                )
+            )
+            return
 
         # Pre-flight guard: Telegram reports the duration up front, so a
         # file longer than the plan's per-file cap is refused before any
@@ -208,7 +256,8 @@ class Handlers:
         duration = getattr(media, "duration", None)
         if duration:
             try:
-                max_file = int(self.client.get_quota(token).get("max_file_minutes", 10))
+                quota = await asyncio.to_thread(self.client.get_quota, token)
+                max_file = int(quota.get("max_file_minutes", 10))
                 if max_file and duration > max_file * 60:
                     await message.answer(
                         texts.FILE_TOO_LONG.format(
@@ -221,6 +270,8 @@ class Handlers:
 
         try:
             telegram_file = await bot.get_file(media.file_id)
+            if not telegram_file.file_path:
+                raise RuntimeError("Telegram returned no file path")
             buffer = io.BytesIO()
             await bot.download_file(telegram_file.file_path, destination=buffer)
             content = buffer.getvalue()
@@ -230,7 +281,7 @@ class Handlers:
             return
 
         try:
-            job_id = self._authed(
+            job_id = await self._authed(
                 message.chat.id,
                 message.from_user,
                 lambda t: self.client.upload_audio(t, filename, content),
@@ -245,8 +296,15 @@ class Handlers:
         except QuotaError:
             await message.answer(texts.QUOTA_EXHAUSTED)
             return
-        except BackendError as exc:
-            await message.answer(texts.JOB_FAILED.format(error=exc))
+        except UnsupportedMediaError:
+            await message.answer(texts.CORRUPTED_AUDIO)
+            return
+        except UploadTooLargeError:
+            await message.answer(texts.UPLOAD_TOO_LARGE)
+            return
+        except BackendError:
+            logger.exception("upload failed for chat %s", message.chat.id)
+            await message.answer(texts.SERVER_UNREACHABLE)
             return
 
         await message.answer(texts.VOICE_RECEIVED)
@@ -274,8 +332,11 @@ class Handlers:
             return
 
         job_id = callback.data.split(":", 1)[1]
+        if not is_job_id(job_id):
+            await callback.answer(texts.UNKNOWN_JOB, show_alert=True)
+            return
         try:
-            job = self._authed(
+            job = await self._authed(
                 callback.message.chat.id,
                 callback.from_user,
                 lambda t: self.client.get_job(t, job_id),

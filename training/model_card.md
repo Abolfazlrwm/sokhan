@@ -89,8 +89,7 @@ Persian ASR yet.
 ```python
 from faster_whisper import WhisperModel
 
-model = WhisperModel("Abol0pati/whisper-small-fa-sokhan",
-                     device="cpu", compute_type="int8")
+model = WhisperModel("Abol0pati/whisper-small-fa-sokhan", device="cpu", compute_type="int8")
 segments, info = model.transcribe("audio.wav", language="fa", beam_size=5)
 print(" ".join(s.text.strip() for s in segments))
 ```

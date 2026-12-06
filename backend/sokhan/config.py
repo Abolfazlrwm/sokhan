@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     celery_enabled: bool = True
     data_dir: str = "./data"
+    # Upgrade the database schema (Alembic) when the API starts. Disable to
+    # run `alembic -c alembic.ini upgrade head` yourself, e.g. as a separate
+    # deploy step; the API then refuses to start on an outdated schema.
+    auto_migrate: bool = True
 
     # Whisper
     # Accuracy-first default: `large-v3-turbo` measured 37.5% WER on the
@@ -68,6 +72,13 @@ class Settings(BaseSettings):
     # other than "stub" need the whole signal at once and force the legacy
     # full decode automatically.
     streaming_decode: bool = True
+
+    # Crash recovery. A processing job whose heartbeat (refreshed with every
+    # progress write) is older than JOB_STALE_SECONDS is considered orphaned
+    # by a dead worker and may be taken over; after JOB_MAX_ATTEMPTS starts
+    # the file is failed instead of crash-looping the worker.
+    job_stale_seconds: int = 1800
+    job_max_attempts: int = 2
 
     # Diarization (optional, behind a feature flag)
     # stub = no speaker labels | energy = heuristic two-cluster splitter | pyannote = neural
@@ -119,6 +130,11 @@ class Settings(BaseSettings):
     webhook_timeout_seconds: float = 4.0
     webhook_attempts: int = 2
     webhook_allow_private_targets: bool = False
+
+    # HMAC key for the login device cookies; empty = a random key generated
+    # once and kept in DATA_DIR/.device_cookie_key (shared by replicas that
+    # share the volume). Changing it signs every browser out of "trusted".
+    device_cookie_secret: str = ""
 
     login_max_failures: int = 10
     login_failure_window_seconds: int = 900

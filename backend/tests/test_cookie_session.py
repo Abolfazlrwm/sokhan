@@ -23,8 +23,8 @@ def _sign_in(client) -> dict:
 def test_login_sets_an_httponly_session_cookie(cookie_client):
     response = cookie_client.post("/auth/register", json=CREDENTIALS)
 
-    cookie = response.headers["set-cookie"]
-    assert cookie.startswith("sokhan_session=")
+    cookies = response.headers.get_list("set-cookie")
+    cookie = next(c for c in cookies if c.startswith("sokhan_session="))
     assert "HttpOnly" in cookie
     assert "SameSite=lax" in cookie
     body = response.json()

@@ -37,6 +37,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       CELERY_ENABLED: "true"
       DATA_DIR: /data
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      JOB_STALE_SECONDS: ${JOB_STALE_SECONDS:-1800}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-2}
+      DEVICE_COOKIE_SECRET: ${DEVICE_COOKIE_SECRET:-}
       HF_HOME: /data/huggingface
       SOKHAN_CORS_ORIGINS: ${SOKHAN_CORS_ORIGINS:-}
       WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-large-v3-turbo}
@@ -75,6 +79,18 @@ services:
       - sokhan-data:/data
     ports:
       - "${SOKHAN_API_PORT:-8000}:8000"
+    # Readiness, not just liveness: database on the current schema, storage
+    # writable, broker reachable (GET /readyz answers 503 otherwise).
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4)"
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,8 +106,15 @@ services:
     environment: *backend-env
     volumes:
       - sokhan-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A sokhan.worker.celery_app.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      retries: 3
     depends_on:
-      postgres:
+      # The API runs the schema migrations; start the worker once it is ready.
+      api:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -109,7 +132,8 @@ services:
     ports:
       - "${SOKHAN_WEB_PORT:-3000}:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

@@ -1,4 +1,10 @@
-"""Shared fixtures: per-test SQLite database, API client and a seeded user."""
+"""Shared fixtures: per-test database, API client and a seeded user.
+
+Tests run on a throwaway SQLite file by default. Set
+``SOKHAN_TEST_DATABASE_URL`` to a Postgres URL to run the same suite against
+a real server (CI does): the public schema is dropped and re-created before
+every test, then migrated to head exactly like a production start.
+"""
 
 import io
 import os
@@ -17,6 +23,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sokhan.auth import generate_token, hash_password, token_hash  # noqa: E402
 from sokhan.main import create_app  # noqa: E402
 from sokhan.models import User  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 
 @pytest.fixture()
@@ -35,9 +42,18 @@ def app(tmp_path, monkeypatch):
     get_settings.cache_clear()
     reset_login_throttle()
     db.reset()
-    db.configure(f"sqlite:///{tmp_path / 'test.sqlite3'}")
+    test_database_url = os.environ.get("SOKHAN_TEST_DATABASE_URL")
+    if test_database_url:
+        engine = db.configure(test_database_url)
+        with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public"))
+    else:
+        db.configure(f"sqlite:///{tmp_path / 'test.sqlite3'}")
     db.create_all()
     yield create_app()
+    if db._engine is not None:
+        db._engine.dispose()
     db.reset()
     get_settings.cache_clear()
     reset_login_throttle()
@@ -88,13 +104,17 @@ def wav_bytes():
 
 
 @pytest.fixture()
+def wav_factory():
+    """``wav_factory(seconds)`` -> WAV bytes of a 440 Hz tone."""
+    return make_wav_bytes
+
+
+@pytest.fixture()
 def fake_engine(monkeypatch):
     """Swap the real Whisper engine for the deterministic test double."""
     from sokhan.core.transcribe import FakeTranscriber
 
-    monkeypatch.setattr(
-        "sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber()
-    )
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber())
 
 
 @pytest.fixture()

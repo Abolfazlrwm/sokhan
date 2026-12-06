@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, FileText, Mic, Square, Upload } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, getQuota, uploadJob, type QuotaInfo } from "@/lib/api";
+import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 
 function formatFileSize(bytes: number): string {
@@ -145,13 +146,7 @@ export default function NewJobPage() {
       setUploading(false);
       if (error instanceof ApiError) {
         if (error.status === 402) {
-          if (error.code === "file_too_long") {
-            const rawMax = error.detail?.["max_file_minutes"];
-            const max = typeof rawMax === "number" ? nf.format(rawMax) : null;
-            setUploadError(max ? te("fileTooLong", { max }) : te("generic"));
-          } else {
-            setUploadError(te("quota"));
-          }
+          setUploadError(planLimitMessage(error, te, nf));
         } else if (error.status === 0) {
           setUploadError(te("network"));
         } else {
@@ -339,6 +334,12 @@ export default function NewJobPage() {
                     maxFile: nf.format(quota.max_file_minutes),
                   })
                 : t("quotaEmpty")}
+              {quota.reserved_minutes && quota.reserved_minutes > 0 ? (
+                <>
+                  {" "}
+                  {t("quotaReserved", { reserved: nf.format(quota.reserved_minutes) })}
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>

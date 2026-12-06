@@ -141,16 +141,18 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
         else:  # skip degenerate empty references defensively
             word_errors, char_errors = 0.0, 0.0
 
-        per_clip.append({
-            "audio": clip["audio"],
-            "reference": reference,
-            "hypothesis": hypothesis_normalized,
-            "raw_hypothesis": hypothesis,
-            "wer": round(word_errors, 4),
-            "cer": round(char_errors, 4),
-            "ref_words": len(ref_words),
-            "hyp_words": len(hyp_words),
-        })
+        per_clip.append(
+            {
+                "audio": clip["audio"],
+                "reference": reference,
+                "hypothesis": hypothesis_normalized,
+                "raw_hypothesis": hypothesis,
+                "wer": round(word_errors, 4),
+                "cer": round(char_errors, 4),
+                "ref_words": len(ref_words),
+                "hyp_words": len(hyp_words),
+            }
+        )
 
     wall_time = time.perf_counter() - wall_start
     joined_ref = " ".join(c["reference"] for c in per_clip)
@@ -220,8 +222,7 @@ def main() -> int:
     results = {
         "dataset": "Mozilla Common Voice (fa), clean subset, CC-0",
         "manifest": "benchmarks/data/manifest.csv",
-        "normalization":
-        "v2: polish + normalize_persian applied to both reference and hypothesis",
+        "normalization": "v2: polish + normalize_persian applied to both reference and hypothesis",
         "decoding": "beam_size=5, VAD filter on, no initial prompt, "
         "language-drift guard (mirrors the product engine), CPU int8",
         "total_audio_seconds": round(total_audio, 2),
@@ -247,9 +248,7 @@ def main() -> int:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         safe_models = "-".join(name.replace("/", "_") for name in args.models)
         archive_path = archive_dir / f"{stamp}-{safe_models}.json"
-        archive_path.write_text(
-            json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        archive_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"archived: {archive_path}")
 
     if args.baseline:
