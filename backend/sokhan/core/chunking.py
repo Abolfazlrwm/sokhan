@@ -108,7 +108,7 @@ def iter_chunks(
         raise ValueError("window must be larger than overlap")
     threshold = min(int(round(MIN_TAIL_SECONDS * sample_rate)), step + 1)
 
-    buf = np.zeros(0, dtype=np.float32)
+    buf: np.ndarray = np.zeros(0, dtype=np.float32)
     buf_start = 0  # global sample index of buf[0]
     next_start = 0  # global sample index where the next chunk begins
     candidate: Chunk | None = None  # built but held until release is safe

@@ -66,7 +66,7 @@ def iter_mono_16k_blocks(path: str | Path, block_seconds: float = 30.0) -> Itera
     block_samples = max(1, int(round(block_seconds * SAMPLE_RATE)))
 
     resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
-    pending = np.zeros(0, dtype=np.float32)
+    pending: np.ndarray = np.zeros(0, dtype=np.float32)
     with av.open(str(path), mode="r", metadata_errors="ignore") as container:
         frames = container.decode(audio=0)
         for frame in frames:

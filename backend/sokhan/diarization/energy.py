@@ -176,7 +176,7 @@ class EnergyClusterDiarizer:
 
         windows = _windows_from_spans(spans, sample_rate, frame)
         features = _spectral_features(mono, sample_rate, windows)
-        labels = np.zeros(len(features), dtype=int)
+        labels: np.ndarray = np.zeros(len(features), dtype=int)
         speakers = 1
         if len(features) >= 4:
             _, inertia_one = _kmeans(features, 1)
