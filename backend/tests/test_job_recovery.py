@@ -211,3 +211,58 @@ def test_retry_is_owner_only(client, failed_job):
     ).json()
     headers = {"Authorization": f"Bearer {other['api_token']}"}
     assert client.post(f"/jobs/{failed_job}/retry", headers=headers).status_code == 404
+
+
+# --- broker outages ---------------------------------------------------------
+
+
+def _broker_down(monkeypatch):
+    def refuse(job_id):
+        raise ConnectionError("Error 111 connecting to redis:6379. Connection refused.")
+
+    monkeypatch.setattr("sokhan.api.routes_jobs.enqueue_job", refuse)
+
+
+def test_upload_is_undone_when_the_queue_is_unreachable(client, auth, wav_bytes, monkeypatch):
+    from sokhan.core.audio import audio_dir
+
+    _broker_down(monkeypatch)
+    response = client.post(
+        "/jobs", headers=auth, files={"file": ("voice.wav", wav_bytes, "audio/wav")}
+    )
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "30"
+    # No stranded queued row holding the allowance, no orphaned recording.
+    assert client.get("/jobs", headers=auth).json()["total"] == 0
+    assert client.get("/quota", headers=auth).json()["reserved_minutes"] == 0
+    assert list(audio_dir().iterdir()) == []
+
+
+def test_upload_survives_an_enqueue_error_after_a_worker_claimed_the_job(
+    client, auth, wav_bytes, monkeypatch
+):
+    def claimed_then_failed(job_id):
+        # The message reached the broker (a worker claimed the job), but
+        # the publish call still raised, e.g. a confirm timeout.
+        with db.session_scope() as session:
+            session.get(Job, job_id).status = JobStatus.processing.value
+        raise TimeoutError("publish confirm timed out")
+
+    monkeypatch.setattr("sokhan.api.routes_jobs.enqueue_job", claimed_then_failed)
+    response = client.post(
+        "/jobs", headers=auth, files={"file": ("voice.wav", wav_bytes, "audio/wav")}
+    )
+    assert response.status_code == 201
+    assert _job(response.json()["id"]).status == JobStatus.processing.value
+
+
+def test_retry_keeps_the_job_failed_when_the_queue_is_unreachable(
+    client, auth, failed_job, monkeypatch
+):
+    _broker_down(monkeypatch)
+    response = client.post(f"/jobs/{failed_job}/retry", headers=auth)
+    assert response.status_code == 503
+    job = _job(failed_job)
+    assert job.status == JobStatus.failed.value
+    assert job.error == "boom"
+    assert client.get("/quota", headers=auth).json()["reserved_minutes"] == 0

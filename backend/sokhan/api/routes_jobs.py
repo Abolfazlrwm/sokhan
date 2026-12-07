@@ -1,11 +1,12 @@
 """Job lifecycle: upload, status, transcripts, summary and delete."""
 
+import logging
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
@@ -24,8 +25,16 @@ from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse, SegmentCor
 from sokhan.worker.tasks import enqueue_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+logger = logging.getLogger(__name__)
 
 _ALLOWED_LANGUAGES = ("fa", "en", "auto")
+QUEUE_UNAVAILABLE = "the transcription queue is unavailable, try again shortly"
+
+
+def _queue_unavailable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE, QUEUE_UNAVAILABLE, headers={"Retry-After": "30"}
+    )
 
 
 def _get_owned_job(session: Session, job_id: str, user: User) -> Job:
@@ -102,8 +111,24 @@ def create_job(
     )
     session.add(job)
     session.commit()
-    enqueue_job(job_id)
-    return JobCreated(id=job_id, status=job.status)
+    try:
+        enqueue_job(job_id)
+    except Exception:
+        # Broker unreachable. Left alone, the row would stay queued until a
+        # worker restarts while its duration counts against the monthly
+        # allowance, so the upload is undone - unless a worker already
+        # claimed it, which proves the message did reach the queue.
+        logger.exception("could not enqueue job %s", job_id)
+        removed = (
+            session.connection()
+            .execute(delete(Job).where(Job.id == job_id, Job.status == JobStatus.queued.value))
+            .rowcount
+        )
+        session.commit()
+        if removed:
+            delete_audio(path)
+            raise _queue_unavailable() from None
+    return JobCreated(id=job_id, status=JobStatus.queued.value)
 
 
 @router.get("", response_model=JobListResponse)
@@ -278,6 +303,7 @@ def retry_job(
     plan = resolve_plan(user)
     ensure_file_cap(plan, job.duration_seconds)
     ensure_monthly_quota(session, user, plan, incoming_seconds=job.duration_seconds or 0.0)
+    previous_error = job.error
     job.status = JobStatus.queued.value
     job.error = None
     job.progress = 0.0
@@ -285,8 +311,25 @@ def retry_job(
     job.heartbeat_at = None
     job.completed_at = None
     session.commit()
-    enqueue_job(job.id)
-    return JobCreated(id=job.id, status=job.status)
+    try:
+        enqueue_job(job.id)
+    except Exception:
+        # Same reasoning as in create_job: a queued row nobody will pick up
+        # would hold the quota; put the job back to failed, keep its audio.
+        logger.exception("could not enqueue retry of job %s", job.id)
+        reverted = (
+            session.connection()
+            .execute(
+                update(Job)
+                .where(Job.id == job.id, Job.status == JobStatus.queued.value)
+                .values(status=JobStatus.failed.value, error=previous_error)
+            )
+            .rowcount
+        )
+        session.commit()
+        if reverted:
+            raise _queue_unavailable() from None
+    return JobCreated(id=job.id, status=JobStatus.queued.value)
 
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
