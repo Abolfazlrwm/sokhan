@@ -58,7 +58,18 @@ try {
     await page.locator("#model").selectOption(model);
     await page.evaluate(() => { window.asrReply = null; });
     await page.locator("#file").setInputFiles(resolve(data, audio));
-    await page.waitForFunction(() => window.asrReply || document.querySelector("#status").textContent.startsWith("خطا"), null, {timeout: 600000});
+    const timer = setInterval(async () => {
+      try {
+        console.log(await page.locator("#status").innerText({timeout: 2000}));
+      } catch {
+        // A busy inference thread may delay the status; never abort on that.
+      }
+    }, 60000);
+    try {
+      await page.waitForFunction(() => window.asrReply || document.querySelector("#status").textContent.startsWith("خطا"), null, {timeout: 1200000});
+    } finally {
+      clearInterval(timer);
+    }
     const reply = await page.evaluate(() => window.asrReply);
     if (reply?.type !== "result") throw new Error(await page.locator("#status").innerText());
     const {device, text, elapsed} = reply.payload;

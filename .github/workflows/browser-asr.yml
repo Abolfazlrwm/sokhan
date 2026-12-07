@@ -1,0 +1,56 @@
+name: Browser ASR benchmark
+
+# Run automatically when changing the benchmark itself, not as a multi-GB
+# download on every PR. Operators can repeat it on the deployed demo.
+on:
+  pull_request:
+    paths: [".github/workflows/browser-asr.yml", "benchmarks/browser_asr.mjs"]
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        description: Demo to measure
+        options: [live, checkout]
+        default: live
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install Chromium
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Measure shipped checkpoints on the same CPU and fixture
+        env:
+          TARGET: ${{ inputs.target || 'checkout' }}
+        run: |
+          if [[ "$TARGET" == live ]]; then
+            url='https://abol0pati-sokhan-fa-demo.static.hf.space/index.html'
+          else
+            python -m http.server 8517 --bind 127.0.0.1 --directory space >/tmp/demo-asr.log 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid"' EXIT
+            url=http://127.0.0.1:8517/index.html
+            curl --retry 8 --retry-all-errors --retry-delay 1 --fail --silent "$url" >/dev/null
+          fi
+          mkdir results
+          for size in small medium; do
+            node benchmarks/browser_asr.mjs "$url" "Xenova/whisper-$size" "results/$size.json"
+          done
+      - name: Retain individual transcripts and scores
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-asr-results
+          path: results/*.json
