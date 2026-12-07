@@ -125,3 +125,17 @@ test("security headers are sent on every page", async ({ request }) => {
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["x-content-type-options"]).toBe("nosniff");
 });
+
+
+test("an unreadable upload gets a specific, actionable error", async ({ page }) => {
+  await signUp(page, `e2e-bad-${Date.now()}@example.com`, "parool-1234");
+  await page.goto("/en/new");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "broken.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from("this is not audio at all"),
+  });
+  await page.getByRole("button", { name: "Start transcription" }).click();
+  await expect(page.getByText(/could not be read/)).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/new$/);
+});
