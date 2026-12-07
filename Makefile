@@ -9,7 +9,7 @@ endif
 PYDIRS := backend bot mcp-server training benchmarks space deploy scripts
 TESTS := backend/tests bot/tests mcp-server/tests training/tests
 
-.PHONY: help install lint format typecheck test test-postgres cov web-check web-build e2e check up down logs migrate stats bench
+.PHONY: help install lint format typecheck test test-postgres cov web-check web-build e2e check lock up down logs migrate stats bench
 
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ e2e: ## Playwright journey (builds the dashboard against the E2E API first)
 	cd web && API_PROXY_TARGET=http://127.0.0.1:8765 npm run build && E2E_PYTHON=../$(PY) npm run e2e
 
 check: lint typecheck test web-check ## everything CI checks except E2E and Postgres
+
+lock: ## re-pin the Docker image's backend dependencies (needs uv)
+	uv pip compile backend/pyproject.toml --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes -o backend/requirements.txt
 
 up: ## start the compose stack (needs deploy/.env)
 	docker compose -f deploy/docker-compose.yml up -d --build
