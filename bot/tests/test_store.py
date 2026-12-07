@@ -1,5 +1,9 @@
 """TokenStore tracking: job watches, persistence and legacy migration."""
 
+import os
+import stat
+
+import pytest
 from sokhan_bot.store import TokenStore
 
 
@@ -95,3 +99,30 @@ def test_progress_helpers_are_noops_for_unknown_or_bare_watches(tmp_path):
 
     store.drop_message_id("job-1")  # no message id stored: nothing to drop
     assert store.watch("job-1").get("message_id") is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_store_file_is_owner_only(tmp_path):
+    path = tmp_path / "store.json"
+    path.write_text('{"tokens": {}, "tracked": {}}', encoding="utf-8")
+    path.chmod(0o644)  # as written by older versions
+
+    store = TokenStore(str(path))
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    store.set(1, "secret-token")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("content", ["", "{not json", "[1, 2]", "\udcff"])
+def test_unreadable_store_is_quarantined_not_fatal(tmp_path, content, caplog):
+    path = tmp_path / "store.json"
+    path.write_text(content, encoding="utf-8", errors="surrogateescape")
+
+    store = TokenStore(str(path))
+
+    assert store.get(1) is None and store.tracked() == []
+    quarantined = list(tmp_path.glob("store.json.corrupt-*"))
+    assert len(quarantined) == 1
+    assert "unreadable" in caplog.text
+    store.set(1, "fresh-token")
+    assert TokenStore(str(path)).get(1) == "fresh-token"

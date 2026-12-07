@@ -1,9 +1,15 @@
 """On-disk store mapping chat ids to API tokens, plus tracked jobs (JSON)."""
 
 import json
+import logging
 import os
 import threading
 import time
+
+logger = logging.getLogger(__name__)
+
+# The file holds bearer tokens of user accounts: owner read/write only.
+_FILE_MODE = 0o600
 
 
 class TokenStore:
@@ -17,6 +23,12 @@ class TokenStore:
         }
 
     Legacy files (chat_id -> token, the v1.0 format) are migrated on load.
+
+    Writes go to a temporary file that is fsynced and then renamed over the
+    store, so a crash or power loss leaves either the old or the new state.
+    The file is created owner-only (0600) because it holds API tokens. An
+    unreadable store (disk full, manual edit) is moved aside instead of
+    crash-looping the bot: chats simply re-register on their next message.
     """
 
     def __init__(self, path: str) -> None:
@@ -24,14 +36,36 @@ class TokenStore:
         self._lock = threading.Lock()
         self._tokens: dict[str, str] = {}
         self._tracked: dict[str, dict] = {}
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as handle:
+        loaded = self._load()
+        if "tokens" in loaded:
+            self._tokens = loaded["tokens"]
+            self._tracked = loaded.get("tracked", {})
+        else:
+            self._tokens = loaded
+
+    def _load(self) -> dict:
+        if not os.path.exists(self.path):
+            return {}
+        try:
+            with open(self.path, encoding="utf-8") as handle:
                 loaded = json.load(handle)
-            if "tokens" in loaded:
-                self._tokens = loaded["tokens"]
-                self._tracked = loaded.get("tracked", {})
-            else:
-                self._tokens = loaded
+            if not isinstance(loaded, dict):
+                raise ValueError(f"expected a JSON object, found {type(loaded).__name__}")
+        except (OSError, ValueError) as exc:
+            quarantine = f"{self.path}.corrupt-{int(time.time())}"
+            os.replace(self.path, quarantine)
+            logger.error(
+                "token store %s is unreadable (%s); moved it to %s and starting empty",
+                self.path,
+                exc,
+                quarantine,
+            )
+            return {}
+        try:
+            os.chmod(self.path, _FILE_MODE)  # tighten files written by older versions
+        except OSError:
+            logger.warning("could not restrict permissions of %s", self.path)
+        return loaded
 
     def get(self, chat_id: int) -> str | None:
         with self._lock:
@@ -114,6 +148,11 @@ class TokenStore:
         if directory:
             os.makedirs(directory, exist_ok=True)
         tmp_path = f"{self.path}.tmp"
-        with open(tmp_path, "w", encoding="utf-8") as handle:
+        # Owner-only from the first byte, not chmod-ed after the fact.
+        descriptor = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, _FILE_MODE)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump({"tokens": self._tokens, "tracked": self._tracked}, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp_path, _FILE_MODE)  # a stale .tmp may predate this version
         os.replace(tmp_path, self.path)
