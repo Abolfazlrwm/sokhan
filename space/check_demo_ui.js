@@ -52,7 +52,8 @@ const staticChecks = [
   [/id="dl-srt"/, "SRT download button present"],
   [/id="sample-run"/, "sample run button id"],
   [/demo\.js\?v=\d+/, "demo.js cache-busted"],
-  [/<option value="Xenova\/whisper-small"/, "small option present"],
+  [/<option value="Xenova\/whisper-small" selected/, "small remains the lightweight default"],
+  [/<option value="Xenova\/whisper-medium"/, "opt-in medium option present"],
   [/<option value="onnx-community\/whisper-large-v3-turbo"/, "turbo option present"],
 ];
 for (const [re, label] of staticChecks) {
@@ -73,6 +74,17 @@ if (!/whisper-small-fa-sokhan-web[\s\S]*?decoder_model_merged: "q8"/.test(worker
 const tests = `
 const { strict: assert } = await import("node:assert");
 
+// Preserve speech when near-identical stereo channels have opposite polarity.
+const voice = Float32Array.from({ length: 48000 }, (_, i) => 0.3 * Math.sin(i * 0.05));
+const other = Float32Array.from(voice, (_, i) => 0.3 * Math.sin(i * 0.137));
+const zero = new Float32Array(voice.length);
+assert.equal(cancelsInMono(voice, Float32Array.from(voice, v => -0.93 * v)), true);
+assert.equal(cancelsInMono(voice, voice), false);
+assert.equal(cancelsInMono(voice, other), false);
+assert.equal(cancelsInMono(voice, zero), false);
+assert.equal(cancelsInMono(zero, zero), false);
+assert.equal(cancelsInMono(zero.fill(0.3), new Float32Array(voice.length).fill(-0.3)), false);
+
 // ---- 1. pure WER helpers ----
 assert.strictEqual(wordLev(["a","b","c"], ["a","b","c"]), 0, "identical");
 assert.strictEqual(wordLev(["a","b","c"], ["a","x","c"]), 1, "one sub");
@@ -86,8 +98,9 @@ assert.strictEqual(sampleWer(REF0 + ".", REF0), 0, "exact + punct");
 assert.strictEqual(sampleWer("معلومه قاطی کردی", REF0), 25, "one word missing");
 // gibberish of the same length -> 100%
 assert.strictEqual(sampleWer("foo bar baz", REF0), 100, "totally wrong");
-// empty hypothesis -> null (nothing to judge)
-assert.strictEqual(sampleWer("", REF0), null, "empty hyp");
+// Empty recognition still has a score: every reference word was missed.
+assert.strictEqual(sampleWer("", REF0), 100, "all deletions");
+assert.strictEqual(sampleWer("سلام", ""), null, "no reference");
 
 // ---- 2. sample registry ----
 assert.ok(Array.isArray(SAMPLES) && SAMPLES.length === 3, "three bundled samples");

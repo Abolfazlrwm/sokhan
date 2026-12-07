@@ -36,8 +36,10 @@ Every run also gets the production text passes: the same Persian
 orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
 and rule-based punctuation restoration the backend ships.
 
-Three models are selectable: untuned **base** and **small** so anyone can
-hear the difference, plus an opt-in **large-v3-turbo**
+The lighter **base** and **small** work on CPU. **Medium (CPU)** is an
+explicit opt-in for machines with enough memory: it downloads ~776 MB of
+INT8 ONNX weights (versus ~249 MB for small) and runs on WASM. The demo
+keeps its lightweight CPU default. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
 measured WER 40.0% on the Persian fixture — the same engine the

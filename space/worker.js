@@ -39,6 +39,9 @@ const MAX_SECONDS = { webgpu: 1800, wasm: 600 };
 // it is missing, one retry with the fp32 encoder (a bigger download)
 // runs before giving up with an honest message.
 const MODEL_PROFILES = {
+  // Explicit opt-in for CPU users: the measured INT8 build, not the GPU
+  // q4 profile. Do not auto-download these ~776 MB on mobile devices.
+  "Xenova/whisper-medium": { cpuOnly: true },
   "onnx-community/whisper-large-v3-turbo": {
     webgpuOnly: true,
     webgpu: { encoder_model: "fp16", decoder_model_merged: "q4" },
@@ -102,11 +105,13 @@ async function loadModel(modelId, device, dtype) {
 /** Load the requested model on the fastest device this browser supports. */
 async function loadBest(modelId) {
   if (asr && currentModelId === modelId) return;
+  // Release the previous ONNX sessions before loading another large model.
+  if (asr) await asr.dispose();
   asr = null;
   currentModelId = null;
   currentDevice = null;
   const profile = MODEL_PROFILES[modelId] ?? {};
-  const gpu = await gpuAvailable();
+  const gpu = !profile.cpuOnly && await gpuAvailable();
   if (!gpu && profile.webgpuOnly) {
     throw new Error(
       "این مدل فقط با WebGPU اجرا می‌شود و مرورگر شما از آن پشتیبانی نمی‌کند؛ " +

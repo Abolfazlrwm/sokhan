@@ -407,7 +407,7 @@ function wordLev(a, b) {
 function sampleWer(hypText, refText) {
   const ref = werWords(refText);
   const hyp = werWords(hypText);
-  if (!ref.length || !hyp.length) return null;
+  if (!ref.length) return null; // an empty hypothesis is all deletions, not a missing score
   return Math.round((wordLev(ref, hyp) / ref.length) * 100);
 }
 
@@ -534,7 +534,7 @@ function wireWorker() {
 }
 
 function spawnWorker() {
-  worker = new Worker("worker.js?v=5", { type: "module" });
+  worker = new Worker("worker.js?v=6", { type: "module" });
   wireWorker();
 }
 
@@ -674,6 +674,38 @@ function unlock() {
 
 // ---------- audio -> 16 kHz mono Float32 ----------
 
+// Check both stereo channels before the browser downmixes them. A recorder
+// or adapter can put the same voice on L and R with opposite polarity. The
+// usual Web Audio stereo-to-mono average then erases the voice entirely.
+// Sample short blocks across the file rather than one frame at a fixed stride
+// (which aliases periodic signals). Cap the work even for a long recording.
+function cancelsInMono(left, right) {
+  if (!left.length || left.length !== right.length) return false;
+  const width = Math.min(128, left.length);
+  const blocks = Math.min(256, Math.ceil(left.length / width));
+  let sumL = 0, sumR = 0, sumLL = 0, sumRR = 0, sumLR = 0;
+  for (let i = 0; i < blocks; i++) {
+    const start = blocks === 1 ? 0 : Math.floor((left.length - width) * i / (blocks - 1));
+    for (let j = start; j < start + width; j++) {
+      const l = left[j], r = right[j];
+      sumL += l;
+      sumR += r;
+      sumLL += l * l;
+      sumRR += r * r;
+      sumLR += l * r;
+    }
+  }
+  // Ignore DC offsets. Only repair near-copies for which mixing would lose
+  // almost all the speech energy; independent speakers keep the normal mix.
+  const count = width * blocks;
+  const powerL = sumLL - sumL * sumL / count;
+  const powerR = sumRR - sumR * sumR / count;
+  const cross = sumLR - sumL * sumR / count;
+  return powerL > count * 1e-12 && powerR > count * 1e-12 &&
+    cross < -0.98 * Math.sqrt(powerL * powerR) &&
+    powerL + powerR + 2 * cross < 0.08 * (powerL + powerR);
+}
+
 async function decodeTo16k(arrayBuffer) {
   // Decode at the context's natural rate (never a forced 16 kHz context —
   // Chromium can hang forever on opus/webm there), then resample offline
@@ -698,7 +730,21 @@ async function decodeTo16k(arrayBuffer) {
   const offline = new OfflineAudioContext(1, frames, SAMPLE_RATE);
   const source = offline.createBufferSource();
   source.buffer = decoded;
-  source.connect(offline.destination);
+  if (decoded.numberOfChannels === 2 &&
+      cancelsInMono(decoded.getChannelData(0), decoded.getChannelData(1))) {
+    const split = offline.createChannelSplitter(2);
+    source.connect(split);
+    // Restore right-channel polarity, then average. Neither channel is
+    // discarded, including passages recorded on only one side.
+    for (const [channel, weight] of [[0, 0.5], [1, -0.5]]) {
+      const gain = offline.createGain();
+      gain.gain.value = weight;
+      split.connect(gain, channel);
+      gain.connect(offline.destination);
+    }
+  } else {
+    source.connect(offline.destination);
+  }
   source.start();
   const rendered = await offline.startRendering();
   // slice(): detach from the OfflineAudioContext's internal buffer so the
