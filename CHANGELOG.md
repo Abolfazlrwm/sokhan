@@ -5,6 +5,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-07
+
+### Transcript review — self-hosted service
+
+- Correct the wording of an individual segment in the English or Persian
+  dashboard without re-uploading audio or transcribing again. Copy, search
+  and all five download formats use the corrected text. Timestamps and
+  speaker labels stay unchanged. **Restore model text** undoes an edit.
+- `PATCH /jobs/{job_id}/segments/{position}` accepts `expected_revision`
+  and the new `text` (explicit `null` to restore). If another editor saved
+  first, the dashboard keeps the draft for comparison instead of silently
+  overwriting the other edit. Only completed jobs belonging to the caller
+  can be changed.
+- An old summary is hidden, not destroyed, during review; restoring every
+  original cue restores it. Model confidence is not presented as a score
+  for human words. Private account exports retain original text/summary:
+  corrections are **not redactions**.
+- Migration `0008` is additive. Existing jobs start at transcript revision
+  zero with no corrections. Back up before upgrading; no ASR model weights
+  or browser-demo decoding defaults changed in this release.
+
+### Contributor and repository updates
+
+- PostgreSQL tests run in disposable databases rather than resetting the
+  schema at a configured URL. The contributor guides document the dedicated
+  control DB and `CREATEDB` requirement.
+- Both READMEs now lead with a playable Persian sample, its real CPU output,
+  and separate paths for the browser demo and self-hosting.
+
 ## [1.8.0] - 2026-12-07
 
 ### Persian transcription
