@@ -38,6 +38,17 @@ Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, ...) and
 the project versions with Semantic Versioning; every user-facing change
 gets a line in CHANGELOG.md.
 
+### Testing on PostgreSQL
+
+SQLite is the default. For PostgreSQL, use a dedicated development server,
+not production. Set `SOKHAN_TEST_DATABASE_URL` to a connection URL for the
+control database **`sokhan_test`** (explicit host; optional `sslmode`). The
+test role needs `CREATEDB` on that server. Then run `make test-postgres`.
+Each app test migrates a database it created with a random name and drops
+only that database. The harness never resets the control schema or kills
+other sessions. If permissions or cleanup fail, the test fails rather than
+falling back to an existing database.
+
 ## The browser demo and the sync-space workflow
 
 `space/` is the static demo where Whisper runs entirely client-side
