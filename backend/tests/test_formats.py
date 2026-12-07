@@ -161,3 +161,15 @@ def test_docx_survives_characters_xml_cannot_carry():
 )
 def test_is_right_to_left_counts_strong_letters(text, expected):
     assert is_right_to_left(text) is expected
+
+
+def test_blank_lines_in_recognized_text_cannot_split_a_cue():
+    segments = [
+        Segment(start=0, end=1, text="خط اول\n\nخط دوم"),
+        Segment(start=1, end=2, text="بعدی\r\n \n --> پایان"),
+    ]
+    srt = to_srt(segments)
+    assert srt.count("\n\n") == 1  # exactly one separator, between the two cues
+    assert "1\n00:00:00,000 --> 00:00:01,000\nخط اول خط دوم\n" in srt
+    vtt = to_vtt(segments)
+    assert vtt.endswith("00:00:01.000 --> 00:00:02.000\nبعدی --&gt; پایان\n")

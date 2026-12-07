@@ -43,6 +43,17 @@ def _review_prefix(confidence: float | None, low_confidence_below: float | None)
     return f"{REVIEW_MARK} " if flagged else ""
 
 
+def _cue_text(text: str) -> str:
+    """One subtitle line: whitespace runs (line breaks included) become spaces.
+
+    A blank line ends a cue in both SRT and WebVTT, so recognized text with
+    an embedded blank line used to split one cue into a cue plus garbage
+    that players drop or misparse. ``<``, ``>`` and ``&`` are escaped, which
+    also keeps the WebVTT-reserved ``-->`` out of cue text.
+    """
+    return escape(" ".join(text.split()) or "...", quote=False)
+
+
 def format_srt_timestamp(seconds: float) -> str:
     """Render seconds as an SRT timecode (HH:MM:SS,mmm).
 
@@ -75,7 +86,7 @@ def to_srt(
     for position, segment in enumerate(segments, start=1):
         start = format_srt_timestamp(segment.start)
         end = format_srt_timestamp(segment.end)
-        text = escape(segment.text.replace("\r", " ").strip() or "...", quote=False)
+        text = _cue_text(segment.text)
         speaker_prefix = f"[{segment.speaker}] " if segment.speaker else ""
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         blocks.append(f"{position}\n{start} --> {end}\n{speaker_prefix}{review}{text}\n")
@@ -97,7 +108,7 @@ def to_vtt(
     for segment in segments:
         start = format_vtt_timestamp(segment.start)
         end = format_vtt_timestamp(segment.end)
-        text = escape(segment.text.replace("\r", " ").strip() or "...", quote=False)
+        text = _cue_text(segment.text)
         voice = f"<v {segment.speaker}> " if segment.speaker else ""
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         lines.append(f"{start} --> {end}")

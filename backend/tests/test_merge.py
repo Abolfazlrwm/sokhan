@@ -81,3 +81,15 @@ def test_repeated_phrase_outside_temporal_overlap_is_preserved():
     right = Segment(1.5, 4, "از ظهر تا شب")
     merged = merge_chunks([[left], [right]], [0, 29], 1)
     assert [s.text for s in merged] == [left.text, right.text]
+
+
+def test_timeline_order_is_decided_after_clamping():
+    # Found by Hypothesis: sorting by raw times put the segment clamped from
+    # -1 s to 0 s (ending at 2 s) ahead of one that starts at 0 s and ends at 1 s.
+    merged = merge_chunks(
+        [[Segment(start=0.0, end=1.0, text="اول"), Segment(start=-1.0, end=2.0, text="دوم")]],
+        [0.0],
+        overlap_seconds=0.0,
+        total_duration=2.0,
+    )
+    assert [(segment.start, segment.end) for segment in merged] == [(0.0, 1.0), (0.0, 2.0)]
