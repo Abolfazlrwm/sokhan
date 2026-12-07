@@ -118,6 +118,10 @@ plus the highest-value experiments:
   sampling, two-engine agreement under the v3 protocol, candidate CSV
   with a human-verify column — promotion into `manifest.csv` stays a
   human decision
+- [ ] **Next.js 16 and ESLint 10.** ESLint 9 is out of support, and
+  eslint-config-next 15.5 targets it; the two majors move together with
+  Next.js 16 as one measured migration PR (Dependabot ignores those majors
+  meanwhile; #68 and #69 show the CI failures of bumping them alone)
 - [ ] **Periodic orphan sweep.** Since 1.9.1 a failed publish is undone
   on the spot (ADR 0006), but a message the broker accepted and then lost
   while every worker kept running is only recovered at the next worker

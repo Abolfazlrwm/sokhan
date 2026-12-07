@@ -96,12 +96,14 @@ jobs:
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-test.txt
-      # Everything hash-pinned: the set the Docker image ships plus the test
-      # tools. The suite imports the backend from the checkout (conftest).
-      - name: Install the locked dependency set and test tools
+      # Everything hash-pinned: the test tools, then the set the Docker image
+      # ships - installed last so its pins win for any shared package (a
+      # Dependabot bump of the image lock is tested as shipped). The suite
+      # imports the backend from the checkout (conftest).
+      - name: Install the test tools and the locked dependency set
         run: |
-          pip install --require-hashes -r backend/requirements.txt
           pip install --require-hashes -r backend/requirements-test.txt
+          pip install --require-hashes -r backend/requirements.txt
           pip check
       - name: Tests on Postgres
         env:
