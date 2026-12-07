@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-07
+
+Continuous fuzzing of every parser of untrusted input, and the first bug it
+found. No database migration and no API change.
+
 ### Added
 
 - **Fuzzing** (`backend/fuzz/`, `.github/workflows/fuzz.yml`): Atheris

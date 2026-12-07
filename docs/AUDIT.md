@@ -319,3 +319,17 @@ excludes the `nomodule` polyfills modern browsers skip):
 Verification: backend 452 passed, 4 skipped (ruff, mypy clean); Playwright
 6/6 on the Next.js 16 build; CI green on both PRs (#73, #74) including
 PostgreSQL and the Compose job that builds both images.
+
+## Phase 7 — fuzzing (1.11.1, observed)
+
+| ID | Severity | Finding | Where | Status |
+|---|---|---|---|---|
+| COR-17 | Low | Upload names were not always NFC: an unsafe character between a letter and its combining mark was removed after normalization, so the stored name changed when cleaned again (the Hypothesis property claiming stability never generated such an input) | `core/filenames.py` | Fixed (34e66d3) — found by Atheris from an empty corpus in ~12 s (164 000 inputs); seeds + unit test |
+| OPS-16 | Low | No fuzzing of the parsers of untrusted input (Scorecard Fuzzing 0/10) | `backend/fuzz/`, `.github/workflows/fuzz.yml` | Fixed (a428879) — six targets with contracts, 2 min/target on PRs, 10 min weekly, hash-pinned Atheris |
+| OPS-17 | Medium | `main` required no passing checks before merge; admins could bypass | branch protection | Fixed — 10 required checks (strict), PR required, conversation resolution, enforced for admins |
+
+Fuzzing measured on the fixed code (WSL, 3 minutes per target): filenames
+2.6 M inputs, cursor 9.4 M, exports 611 k, docx 3.7 k, text 338 k,
+webhooks 2.35 M, no failures; CI on PR #78 ran all six for 2 minutes each,
+green.
+
