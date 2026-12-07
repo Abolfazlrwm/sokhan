@@ -32,15 +32,24 @@ def resolve_plan(user: User) -> Plan:
 
 
 def ensure_monthly_quota(
-    session: Session, user: User, plan: Plan, incoming_seconds: float = 0.0
+    session: Session,
+    user: User,
+    plan: Plan,
+    incoming_seconds: float = 0.0,
+    *,
+    lock: bool = True,
 ) -> None:
     """Admit ``incoming_seconds`` of new audio or raise a 402.
 
     Callers that go on to create a job must commit (or roll back) promptly:
     on Postgres the user row stays locked until then, serialising concurrent
     uploads of the same account. SQLite ignores the lock clause.
+
+    ``lock=False`` is the advisory pre-check run before any byte is stored;
+    the authoritative check repeats with the lock once the duration is known.
     """
-    session.execute(select(User.id).where(User.id == user.id).with_for_update())
+    if lock:
+        session.execute(select(User.id).where(User.id == user.id).with_for_update())
     try:
         ensure_quota(session, user.id, utcnow(), plan.monthly_minutes, incoming_seconds)
     except QuotaExceededError as exc:

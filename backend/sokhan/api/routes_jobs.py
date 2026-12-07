@@ -70,8 +70,12 @@ def create_job(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
     plan = resolve_plan(user)
     # Cheap gate before any byte is stored: an exhausted allowance is a 402
-    # without streaming a 200 MB body to disk first.
-    ensure_monthly_quota(session, user, plan)
+    # without streaming a 200 MB body to disk first. It takes no row lock,
+    # and the transaction ends here: copying and probing the file must not
+    # hold the account lock or a pooled connection (the locked check below
+    # is the authoritative one).
+    ensure_monthly_quota(session, user, plan, lock=False)
+    session.commit()
 
     job_id = str(uuid.uuid4())
     # Streamed to disk block by block under MAX_UPLOAD_MB (audit SEC-01).
