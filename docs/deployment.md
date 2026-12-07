@@ -88,6 +88,7 @@ cookie stays first-party because the browser still talks to one origin.
 Useful alerts on `/metrics`:
 
 - `sokhan_queue_oldest_job_age_seconds > 900` — the worker is down or overloaded
+  (measured from when a job was queued or last retried)
 - `increase(sokhan_jobs{status="failed"}[1h]) > 5` — something breaks transcriptions
 - `histogram_quantile(0.95, rate(sokhan_http_request_duration_seconds_bucket[5m]))` — API latency
 
@@ -106,6 +107,10 @@ docker compose -f deploy/docker-compose.yml up -d --scale worker=3
 Jobs are claimed atomically and heartbeat while they run, so a worker that
 dies (OOM, redeploy) hands its job to another one after `JOB_STALE_SECONDS`;
 a file that crashes workers repeatedly is failed after `JOB_MAX_ATTEMPTS`.
+Every worker also sweeps for jobs the broker lost every
+`JOB_SWEEP_INTERVAL_SECONDS` (default 5 min): a job still queued and last
+published more than `JOB_STALE_SECONDS` ago is published again, exactly
+once across all workers.
 Several API replicas are safe too: migrations serialise on a Postgres
 advisory lock.
 
