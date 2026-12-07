@@ -122,13 +122,11 @@ plus the highest-value experiments:
   eslint-config-next 15.5 targets it; the two majors move together with
   Next.js 16 as one measured migration PR (Dependabot ignores those majors
   meanwhile; #68 and #69 show the CI failures of bumping them alone)
-- [ ] **Periodic orphan sweep.** Since 1.9.1 a failed publish is undone
-  on the spot (ADR 0006), but a message the broker accepted and then lost
-  while every worker kept running is only recovered at the next worker
-  start. A beat-style sweep of jobs queued longer than
-  `JOB_STALE_SECONDS` closes that gap; it needs duplicate-free
-  re-enqueueing (an `enqueued_at` column) so a long legitimate backlog is
-  not re-published every period
+- [x] **Periodic orphan sweep** (shipped in 1.11.0, ADR 0006): every
+  Celery worker republishes jobs whose last publication is older than
+  `JOB_STALE_SECONDS`, duplicate-free across workers through a
+  compare-and-set on the new `published_at` column, so a message the
+  broker lost is recovered without a worker restart
 - [x] Punctuation post-pass edge cases pinned and covered (issue #30,
   closed): date slash-groups (`۱۴۰۴/۰۹/۰۲`, `2026/11/23`), Latin digits
   mixed into Persian sentences, abbreviations ending in a Latin dot, and

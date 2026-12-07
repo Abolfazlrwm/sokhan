@@ -90,3 +90,35 @@ def test_metrics_token_is_enforced(app_factory):
         ok = client.get("/metrics", headers={"Authorization": "Bearer s3cret"})
     assert ok.status_code == 200
     assert ok.headers["content-type"].startswith("text/plain")
+
+
+def test_queue_age_counts_from_when_the_job_was_queued(app, seeded_user):
+    """A retried week-old job has waited a minute, not a week (false 'worker down' alerts)."""
+    from datetime import timedelta
+
+    import sokhan.db as db
+    from sokhan.models import Job, utcnow
+    from sokhan.observability import DatabaseCollector
+
+    def oldest_age():
+        families = {family.name: family for family in DatabaseCollector().collect()}
+        return families["sokhan_queue_oldest_job_age_seconds"].samples[0].value
+
+    week_ago = utcnow() - timedelta(days=7)
+    with db.session_scope() as session:
+        session.add(
+            Job(
+                id="retried",
+                user_id=seeded_user["id"],
+                filename="a.wav",
+                stored_path="a.wav",
+                status="queued",
+                created_at=week_ago,
+                queued_at=utcnow() - timedelta(seconds=60),
+            )
+        )
+    assert 30 < oldest_age() < 600
+    with db.session_scope() as session:
+        # A row from before migration 0009 still falls back to created_at.
+        session.get(Job, "retried").queued_at = None
+    assert oldest_age() > 6 * 24 * 3600

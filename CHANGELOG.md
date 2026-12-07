@@ -5,6 +5,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- **Periodic orphan sweep** (ADR 0006): every Celery worker republishes,
+  each `JOB_SWEEP_INTERVAL_SECONDS` (default 300, `0` disables), jobs that
+  are still queued, or processing with a stale heartbeat, and were last
+  handed to the broker more than `JOB_STALE_SECONDS` ago. A message the
+  broker accepted and then lost is recovered without restarting a worker.
+  The publication timestamp is moved by compare-and-set before publishing,
+  so several workers publish such a job once and a long backlog is not
+  republished every period; a failed publish restores it for the next pass.
+
+### Fixed
+
+- `sokhan_queue_oldest_job_age_seconds` measured queue age from the job's
+  creation, so retrying a week-old failed job reported a queue stuck for a
+  week and fired the documented `> 900` alert. It now counts from when the
+  job was queued or retried.
+
+### Database
+
+- Migration `0009` adds the nullable `jobs.queued_at` and
+  `jobs.published_at` columns (additive; rows from before it fall back to
+  `created_at`; the downgrade drops only these operational timestamps).
+
 ## [1.10.1] - 2026-12-07
 
 Security maintenance from triaging every open code-scanning alert (127:

@@ -195,7 +195,11 @@ caller's plan before upload and answers `/quota` with live numbers).
   heartbeat with every progress write and is taken over once the heartbeat
   is stale; Celery acknowledges late and redelivers on worker loss, and an
   attempt cap fails files that crash workers (`worker/pipeline.py`,
-  `worker/tasks.py`). Queued minutes are reserved against the monthly
+  `worker/tasks.py`). Orphaned jobs are published again at worker start
+  and by a periodic sweep in the worker that moves `published_at` by
+  compare-and-set first, so a message lost by the broker is recovered
+  without a restart and a backlog is not republished every period
+  (ADR 0006). Queued minutes are reserved against the monthly
   allowance until the job finishes (`core/quota.py`).
 - **Limits.** Uploads stream to disk under `MAX_UPLOAD_MB`; the worker
   re-checks the decoded length against the plan, since container metadata

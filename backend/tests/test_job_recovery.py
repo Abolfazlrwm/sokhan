@@ -10,6 +10,7 @@ from datetime import timedelta
 
 import pytest
 import sokhan.db as db
+from sokhan.core.plans import as_aware
 from sokhan.core.transcribe import FakeTranscriber
 from sokhan.models import Job, JobStatus, utcnow
 from sokhan.worker import pipeline, tasks
@@ -266,3 +267,192 @@ def test_retry_keeps_the_job_failed_when_the_queue_is_unreachable(
     assert job.status == JobStatus.failed.value
     assert job.error == "boom"
     assert client.get("/quota", headers=auth).json()["reserved_minutes"] == 0
+
+
+# --- periodic orphan sweep (ADR 0006) -----------------------------------------
+
+
+def test_sweep_republishes_only_jobs_not_published_within_the_stale_window(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    user = seeded_user["id"]
+    long_ago = utcnow() - timedelta(hours=2)
+    lost = _make_job(user, tmp_path, wav_factory, id="lost", published_at=long_ago)
+    legacy = _make_job(user, tmp_path, wav_factory, id="legacy", created_at=long_ago)
+    _make_job(user, tmp_path, wav_factory, id="fresh", published_at=utcnow())
+    stale = _make_job(
+        user,
+        tmp_path,
+        wav_factory,
+        id="stale",
+        status="processing",
+        heartbeat_at=long_ago,
+        published_at=long_ago,
+    )
+    _make_job(
+        user,
+        tmp_path,
+        wav_factory,
+        id="alive",
+        status="processing",
+        heartbeat_at=utcnow(),
+        published_at=long_ago,
+    )
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    assert set(tasks.sweep_orphaned_jobs()) == {lost, legacy, stale}
+    assert set(enqueued) == {lost, legacy, stale}
+    assert as_aware(_job(lost).published_at) > long_ago
+
+
+def test_sweep_does_not_republish_a_backlog_every_period(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    job_id = _make_job(
+        seeded_user["id"], tmp_path, wav_factory, published_at=utcnow() - timedelta(hours=1)
+    )
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    assert tasks.sweep_orphaned_jobs() == [job_id]
+    # Still queued (a long backlog), but published just now: left alone.
+    assert tasks.sweep_orphaned_jobs() == []
+    assert enqueued == [job_id]
+
+
+def test_concurrent_sweepers_publish_a_job_once(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    job_id = _make_job(
+        seeded_user["id"], tmp_path, wav_factory, published_at=utcnow() - timedelta(hours=1)
+    )
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    # Both sweepers read the candidate list before either stamps it.
+    candidates = tasks.orphaned_jobs(utcnow() - timedelta(seconds=1800))
+    monkeypatch.setattr(tasks, "orphaned_jobs", lambda published_before=None: candidates)
+    first = tasks.sweep_orphaned_jobs()
+    second = tasks.sweep_orphaned_jobs()
+    assert first == [job_id]
+    assert second == []
+    assert enqueued == [job_id]
+
+
+def test_sweep_skips_a_job_claimed_after_it_was_listed(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    job_id = _make_job(
+        seeded_user["id"], tmp_path, wav_factory, published_at=utcnow() - timedelta(hours=1)
+    )
+    candidates = tasks.orphaned_jobs(utcnow() - timedelta(seconds=1800))
+    with db.session_scope() as session:
+        assert pipeline.claim_job(session, job_id)
+    monkeypatch.setattr(tasks, "orphaned_jobs", lambda published_before=None: candidates)
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    assert tasks.sweep_orphaned_jobs() == []
+    assert enqueued == []
+
+
+def test_sweep_retries_next_pass_when_the_broker_is_down(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    user = seeded_user["id"]
+    long_ago = utcnow() - timedelta(hours=1)
+    # Lost a few minutes after upload: queued_at is recent, the publication old.
+    first = _make_job(
+        user, tmp_path, wav_factory, id="a", queued_at=utcnow(), published_at=long_ago
+    )
+    _make_job(user, tmp_path, wav_factory, id="b", published_at=long_ago)
+    attempts = []
+
+    def refuse(job_id):
+        attempts.append(job_id)
+        raise ConnectionError("broker down")
+
+    monkeypatch.setattr(tasks, "enqueue_job", refuse)
+    assert tasks.sweep_orphaned_jobs() == []
+    assert len(attempts) == 1  # stops at the first failure
+    # Stamp undone to the old value: still eligible on the next pass.
+    assert as_aware(_job(first).published_at) == long_ago
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    assert len(tasks.sweep_orphaned_jobs()) == 2
+    assert len(enqueued) == 2
+
+
+def test_startup_recovery_stamps_the_publication(
+    app, seeded_user, tmp_path, wav_factory, monkeypatch
+):
+    job_id = _make_job(seeded_user["id"], tmp_path, wav_factory, published_at=utcnow())
+    enqueued = []
+    monkeypatch.setattr(tasks, "enqueue_job", enqueued.append)
+    # Startup ignores the publication age (the broker may have lost everything)...
+    assert tasks.recover_orphaned_jobs() == [job_id]
+    # ...and the sweep right after it does not publish the job again.
+    assert tasks.sweep_orphaned_jobs() == []
+    assert enqueued == [job_id]
+
+
+def test_orphan_sweeper_runs_periodically_and_survives_errors():
+    import threading
+
+    calls = []
+    done = threading.Event()
+
+    def flaky_sweep():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("database restarting")
+        if len(calls) >= 3:
+            done.set()
+
+    sweeper = tasks.OrphanSweeper(0.01, sweep=flaky_sweep)
+    sweeper.start()
+    try:
+        assert done.wait(5)
+    finally:
+        sweeper.stop()
+    count = len(calls)
+    threading.Event().wait(0.05)
+    assert len(calls) == count  # stopped for good
+
+
+def test_worker_start_launches_the_sweeper_and_shutdown_stops_it(app, monkeypatch):
+    started = []
+    monkeypatch.setattr(tasks, "recover_orphaned_jobs", lambda: [])
+    monkeypatch.setattr(tasks.OrphanSweeper, "start", lambda self: started.append(self))
+    monkeypatch.setattr(tasks.OrphanSweeper, "stop", lambda self, timeout=5.0: None)
+    tasks._recover_on_worker_start()
+    assert len(started) == 1
+    assert started[0].interval == 300
+    tasks._stop_sweeper()
+    assert tasks._sweeper is None
+
+
+def test_sweep_can_be_disabled(app, monkeypatch):
+    from sokhan.config import get_settings
+
+    monkeypatch.setenv("JOB_SWEEP_INTERVAL_SECONDS", "0")
+    get_settings.cache_clear()
+    started = []
+    monkeypatch.setattr(tasks, "recover_orphaned_jobs", lambda: [])
+    monkeypatch.setattr(tasks.OrphanSweeper, "start", lambda self: started.append(self))
+    tasks._recover_on_worker_start()
+    assert started == []
+    assert tasks._sweeper is None
+
+
+def test_upload_and_retry_record_queue_timestamps(client, auth, wav_bytes, failed_job, monkeypatch):
+    monkeypatch.setattr("sokhan.api.routes_jobs.enqueue_job", lambda job_id: None)
+    created = client.post(
+        "/jobs", headers=auth, files={"file": ("voice.wav", wav_bytes, "audio/wav")}
+    ).json()["id"]
+    job = _job(created)
+    assert job.queued_at is not None
+    assert job.published_at == job.queued_at
+    with db.session_scope() as session:
+        session.get(Job, failed_job).created_at = utcnow() - timedelta(days=7)
+    assert client.post(f"/jobs/{failed_job}/retry", headers=auth).status_code == 202
+    retried = _job(failed_job)
+    assert retried.queued_at is not None
+    assert retried.published_at == retried.queued_at

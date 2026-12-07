@@ -21,7 +21,7 @@ from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_
 from sokhan.core.persian import normalize_for_search
 from sokhan.core.webhooks import callback_url_problem
 from sokhan.db import get_db
-from sokhan.models import Job, JobStatus, Segment, User, job_list_options
+from sokhan.models import Job, JobStatus, Segment, User, job_list_options, utcnow
 from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse, SegmentCorrection
 from sokhan.worker.tasks import enqueue_job
 
@@ -103,6 +103,7 @@ def create_job(
         delete_audio(path)
         raise
 
+    queued_at = utcnow()
     job = Job(
         id=job_id,
         user_id=user.id,
@@ -113,6 +114,8 @@ def create_job(
         callback_url=callback_url,
         duration_seconds=duration,
         status=JobStatus.queued.value,
+        queued_at=queued_at,
+        published_at=queued_at,
     )
     session.add(job)
     session.commit()
@@ -333,6 +336,7 @@ def retry_job(
     job.attempts = 0
     job.heartbeat_at = None
     job.completed_at = None
+    job.queued_at = job.published_at = utcnow()
     session.commit()
     try:
         enqueue_job(job.id)

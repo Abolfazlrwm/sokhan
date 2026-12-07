@@ -81,6 +81,14 @@ class Job(Base):
     # Pipeline runs started for this job; capped by JOB_MAX_ATTEMPTS so a
     # file that kills the worker (OOM) cannot crash-loop it forever.
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # When the job (re-)entered the queue: set on upload and on retry. The
+    # queue-age metric reads it; created_at would make a retried old job
+    # look like a queue stuck for days. Null on rows older than 0009.
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Last hand-off to the broker. The orphan sweep republishes a job only
+    # when this is older than JOB_STALE_SECONDS, by compare-and-set, so a
+    # long legitimate backlog is not republished every sweep period.
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Set when the stored audio was removed by the retention policy; the
     # transcript and segments stay.
     audio_deleted_at: Mapped[datetime | None] = mapped_column(

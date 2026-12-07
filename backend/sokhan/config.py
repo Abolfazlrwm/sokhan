@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # the file is failed instead of crash-looping the worker.
     job_stale_seconds: int = 1800
     job_max_attempts: int = 2
+    # The Celery worker republishes orphaned jobs (queued or stale, last
+    # published more than JOB_STALE_SECONDS ago) every this many seconds,
+    # recovering a message the broker lost while the worker kept running.
+    # 0 disables the sweep; recovery then happens only at worker start.
+    job_sweep_interval_seconds: int = 300
 
     # Diarization (optional, behind a feature flag)
     # stub = no speaker labels | energy = heuristic two-cluster splitter | pyannote = neural
