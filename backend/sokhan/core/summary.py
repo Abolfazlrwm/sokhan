@@ -60,7 +60,16 @@ class OpenAICompatibleSummarizer:
             )
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        # httpx.InvalidURL is not an HTTPError: a malformed LLM_API_BASE
+        # used to escape here and fail the whole transcription job.
+        except (
+            httpx.HTTPError,
+            httpx.InvalidURL,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+        ) as exc:
             logger.warning("summary request failed: %s", exc)
             return None
         if not isinstance(content, str):

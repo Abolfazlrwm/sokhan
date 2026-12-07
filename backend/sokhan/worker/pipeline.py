@@ -326,7 +326,17 @@ def process_job(
                 )
 
             if job.want_summary:
-                job.summary = summarizer.summarize(job.text)
+                try:
+                    job.summary = summarizer.summarize(job.text)
+                except Exception:
+                    # Like diarization, the summary is an enhancement: a
+                    # broken LLM endpoint (e.g. an LLM_API_BASE httpx cannot
+                    # parse) must not throw away a finished transcript.
+                    logger.warning(
+                        "summary failed for job %s; completing without one",
+                        job_id,
+                        exc_info=True,
+                    )
 
             job.status = JobStatus.completed.value
             job.completed_at = utcnow()
