@@ -22,6 +22,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Tag, package versions and CHANGELOG agree
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python scripts/check_versions.py "$TAG"
+
       - name: Extract the CHANGELOG section for this tag
         env:
           TAG: ${{ github.ref_name }}

@@ -1,8 +1,28 @@
-"""Pydantic response schemas for the REST API."""
+"""Pydantic request and response schemas for the REST API."""
 
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+
+def _well_formed_text(value: str) -> str:
+    """Reject strings that are not valid Unicode text.
+
+    A JSON body may spell an unpaired surrogate (``"\\ud800"``). Python
+    decodes it into a ``str`` that cannot be encoded as UTF-8, so hashing a
+    password or token, or storing the value, failed later with a 500.
+    Refusing it at the boundary turns that into an ordinary 422.
+    """
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("text must be valid Unicode (unpaired surrogate found)") from None
+    return value
+
+
+# Every free-text field of a JSON request body uses this type.
+WellFormedText = Annotated[str, AfterValidator(_well_formed_text)]
 
 
 class AuthResponse(BaseModel):
@@ -132,7 +152,7 @@ class PlanListResponse(BaseModel):
 
 
 class PlanGrantRequest(BaseModel):
-    plan: str  # "free" or "pro"
+    plan: WellFormedText  # "free" or "pro"
     days: int = 30
 
 

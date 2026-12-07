@@ -103,7 +103,7 @@ def merge_chunks(
         merged.extend(shifted)
 
     result: list[Segment] = []
-    for segment in sorted(merged, key=lambda item: (item.start, item.end)):
+    for segment in merged:
         start = max(0.0, segment.start)
         end = segment.end
         if total_duration is not None:
@@ -120,4 +120,6 @@ def merge_chunks(
                 speaker=segment.speaker,
             )
         )
-    return result
+    # Sorted after clamping: ordering by the raw times put a segment clamped
+    # from -1 s to 0 s ahead of one that truly starts at 0 s but ends first.
+    return sorted(result, key=lambda item: (item.start, item.end))

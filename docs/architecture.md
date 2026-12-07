@@ -1,37 +1,72 @@
 # Architecture
 
+```mermaid
+flowchart LR
+    subgraph clients [Clients]
+        web["Next.js dashboard<br/>fa/en, RTL-first"]
+        bot["Telegram bot"]
+        mcp["MCP server<br/>(AI agents)"]
+        oai["OpenAI-compatible<br/>clients"]
+    end
+    web -- "httpOnly cookie + CSRF" --> api
+    bot -- "bearer token" --> api
+    mcp -- "bearer token" --> api
+    oai -- "POST /v1/audio/transcriptions" --> api
+    api["FastAPI<br/>auth · jobs · review · exports · quota · search"]
+    api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
+    api -- "job id" --> redis[("Redis broker")]
+    api -- "streamed upload" --> files[("DATA_DIR/audio")]
+    redis --> worker["Celery worker<br/>decode → 30 s chunks → faster-whisper<br/>→ merge → punctuation + polish"]
+    worker -- "claim · heartbeat · results" --> db
+    files --> worker
+    worker -- "HMAC-signed webhook" --> hook["callback_url"]
+    worker -. "optional summary" .-> llm["OpenAI-compatible LLM"]
 ```
-                    ┌──────────────────────────────────────────────┐
-                    │                  browser                     │
-                    │  Next.js dashboard (fa/en, RTL-first)        │
-                    └──────────────────────┬───────────────────────┘
-                                           │  REST + bearer token
-                                           ▼
-┌──────────────┐   ┌──────────────────────────────────────────────┐
-│   Telegram   ├──▶│              FastAPI (sokhan API)            │
-│     bot      │   │  auth · jobs · transcripts · quota · search  │
-└──────────────┘   │  POST /v1/audio/transcriptions (OpenAI-style)│
-                   └──────┬───────────────────────────┬───────────┘
-                          │ enqueue (Celery)          │ SQLAlchemy
-                          ▼                           ▼
-                   ┌──────────────┐            ┌──────────────┐
-                   │ Redis broker │            │   Postgres   │
-                   └──────┬───────┘            │ users · jobs │
-                          │                    │ segments ·   │
-                          ▼                    │ usage        │
-                   ┌──────────────────────────────────────────┐  │
-                   │  worker: sokhan.worker.pipeline          │  │
-                   │  decode → chunk (30 s + 1 s overlap) →   │──┘
-                   │  faster-whisper → merge → txt/srt/docx   │
-                   │  → optional LLM summary → usage record   │
-                   └──────────────────────────────────────────┘
+
+A job's life, including the failure paths the code handles explicitly:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as API
+    participant D as PostgreSQL
+    participant Q as Redis
+    participant W as Worker
+    C->>A: POST /jobs (multipart audio)
+    A->>D: advisory allowance check (no lock), end transaction
+    A->>A: stream file to DATA_DIR, probe duration
+    A->>D: lock user row, plan cap + allowance incl. reservations, INSERT queued job
+    A->>Q: enqueue(job_id)
+    alt broker unreachable
+        A->>D: DELETE job WHERE status = queued
+        A-->>C: 503 + Retry-After (stored audio removed)
+    else published
+        A-->>C: 201 {id, status: queued}
+    end
+    Q->>W: deliver job_id (acks_late, redelivered if the worker dies)
+    W->>D: claim: UPDATE … WHERE queued OR heartbeat stale
+    loop each chunk (progress written about once per second)
+        W->>D: progress + heartbeat
+    end
+    W->>D: segments, text, search key, usage, status = completed (one commit)
+    W-->>C: signed webhook, when a callback_url was given
 ```
 
 ## Request flow
 
 1. **Upload** — a client (browser or bot) posts multipart audio to
-   `POST /jobs`. The API checks the monthly quota, probes the duration,
-   stores the file under `DATA_DIR/audio/{job_id}.{ext}` and enqueues.
+   `POST /jobs`. An exhausted allowance is refused before any byte is
+   stored (an advisory check without a row lock; the transaction ends
+   before file I/O). The file is streamed to
+   `DATA_DIR/audio/{job_id}.{ext}` and probed; then, holding the user row
+   lock, the plan's per-file cap and the monthly allowance (including the
+   minutes reserved by queued jobs) decide, the job row is committed and
+   its id is published to the broker. If the broker is unreachable the
+   upload is undone and the client gets `503` with `Retry-After`. The
+   client's file name is only a display name (`core/filenames.py`): path
+   components, control and bidi-override characters are removed and it is
+   capped at 255 characters; it never reaches the filesystem.
 2. **Process** — the worker decodes to mono 16 kHz PCM (PyAV, no external
    ffmpeg), splits into 30-second windows with a 1-second overlap,
    transcribes each window with faster-whisper, then merges the per-chunk

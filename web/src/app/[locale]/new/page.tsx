@@ -147,6 +147,12 @@ export default function NewJobPage() {
       if (error instanceof ApiError) {
         if (error.status === 402) {
           setUploadError(planLimitMessage(error, te, nf));
+        } else if (error.status === 413) {
+          setUploadError(te("fileTooLarge"));
+        } else if (error.status === 422) {
+          setUploadError(te("unsupportedAudio"));
+        } else if (error.status === 503) {
+          setUploadError(te("serviceUnavailable"));
         } else if (error.status === 0) {
           setUploadError(te("network"));
         } else {

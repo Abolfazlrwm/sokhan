@@ -372,3 +372,29 @@ To evaluate a different corpus, point `SOKHAN_BROWSER_MANIFEST` to a UTF-8
 `audio_file|reference` manifest; clip paths must be relative to its directory.
 Use a trusted local instance or the official Space: the page receives the
 files selected for measurement.
+
+## API latency: the job list (1.9.1)
+
+Not an accuracy benchmark, but measured the same way: one command, numbers
+from the run, no estimates. The dashboard re-reads `GET /jobs` every 3 s
+while a job runs; before 1.9.1 that query loaded every listed job's full
+transcript (`text`, `text_normalized`) just to show names and statuses.
+
+```bash
+python benchmarks/api_list_latency.py --jobs 100 --chars 45000
+```
+
+100 completed jobs with 45,000-character transcripts (about one hour of
+Persian speech each), SQLite, 20 warm in-process requests, same machine:
+
+| Version | Median | p90 | Statements per request | Response bytes |
+| --- | --- | --- | --- | --- |
+| 1.9.0 | 202.0 ms | 220.5 ms | 3 | 19,613 |
+| **1.9.1** | **34.0 ms** | **34.9 ms** | 3 | 19,613 |
+
+Same queries, identical response; the transcript columns are now deferred
+with `raiseload` (`sokhan.models.job_list_options`), and
+`test_job_lists_never_load_transcripts` keeps them out of list and search
+queries. On PostgreSQL the transcript bytes also stop crossing the network
+between database and API; that effect is not measured here.
+

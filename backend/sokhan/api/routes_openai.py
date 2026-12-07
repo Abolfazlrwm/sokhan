@@ -64,8 +64,11 @@ def transcribe_audio(
 
     settings = get_settings()
     plan = resolve_plan(user)
-    # Exhausted allowance: refuse before streaming the body to disk.
-    ensure_monthly_quota(session, user, plan)
+    # Exhausted allowance: refuse before streaming the body to disk. No row
+    # lock, and the transaction ends before the copy and the full decode,
+    # which can take seconds; the locked check after decoding decides.
+    ensure_monthly_quota(session, user, plan, lock=False)
+    session.commit()
 
     path = store_upload(file, f"inline-{uuid.uuid4()}")
     try:

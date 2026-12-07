@@ -101,10 +101,41 @@ docker pull ghcr.io/abolfazlrwm/sokhan-web:latest
 خودش نوشته: با `up -d --build` لوکال بسازید، یا با
 `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build`
 ایمیج‌های منتشرشده را اجرا کنید. نسخه‌های پین‌شده تابع تگ‌های گیت هستند
-(مثل `ghcr.io/abolfazlrwm/sokhan-api:1.9.0`). داشبورد API را از
+(مثل `ghcr.io/abolfazlrwm/sokhan-api:1.9.1`). داشبورد API را از
 مسیر `/api` روی همان origin خودش صدا می‌زند و وب‌سرور آن را به
 `API_PROXY_TARGET` (پیش‌فرض `http://api:8000`، موقع build) پراکسی می‌کند؛
 برای همین یک ایمیج روی هر هاست یا دامنه‌ای کار می‌کند.
+
+## چطور کار می‌کند؟
+
+```mermaid
+flowchart LR
+    subgraph clients [Clients]
+        web["Next.js dashboard<br/>fa/en, RTL-first"]
+        bot["Telegram bot"]
+        mcp["MCP server<br/>(AI agents)"]
+        oai["OpenAI-compatible<br/>clients"]
+    end
+    web -- "httpOnly cookie + CSRF" --> api
+    bot -- "bearer token" --> api
+    mcp -- "bearer token" --> api
+    oai -- "POST /v1/audio/transcriptions" --> api
+    api["FastAPI<br/>auth · jobs · review · exports · quota · search"]
+    api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
+    api -- "job id" --> redis[("Redis broker")]
+    api -- "streamed upload" --> files[("DATA_DIR/audio")]
+    redis --> worker["Celery worker<br/>decode → 30 s chunks → faster-whisper<br/>→ merge → punctuation + polish"]
+    worker -- "claim · heartbeat · results" --> db
+    files --> worker
+    worker -- "HMAC-signed webhook" --> hook["callback_url"]
+    worker -. "optional summary" .-> llm["OpenAI-compatible LLM"]
+```
+
+- **کارهای صف‌دار و مقاوم در برابر خرابی.** منبع حقیقت، ردیف پایگاه داده است: ورکر هر کار را با یک به‌روزرسانی شرطی (compare-and-set) برمی‌دارد و ضربان (heartbeat) می‌فرستد؛ پس تحویل تکراری هیچ‌وقت یک کار را هم‌زمان دو بار اجرا نمی‌کند و وقتی ضربان ورکرِ ازکارافتاده قطع شود، ورکر دیگری کارش را برمی‌دارد.
+- **سهمیهٔ منصفانه.** سقف هر فایل و سهمیهٔ ماهانه، کارهای در صف را رزروشده حساب می‌کنند و طول واقعی صدا پس از رمزگشایی دوباره سنجیده می‌شود، نه فقط متادیتای فایل.
+- **سنجیده، نه فرضی.** ادعاهای دقت از بنچمارک نسخه‌دار فارسی با بازهٔ اطمینان بوت‌استرپ می‌آیند و هر بهبود کارایی همراه بنچمارک قابل‌تکرار منتشر می‌شود ([بنچمارک‌ها](benchmarks/README.md)).
+
+جزئیات، از جمله چرخهٔ عمر هر کار و مسیرهای خطا: [docs/architecture.md](docs/architecture.md).
 
 ## راهنماها و اتصال‌ها
 

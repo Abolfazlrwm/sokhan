@@ -261,3 +261,29 @@ def test_failed_write_removes_the_partial_file(app, tmp_path, monkeypatch):
     with pytest.raises(StorageUnavailableError):
         save_upload(b"RIFF....", "job-1", "clip.wav")
     assert list(audio_dir().iterdir()) == []
+
+
+def test_a_failing_summarizer_does_not_fail_the_transcript(
+    client, auth, wav_bytes, wait_for_job, fake_engine, monkeypatch
+):
+    class BrokenSummarizer:
+        def summarize(self, text):
+            raise RuntimeError("LLM endpoint misconfigured")
+
+    monkeypatch.setattr("sokhan.worker.pipeline.get_summarizer", lambda: BrokenSummarizer())
+
+    job_id = _upload(client, auth, wav_bytes, want_summary="true").json()["id"]
+    detail = wait_for_job(client, auth, job_id)
+
+    assert detail["status"] == "completed"
+    assert detail["text"]
+    assert detail["summary"] is None
+    assert client.get(f"/jobs/{job_id}/summary", headers=auth).status_code == 404
+    assert client.get("/quota", headers=auth).json()["used_minutes"] > 0
+
+
+def test_unparsable_llm_base_url_completes_without_a_summary():
+    from sokhan.core.summary import OpenAICompatibleSummarizer
+
+    summarizer = OpenAICompatibleSummarizer("http://[::1", "key", "model")
+    assert summarizer.summarize("متن آزمایشی") is None

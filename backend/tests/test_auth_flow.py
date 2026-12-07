@@ -133,3 +133,60 @@ def test_signing_in_after_logout_issues_a_working_token(client):
 
     assert second != first
     assert client.get("/quota", headers=_bearer(second)).status_code == 200
+
+
+def _insert_concurrently(**fields):
+    """Commit a user from another session, as a racing request would."""
+    import sokhan.db as db
+    from sokhan.auth import generate_token, hash_password, token_hash
+    from sokhan.models import User
+
+    with db.session_scope() as other_session:
+        other_session.add(
+            User(
+                password_hash=hash_password("racing-pass"),
+                token_hash=token_hash(generate_token()),
+                **fields,
+            )
+        )
+
+
+def test_concurrent_sign_up_with_the_same_email_is_a_conflict(client, monkeypatch):
+    from sokhan.api import routes_auth
+
+    real_hash = routes_auth.hash_password
+
+    def hash_while_another_request_commits(password):
+        # Runs between the duplicate check and the INSERT of /auth/register.
+        _insert_concurrently(email=REGISTER["email"])
+        return real_hash(password)
+
+    monkeypatch.setattr(routes_auth, "hash_password", hash_while_another_request_commits)
+    response = client.post("/auth/register", json=REGISTER)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "email already registered"
+
+
+def test_concurrent_first_bot_logins_resume_one_account(client, bot_secret, monkeypatch):
+    from sokhan.api import routes_auth
+
+    real_hash = routes_auth.hash_password
+
+    def hash_while_another_request_commits(password):
+        _insert_concurrently(email="tg-777@telegram.sokhan.local", telegram_id=777)
+        return real_hash(password)
+
+    monkeypatch.setattr(routes_auth, "hash_password", hash_while_another_request_commits)
+    response = client.post("/auth/telegram", json={"telegram_id": 777}, headers=bot_secret)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["email"] == "tg-777@telegram.sokhan.local"
+    quota = client.get("/quota", headers={"Authorization": f"Bearer {body['api_token']}"})
+    assert quota.status_code == 200
+
+
+def test_bot_account_emails_cannot_be_registered(client, bot_secret):
+    squat = {"email": "tg-555@Telegram.Sokhan.Local", "password": "parool-1234"}
+    assert client.post("/auth/register", json=squat).status_code == 422
+    response = client.post("/auth/telegram", json={"telegram_id": 555}, headers=bot_secret)
+    assert response.status_code == 200

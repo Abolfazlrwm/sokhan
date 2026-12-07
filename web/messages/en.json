@@ -172,7 +172,10 @@
     "generic": "Something went wrong. Please try again.",
     "notFound": "Nothing was found.",
     "fileTooLong": "This file is longer than your plan allows — at most {max} minutes per file. Upgrade to Pro for longer recordings.",
-    "quotaNotEnough": "This file needs {needed} minutes, but only {remaining} minutes are left this month (counting queued jobs). Send a shorter file or upgrade your plan."
+    "quotaNotEnough": "This file needs {needed} minutes, but only {remaining} minutes are left this month (counting queued jobs). Send a shorter file or upgrade your plan.",
+    "fileTooLarge": "This file is larger than the server accepts. Send a smaller or compressed file.",
+    "unsupportedAudio": "This audio could not be read — the file may be damaged or in an unsupported format. Try another file.",
+    "serviceUnavailable": "Transcription is temporarily unavailable. Please try again in a few minutes."
   },
   "account": {
     "title": "Account",

@@ -262,3 +262,98 @@ def test_postprocess_runs_polish_after_punctuation(monkeypatch):
     order.clear()
     postprocess.postprocess_text("سلام", Settings(punctuation_enabled=False, fa_polish=False))
     assert order == []
+
+
+# --- connection and lock hygiene during uploads --------------------------------
+
+
+@pytest.fixture()
+def request_sessions(app):
+    """Every DB session the app opens for a request, to inspect mid-request."""
+    from sokhan.db import get_db, get_session_factory
+
+    sessions = []
+
+    def tracked_db():
+        session = get_session_factory()()
+        sessions.append(session)
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = tracked_db
+    yield sessions
+    app.dependency_overrides.clear()
+
+
+def _open_transactions(sessions):
+    return [session.in_transaction() for session in sessions]
+
+
+def test_job_upload_holds_no_transaction_while_storing_and_probing(
+    client, auth, wav_bytes, fake_engine, request_sessions, monkeypatch
+):
+    import sokhan.api.routes_jobs as routes_jobs
+
+    observed = []
+    real_store, real_probe = routes_jobs.store_upload, routes_jobs.probe_duration_seconds
+
+    def store(file, job_id):
+        observed.append(("store", _open_transactions(request_sessions)))
+        return real_store(file, job_id)
+
+    def probe(path):
+        observed.append(("probe", _open_transactions(request_sessions)))
+        return real_probe(path)
+
+    monkeypatch.setattr(routes_jobs, "store_upload", store)
+    monkeypatch.setattr(routes_jobs, "probe_duration_seconds", probe)
+    assert _upload(client, auth, wav_bytes).status_code == 201
+    # On PostgreSQL an open transaction here held the account row lock
+    # (FOR UPDATE) and a pooled connection for the whole copy and probe.
+    assert observed == [("store", [False]), ("probe", [False])]
+
+
+def test_inline_transcription_holds_no_transaction_while_decoding(
+    client, auth, wav_bytes, request_sessions, monkeypatch
+):
+    import sokhan.api.routes_openai as routes_openai
+    from sokhan.core.transcribe import FakeTranscriber
+
+    observed = []
+    real_decode = routes_openai.decode_to_mono_16k
+
+    def decode(path):
+        observed.append(_open_transactions(request_sessions))
+        return real_decode(path)
+
+    monkeypatch.setattr(routes_openai, "decode_to_mono_16k", decode)
+    monkeypatch.setattr(routes_openai, "get_transcriber", lambda: FakeTranscriber())
+    response = client.post(
+        "/v1/audio/transcriptions",
+        files={"file": ("clip.wav", wav_bytes, "audio/wav")},
+        data={"language": "fa"},
+        headers=auth,
+    )
+    assert response.status_code == 200
+    assert observed == [[False]]
+
+
+def test_exhausted_allowance_is_still_refused_before_storing(
+    client, auth, wav_bytes, seeded_user, monkeypatch
+):
+    import sokhan.api.routes_jobs as routes_jobs
+    import sokhan.db as db
+    from sokhan.models import Usage
+
+    with db.session_scope() as session:
+        session.add(Usage(user_id=seeded_user["id"], job_id=None, seconds=30 * 60))
+
+    def must_not_store(file, job_id):
+        raise AssertionError("an exhausted allowance must be refused before storing")
+
+    monkeypatch.setattr(routes_jobs, "store_upload", must_not_store)
+    response = _upload(client, auth, wav_bytes)
+    assert response.status_code == 402
+    assert response.json()["detail"]["code"] == "quota_exceeded"

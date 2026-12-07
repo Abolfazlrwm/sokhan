@@ -1,9 +1,12 @@
 import io
 import json
 
+import pytest
 from docx import Document
+from docx.oxml.ns import qn
 from sokhan.core.formats import (
     format_srt_timestamp,
+    is_right_to_left,
     to_docx,
     to_json_transcript,
     to_srt,
@@ -104,3 +107,69 @@ def test_json_transcript_carries_confidence():
 
     assert payload["segments"][0]["confidence"] == 0.912
     assert payload["segments"][1]["confidence"] is None
+
+
+def _bidi(paragraph) -> bool:
+    properties = paragraph._p.pPr
+    return properties is not None and properties.find(qn("w:bidi")) is not None
+
+
+def test_persian_docx_paragraphs_are_right_to_left():
+    data = to_docx(
+        [Segment(start=0, end=1.5, text="سلام بر تو، حالت چطور است؟")], title="جلسهٔ هفته"
+    )
+    document = Document(io.BytesIO(data))
+    heading, line = document.paragraphs[0], document.paragraphs[1]
+    assert _bidi(heading) and _bidi(line)
+    timecode, body = line.runs
+    assert timecode.text.strip() == "00:00:00"
+    assert body.font.rtl is True
+    assert timecode.font.rtl is not True  # digits stay a left-to-right run
+
+
+def test_english_docx_stays_left_to_right():
+    data = to_docx([Segment(start=0, end=1, text="Hello there, general Kenobi")], title="Meeting")
+    document = Document(io.BytesIO(data))
+    assert not any(_bidi(paragraph) for paragraph in document.paragraphs)
+
+
+def test_docx_direction_can_be_forced():
+    data = to_docx([Segment(start=0, end=1, text="OK")], right_to_left=True)
+    assert _bidi(Document(io.BytesIO(data)).paragraphs[1])
+
+
+def test_docx_survives_characters_xml_cannot_carry():
+    data = to_docx(
+        [Segment(start=0, end=1, text="bad\x00byte\x1b and \x0bvertical tab")],
+        title="meeting\x1bnotes\ud800",
+    )
+    document = Document(io.BytesIO(data))
+    assert document.paragraphs[0].text == "meetingnotes"
+    assert "badbyte and vertical tab" in document.paragraphs[1].text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("سلام دنیا", True),
+        ("سلام دوست من، hello", True),
+        ("Hello سلام world", False),
+        ("שלום עולם", True),
+        ("12:30 — 45", False),
+        ("", False),
+    ],
+)
+def test_is_right_to_left_counts_strong_letters(text, expected):
+    assert is_right_to_left(text) is expected
+
+
+def test_blank_lines_in_recognized_text_cannot_split_a_cue():
+    segments = [
+        Segment(start=0, end=1, text="خط اول\n\nخط دوم"),
+        Segment(start=1, end=2, text="بعدی\r\n \n --> پایان"),
+    ]
+    srt = to_srt(segments)
+    assert srt.count("\n\n") == 1  # exactly one separator, between the two cues
+    assert "1\n00:00:00,000 --> 00:00:01,000\nخط اول خط دوم\n" in srt
+    vtt = to_vtt(segments)
+    assert vtt.endswith("00:00:01.000 --> 00:00:02.000\nبعدی --&gt; پایان\n")

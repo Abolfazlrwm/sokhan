@@ -190,3 +190,44 @@ Every finding of the register is closed. Found and fixed during phase 2:
 | Training smoke (whisper-tiny on CPU, transformers 5.26, torch 2.15) | train loop, speaker-disjoint eval, adapter merge passed in CI |
 | Web | ESLint 0 warnings, tsc, catalogue parity (180 keys), `next build`; `npm audit` 0 vulnerabilities |
 | Supply chain | base images pinned by digest and pulled from Docker Hub by CI; Trivy SARIF on publish |
+
+## Phase 3 — full-stack review (1.9.1, observed)
+
+Review of `main @ 1fb8628` (v1.9.0) on branch `fix/deep-review-hardening`
+(PR #63). Each finding was reproduced before it was fixed — by a failing
+test, a script against the running API, or the production dashboard build —
+and each fix ships with a regression test.
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| WEB-04 | High | Dashboard uploads over 10 MB hung: Next.js forwards rewritten `/api` bodies through a copy capped at `middlewareClientMaxBodySize` (10 MB default) and sent a truncated body; reproduced with a 23 MB upload through `next start` and with a 13 MB E2E upload | `web/next.config.mjs`, `web/Dockerfile`, `deploy/docker-compose.yml` | Fixed (5be2b8b) — limit = `MAX_UPLOAD_MB` + 1 MB, E2E test |
+| COR-09 | High | With the broker unreachable, `POST /jobs` answered 500 after committing a queued row that held the user's monthly allowance until a worker restart | `api/routes_jobs.py` | Fixed (cc1d389) — compare-and-delete, 503 + `Retry-After` |
+| SEC-13 | Medium | `secrets.compare_digest` raised on non-ASCII header/cookie values: CSRF token, admin key, bot secret, metrics token and device cookie gave pre-auth 500s | `auth.py`, `api/deps.py`, `api/routes_auth.py`, `observability.py`, `core/webhooks.py` | Fixed (3e096da) |
+| SEC-14 | Medium | Unpaired surrogates in JSON (`"\ud800"`) crashed register/login/token-login/account deletion with 500s; FastAPI's 422 echoed submitted values, passwords included | `schemas.py`, `main.py` | Fixed (86720de) |
+| SEC-15 | Medium | Anyone could register `tg-<id>@telegram.sokhan.local`, making that Telegram user's first bot login collide on the unique email forever | `api/routes_auth.py` | Fixed (8be0cf5) |
+| BOT-05 | Medium | The bot's token store was created with the process umask (0644: tokens readable by local users), renamed without fsync, and an unreadable file crash-looped the bot | `bot/sokhan_bot/store.py` | Fixed (c031f6a) — crash loop reproduced by tests; the mode follows from `open()` under the default umask and is guarded by a POSIX-only test |
+| COR-10 | Medium | Concurrent sign-ups (web) or first bot logins (Telegram) raced past the duplicate check into an unhandled `IntegrityError` (500) | `api/routes_auth.py` | Fixed (8be0cf5) — 409 / resume |
+| COR-11 | Medium | Upload names were stored verbatim: path components and bidi overrides displayed, ESC broke the DOCX export (500), quotes broke `Content-Disposition`, > 255 characters failed the PostgreSQL INSERT after the audio was stored | `core/filenames.py`, `api/routes_jobs.py` | Fixed (c2aa944) — reproduced on SQLite except the length limit, which only PostgreSQL enforces (`VARCHAR(255)`); the CI Postgres job runs the 310-character upload test |
+| COR-12 | Medium | A summarizer exception failed a fully transcribed job; `httpx.InvalidURL` (malformed `LLM_API_BASE`) escaped the summarizer's handler | `worker/pipeline.py`, `core/summary.py` | Fixed (3cd453d) |
+| EXP-01 | Medium | DOCX: XML-invalid characters raised a 500; Persian documents were left-to-right | `core/formats.py` | Fixed (f4e4cc8) |
+| EXP-02 | Medium | A blank line in recognized text split an SRT/WebVTT cue (found by Hypothesis) | `core/formats.py` | Fixed (720f513) |
+| PERF-01 | Medium | Job list and search loaded every listed transcript; median `GET /jobs` over 100 one-hour transcripts 202.0 ms → 34.0 ms | `models.py`, `search.py`, `api/routes_jobs.py` | Fixed (a8ec3f1) — `benchmarks/api_list_latency.py` |
+| PERF-03 | Medium | Upload pre-checks held the account row lock (PostgreSQL) and a pooled connection while files were copied, probed or decoded | `api/limits.py`, `api/routes_jobs.py`, `api/routes_openai.py` | Fixed (2066476) |
+| PERF-02 | Low | Account export lazy-loaded segments per job: 3 + N queries | `api/routes_account.py` | Fixed (eb04220) |
+| COR-13 | Low | `merge_chunks` sorted before clamping, so a segment clamped to 0 s could precede an earlier-ending one (found by Hypothesis) | `core/merge.py` | Fixed (720f513) |
+| WEB-05 | Low | Upload errors 413, 422 and 503 all showed "something went wrong" | `web/src/app/[locale]/new/page.tsx`, `web/messages/*.json` | Fixed (893b901) — E2E test |
+| OPS-08 | Low | Dependabot PR #53's lockfile was written by npm 11 and rejected by `npm ci` on npm 10; release versions were bumped by hand with no check; the benchmark workflow comment stated a 1-point gate while running with 2 | `web/package-lock.json`, `scripts/check_versions.py`, workflows | Fixed (d46284c, b774471, baea619) |
+| OPS-09 | Low | Starlette 1.x deprecation warnings from `HTTP_422_UNPROCESSABLE_ENTITY` | `api/*.py` | Fixed (aa6c5a7) |
+
+Open by design, tracked in the roadmap: a broker that accepts a message
+and then loses it while every worker keeps running is recovered only at the
+next worker start (ADR 0006).
+
+| Check | Result |
+|---|---|
+| Python suite (backend + bot + MCP + training, SQLite) | 479 passed, 4 skipped, 1 deselected (`gpu_optional`); branch coverage 85.98 % |
+| Property-based tests | 6 properties, stable across four seeds |
+| Playwright E2E (production build, Edge) | 4 passed |
+| Static analysis | ruff check/format, mypy (backend, bot, MCP): clean |
+| Web | ESLint, tsc, catalogue parity (199 keys), `next build` |
+| Dependencies | `pip-audit`: no known vulnerabilities; `npm audit`: 0 |

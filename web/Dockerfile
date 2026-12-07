@@ -12,8 +12,11 @@ COPY . .
 # its own host.
 ARG NEXT_PUBLIC_API_BASE=
 ARG API_PROXY_TARGET=http://api:8000
+# The /api proxy must accept the uploads the API accepts (next.config.mjs).
+ARG MAX_UPLOAD_MB=200
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 ENV API_PROXY_TARGET=$API_PROXY_TARGET
+ENV MAX_UPLOAD_MB=$MAX_UPLOAD_MB
 
 RUN npm run build
 

@@ -1,4 +1,8 @@
+import re
+from contextlib import contextmanager
+
 from sokhan.core.transcribe import FakeTranscriber
+from sqlalchemy import event
 
 
 def _upload_and_wait(client, auth, wav_bytes, wait_for_job, filename):
@@ -129,3 +133,60 @@ def test_postgres_fuzzy_match_does_not_return_unrelated_transcripts(client, auth
     assert [item["id"] for item in found["items"]] == ["a"]
     typo = client.get("/search", params={"q": "یادگیری ماشن"}, headers=auth).json()
     assert [item["id"] for item in typo["items"]] == ["a"]
+
+
+_TRANSCRIPT_COLUMN = re.compile(r"\bjobs\.(text|text_normalized|original_summary)\b")
+
+
+@contextmanager
+def _selected_job_columns():
+    """Collect the SELECT lists (not WHERE clauses) of queries on ``jobs``."""
+    import sokhan.db as db
+
+    select_lists: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        head = re.split(r"\sFROM\s", statement, maxsplit=1)[0]
+        if "jobs." in head:
+            select_lists.append(head)
+
+    engine = db.get_engine()
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield select_lists
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+def test_job_lists_never_load_transcripts(client, auth, wav_bytes, wait_for_job, monkeypatch):
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber())
+    detail = _upload_and_wait(client, auth, wav_bytes, wait_for_job, "voice.wav")
+    assert detail["text"]  # the detail view still has the transcript
+
+    with _selected_job_columns() as select_lists:
+        listed = client.get("/jobs", headers=auth).json()
+        found = client.get("/search", params={"q": "سلام"}, headers=auth).json()
+
+    assert listed["items"][0]["id"] == detail["id"] == found["items"][0]["id"]
+    assert listed["items"][0]["has_summary"] is False
+    assert select_lists, "no job query was observed"
+    assert not [head for head in select_lists if _TRANSCRIPT_COLUMN.search(head)]
+
+
+def test_job_list_reports_summaries_without_loading_transcripts(
+    client, auth, wav_bytes, wait_for_job, monkeypatch
+):
+    class FixedSummarizer:
+        def summarize(self, text):
+            return "خلاصه"
+
+    monkeypatch.setattr("sokhan.worker.pipeline.get_transcriber", lambda: FakeTranscriber())
+    monkeypatch.setattr("sokhan.worker.pipeline.get_summarizer", lambda: FixedSummarizer())
+    response = client.post(
+        "/jobs",
+        files={"file": ("voice.wav", wav_bytes, "audio/wav")},
+        data={"want_summary": "true"},
+        headers=auth,
+    )
+    wait_for_job(client, auth, response.json()["id"])
+    assert client.get("/jobs", headers=auth).json()["items"][0]["has_summary"] is True

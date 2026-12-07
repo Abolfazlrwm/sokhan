@@ -52,6 +52,31 @@ sokhan.example.com {
 Publish the API port (8000) only if API clients, the MCP server or the bot
 run outside the compose network — and then behind the same TLS proxy.
 
+**Upload size.** `MAX_UPLOAD_MB` (default 200) is enforced by the API and is
+also a build argument of the web image, because the dashboard forwards
+uploads through its own `/api` proxy: Next.js caps proxied request bodies at
+`experimental.middlewareClientMaxBodySize`, and before 1.9.1 that cap was
+the framework default of 10 MB, so larger uploads from the dashboard hung.
+The compose file passes the same value to both images; prebuilt web images
+use 200. The dashboard server keeps a proxied upload in memory while it
+forwards it (measured: about +23 MB of working set for a 22 MB upload), so
+with a much larger limit or many concurrent uploads, route `/api/` straight
+to the API in the TLS proxy instead, for example with Caddy:
+
+```text
+sokhan.example.com {
+    handle_path /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}
+```
+
+This needs the API port published on the host (see above); the session
+cookie stays first-party because the browser still talks to one origin.
+
 ## 4. Health, readiness and metrics
 
 | Endpoint | Use |

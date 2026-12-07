@@ -31,7 +31,22 @@ def verify_password(password: str, stored: str) -> bool:
     candidate = hashlib.scrypt(
         password.encode("utf-8"), salt=salt.encode("ascii"), n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P
     ).hex()
-    return hmac.compare_digest(candidate, digest)
+    return secrets_equal(candidate, digest)
+
+
+def secrets_equal(provided: str, expected: str) -> bool:
+    """Constant-time comparison that never raises on hostile input.
+
+    ``secrets.compare_digest`` rejects ``str`` arguments holding non-ASCII
+    characters with a TypeError. Header and cookie values are decoded as
+    Latin-1, so a single byte above 0x7F in a CSRF header, admin key, bot
+    secret or device cookie used to surface as a 500. Comparing the UTF-8
+    bytes keeps the timing guarantee and turns such input into a mismatch.
+    """
+    return hmac.compare_digest(
+        provided.encode("utf-8", "surrogatepass"),
+        expected.encode("utf-8", "surrogatepass"),
+    )
 
 
 def generate_token() -> str:

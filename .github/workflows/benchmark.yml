@@ -2,7 +2,8 @@ name: Benchmark gate (weekly)
 
 # Re-runs the fixed Common Voice (fa) fixture against the recorded baseline
 # (benchmarks/results/baseline.json) and fails if any guarded engine loses
-# more than one WER point — guards engine/dependency upgrades (roadmap v1.4).
+# more than two WER points (--max-regression below) — guards engine and
+# dependency upgrades (roadmap v1.4).
 on:
   schedule:
     # Mondays 03:17 UTC — deliberately off the hour.

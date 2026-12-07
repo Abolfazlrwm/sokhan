@@ -176,3 +176,46 @@ def test_delete_only_touches_the_callers_data(app, seeded_user, wav_factory, cli
     )
     assert keep.exists()
     assert client.get("/jobs/keep", headers=auth).status_code == 200
+
+
+def test_export_query_count_does_not_grow_with_the_archive(app, seeded_user, client, auth):
+    from sqlalchemy import event
+
+    def seed(count, offset):
+        with db.session_scope() as session:
+            for index in range(offset, offset + count):
+                session.add(
+                    Job(
+                        id=f"job-{index}",
+                        user_id=seeded_user["id"],
+                        filename=f"talk-{index}.wav",
+                        stored_path=f"/nonexistent/{index}.wav",
+                        status="completed",
+                        text="سلام",
+                    )
+                )
+                session.add(
+                    Segment(job_id=f"job-{index}", position=0, start=0.0, end=1.0, text="سلام")
+                )
+
+    def statements_for_export():
+        statements = []
+        engine = db.get_engine()
+
+        def record(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            response = client.get("/account/export", headers=auth)
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert response.status_code == 200
+        return len(statements), len(response.json()["jobs"])
+
+    seed(3, 0)
+    small_count, small_jobs = statements_for_export()
+    seed(30, 3)
+    large_count, large_jobs = statements_for_export()
+    assert (small_jobs, large_jobs) == (3, 33)
+    assert large_count == small_count

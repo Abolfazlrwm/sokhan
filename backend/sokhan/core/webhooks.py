@@ -91,7 +91,8 @@ def verify_signature(
     if header_ts is not None and header_ts != timestamp:
         return False
     mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
-    return hmac.compare_digest(mac.hexdigest(), provided)
+    # Bytes comparison: a non-ASCII header must be a mismatch, not a TypeError.
+    return hmac.compare_digest(mac.hexdigest().encode(), provided.encode("utf-8", "surrogatepass"))
 
 
 class BlockedTargetError(OSError):

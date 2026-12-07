@@ -172,6 +172,8 @@ export default function JobDetailPage() {
         setRetryError(planLimitMessage(error, te, new Intl.NumberFormat(locale)));
       } else if (error instanceof ApiError && error.status === 410) {
         setRetryError(t("retryGone"));
+      } else if (error instanceof ApiError && error.status === 503) {
+        setRetryError(te("serviceUnavailable"));
       } else {
         setRetryError(t("retryError"));
       }

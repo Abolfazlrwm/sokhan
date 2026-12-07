@@ -1,12 +1,12 @@
 """Job lifecycle: upload, status, transcripts, summary and delete."""
 
+import logging
 import uuid
 from pathlib import Path
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
@@ -15,17 +15,26 @@ from sokhan.api.serializers import job_to_detail, job_to_out
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
 from sokhan.core.audio import delete_audio, probe_duration_seconds
+from sokhan.core.filenames import content_disposition, display_filename
 from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_vtt
 from sokhan.core.persian import normalize_for_search
 from sokhan.core.webhooks import callback_url_problem
 from sokhan.db import get_db
-from sokhan.models import Job, JobStatus, Segment, User
+from sokhan.models import Job, JobStatus, Segment, User, job_list_options
 from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse, SegmentCorrection
 from sokhan.worker.tasks import enqueue_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+logger = logging.getLogger(__name__)
 
 _ALLOWED_LANGUAGES = ("fa", "en", "auto")
+QUEUE_UNAVAILABLE = "the transcription queue is unavailable, try again shortly"
+
+
+def _queue_unavailable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE, QUEUE_UNAVAILABLE, headers={"Retry-After": "30"}
+    )
 
 
 def _get_owned_job(session: Session, job_id: str, user: User) -> Job:
@@ -33,14 +42,6 @@ def _get_owned_job(session: Session, job_id: str, user: User) -> Job:
     if job is None or job.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "job not found")
     return job
-
-
-def _content_disposition(filename_base: str, extension: str) -> str:
-    ascii_name = filename_base.encode("ascii", "ignore").decode() or "transcript"
-    return (
-        f'attachment; filename="{ascii_name}.{extension}"; '
-        f"filename*=UTF-8''{quote(filename_base)}.{extension}"
-    )
 
 
 @router.post("", response_model=JobCreated, status_code=status.HTTP_201_CREATED)
@@ -61,16 +62,20 @@ def create_job(
     if callback_url:
         if len(callback_url) > 2048:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                422,
                 "callback_url must be an http(s) URL of at most 2048 characters",
             )
         problem = callback_url_problem(callback_url, settings.webhook_allow_private_targets)
         if problem:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
+            raise HTTPException(422, problem)
     plan = resolve_plan(user)
     # Cheap gate before any byte is stored: an exhausted allowance is a 402
-    # without streaming a 200 MB body to disk first.
-    ensure_monthly_quota(session, user, plan)
+    # without streaming a 200 MB body to disk first. It takes no row lock,
+    # and the transaction ends here: copying and probing the file must not
+    # hold the account lock or a pooled connection (the locked check below
+    # is the authoritative one).
+    ensure_monthly_quota(session, user, plan, lock=False)
+    session.commit()
 
     job_id = str(uuid.uuid4())
     # Streamed to disk block by block under MAX_UPLOAD_MB (audit SEC-01).
@@ -80,7 +85,7 @@ def create_job(
     except Exception as exc:
         delete_audio(path)
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             "unsupported or corrupted audio file",
         ) from exc
 
@@ -100,7 +105,7 @@ def create_job(
     job = Job(
         id=job_id,
         user_id=user.id,
-        filename=file.filename or "upload",
+        filename=display_filename(file.filename),
         stored_path=str(path),
         language=language,
         want_summary=want_summary,
@@ -110,8 +115,24 @@ def create_job(
     )
     session.add(job)
     session.commit()
-    enqueue_job(job_id)
-    return JobCreated(id=job_id, status=job.status)
+    try:
+        enqueue_job(job_id)
+    except Exception:
+        # Broker unreachable. Left alone, the row would stay queued until a
+        # worker restarts while its duration counts against the monthly
+        # allowance, so the upload is undone - unless a worker already
+        # claimed it, which proves the message did reach the queue.
+        logger.exception("could not enqueue job %s", job_id)
+        removed = (
+            session.connection()
+            .execute(delete(Job).where(Job.id == job_id, Job.status == JobStatus.queued.value))
+            .rowcount
+        )
+        session.commit()
+        if removed:
+            delete_audio(path)
+            raise _queue_unavailable() from None
+    return JobCreated(id=job_id, status=JobStatus.queued.value)
 
 
 @router.get("", response_model=JobListResponse)
@@ -121,7 +142,11 @@ def list_jobs(
     session: Session = Depends(get_db),
 ) -> JobListResponse:
     jobs = session.scalars(
-        select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc()).limit(limit)
+        select(Job)
+        .options(*job_list_options())
+        .where(Job.user_id == user.id)
+        .order_by(Job.created_at.desc())
+        .limit(limit)
     ).all()
     total = session.scalar(select(func.count()).select_from(Job).where(Job.user_id == user.id))
     return JobListResponse(items=[job_to_out(job) for job in jobs], total=int(total or 0))
@@ -222,19 +247,19 @@ def get_job_transcript(
         return Response(
             to_txt(list(segments)),
             media_type="text/plain; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "txt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "txt")},
         )
     if format == "srt":
         return Response(
             to_srt(list(segments), low_confidence_below=review_threshold),
             media_type="application/x-subrip; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "srt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "srt")},
         )
     if format == "vtt":
         return Response(
             to_vtt(list(segments), low_confidence_below=review_threshold),
             media_type="text/vtt; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "vtt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "vtt")},
         )
     if format == "json":
         return Response(
@@ -245,7 +270,7 @@ def get_job_transcript(
                 duration_seconds=job.duration_seconds,
             ),
             media_type="application/json; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "json")},
+            headers={"Content-Disposition": content_disposition(filename_base, "json")},
         )
     if format == "docx":
         document = to_docx(
@@ -256,10 +281,10 @@ def get_job_transcript(
         return Response(
             document,
             media_type=("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            headers={"Content-Disposition": _content_disposition(filename_base, "docx")},
+            headers={"Content-Disposition": content_disposition(filename_base, "docx")},
         )
     raise HTTPException(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        422,
         "format must be txt, srt, vtt, json or docx",
     )
 
@@ -286,6 +311,7 @@ def retry_job(
     plan = resolve_plan(user)
     ensure_file_cap(plan, job.duration_seconds)
     ensure_monthly_quota(session, user, plan, incoming_seconds=job.duration_seconds or 0.0)
+    previous_error = job.error
     job.status = JobStatus.queued.value
     job.error = None
     job.progress = 0.0
@@ -293,8 +319,25 @@ def retry_job(
     job.heartbeat_at = None
     job.completed_at = None
     session.commit()
-    enqueue_job(job.id)
-    return JobCreated(id=job.id, status=job.status)
+    try:
+        enqueue_job(job.id)
+    except Exception:
+        # Same reasoning as in create_job: a queued row nobody will pick up
+        # would hold the quota; put the job back to failed, keep its audio.
+        logger.exception("could not enqueue retry of job %s", job.id)
+        reverted = (
+            session.connection()
+            .execute(
+                update(Job)
+                .where(Job.id == job.id, Job.status == JobStatus.queued.value)
+                .values(status=JobStatus.failed.value, error=previous_error)
+            )
+            .rowcount
+        )
+        session.commit()
+        if reverted:
+            raise _queue_unavailable() from None
+    return JobCreated(id=job.id, status=JobStatus.queued.value)
 
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
