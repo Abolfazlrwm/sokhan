@@ -109,6 +109,12 @@ a file that crashes workers repeatedly is failed after `JOB_MAX_ATTEMPTS`.
 Several API replicas are safe too: migrations serialise on a Postgres
 advisory lock.
 
+The OpenAI-compatible `POST /v1/audio/transcriptions` is the exception: it
+transcribes inside the API process, in the thread pool every synchronous
+route shares. `INLINE_MAX_CONCURRENCY` (default 2, per API process) caps
+how many run at once; further requests get `429` with `Retry-After`. Raise
+it only with CPU to spare, and point long recordings at `POST /jobs`.
+
 ## 6. Back up and upgrade
 
 Back up before every upgrade:
