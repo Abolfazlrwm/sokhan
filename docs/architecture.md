@@ -165,6 +165,42 @@ caller's plan before upload and answers `/quota` with live numbers).
 - **Integrations.** `mcp-server/` exposes the REST API to AI agents over the
   Model Context Protocol.
 
+## Human transcript review
+
+Review belongs to the authenticated, self-hosted job path, not the static
+browser demo. From a completed job's detail response take the segment's
+**1-based** `position` and the job's `transcript_revision`. To change only
+that segment, send:
+
+```http
+PATCH /jobs/{job_id}/segments/{position}
+Content-Type: application/json
+
+{"expected_revision": 0, "text": "امروز به تبریز رفتیم."}
+```
+
+Use normal bearer authentication or a first-party session cookie plus
+`X-CSRF-Token`. Supply `text: null` explicitly to restore the model text;
+omitting the field is not a restore. Text must be nonblank and at most
+5,000 characters. Cue whitespace is folded to a single line. The reply is
+the updated job detail. Submitting the current text leaves the revision
+unchanged. A stale revision returns `409` with `detail.code` equal to
+`stale_transcript`: fetch the current job, compare it with the draft, and
+submit a deliberate edit against that revision. Never retry blindly.
+
+A conditional update on the completed **owner's** job serializes writers.
+The segment, full transcript, normalized search key and summary state are
+committed together. Timestamps and speakers do not change. Each edited
+segment keeps the originally stored model text (not every intermediate
+draft). The recognizer's confidence is retained internally but is not
+shown as a score for human-authored words. Normal downloads contain the
+effective text; the private account export includes the originals.
+
+If a summary exists, edits hide it rather than silently presenting it as
+current; the summary endpoint returns `409 summary_outdated`. Restoring all
+cues restores the original summary. Corrections do not bill minutes, send
+new callbacks or call an LLM. They are **not** redactions.
+
 ## Feature flags
 
 | Flag | Default | Effect when off |

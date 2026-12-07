@@ -33,6 +33,8 @@ On CPU, the demo uses a [Persian-tuned Whisper base model](space/README.md) by d
 
 ## In the self-hosted app
 
+**Fix a word without re-uploading the recording.** Open a completed job, select **Edit** next to a timed segment and save the correction. The copy button, archive search and downloads use the revised transcript. **Restore model text** undoes that cue. Original wording is retained for undo, so this is not a redaction tool.
+
 - Upload audio or video, follow progress and download TXT, SRT, VTT, DOCX or JSON. Low-confidence segments are marked for human review. Failed jobs can be retried while the recording is still stored.
 - Search the Persian archive across spelling and keyboard variants. Summaries are **optional and off by default**; they require a configured LLM endpoint.
 - Use the OpenAI-compatible transcription endpoint, signed completion webhooks, [Telegram bot](bot/) or [MCP server](mcp-server/README.md).
