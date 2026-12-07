@@ -25,6 +25,18 @@ function formatDate(iso: string, locale: string): string {
 }
 
 const REFRESH_INTERVAL_MS = 3000;
+// The newest page is what the 3 s refresh re-reads; older pages load on demand.
+const PAGE_SIZE = 30;
+
+/** Refresh the newest page in place while older pages stay loaded. */
+function mergeFirstPage(current: JobListItem[], page: JobListItem[]): JobListItem[] {
+  const updated = new Map(page.map((job) => [job.id, job]));
+  const known = new Set(current.map((job) => job.id));
+  return [
+    ...page.filter((job) => !known.has(job.id)),
+    ...current.map((job) => updated.get(job.id) ?? job),
+  ];
+}
 
 export default function JobsPage() {
   const t = useTranslations("jobs");
@@ -38,6 +50,14 @@ export default function JobsPage() {
   const [listError, setListError] = useState<string | null>(null);
   // Bumped to re-fetch the list while any job is still queued or processing.
   const [refreshTick, setRefreshTick] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  // The query the shown items belong to, and whether older pages were added
+  // to them: a refresh then merges the newest page in instead of replacing.
+  const listingRef = useRef<string | null>(null);
+  const olderLoadedRef = useRef(false);
 
   useRequireSignIn();
 
@@ -49,9 +69,17 @@ export default function JobsPage() {
         const seq = ++seqRef.current;
         try {
           const trimmed = query.trim();
-          const data = trimmed ? await searchJobs(trimmed) : await listJobs();
+          const data = trimmed
+            ? await searchJobs(trimmed)
+            : await listJobs({ limit: PAGE_SIZE });
           if (!cancelled && seq === seqRef.current) {
-            setItems(data.items);
+            const sameListing = listingRef.current === trimmed;
+            listingRef.current = trimmed;
+            if (!sameListing) olderLoadedRef.current = false;
+            const merge = sameListing && olderLoadedRef.current;
+            setItems((current) => (merge && current ? mergeFirstPage(current, data.items) : data.items));
+            if (!merge) setNextCursor(data.next_cursor ?? null);
+            setTotal(trimmed ? null : data.total);
             setListError(null);
           }
         } catch (error) {
@@ -74,6 +102,30 @@ export default function JobsPage() {
       clearTimeout(timer);
     };
   }, [query, refreshTick, te]);
+
+  async function loadOlder() {
+    if (!nextCursor || loadingOlder) return;
+    const listing = listingRef.current;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const data = await listJobs({ limit: PAGE_SIZE, before: nextCursor });
+      if (listingRef.current !== listing) return; // the user started a search meanwhile
+      olderLoadedRef.current = true;
+      setItems((current) => {
+        const known = new Set((current ?? []).map((job) => job.id));
+        return [...(current ?? []), ...data.items.filter((job) => !known.has(job.id))];
+      });
+      setNextCursor(data.next_cursor ?? null);
+      setTotal(data.total);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setOlderError(error instanceof ApiError && error.status === 0 ? te("network") : te("generic"));
+      }
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   const hasRunningJobs =
     items?.some((job) => job.status === "queued" || job.status === "processing") ?? false;
@@ -194,6 +246,31 @@ export default function JobsPage() {
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {items && items.length > 0 && !hasQuery ? (
+        <div className="mt-6 flex flex-col items-center gap-3">
+          {total !== null ? (
+            <p className="text-xs text-stone-500" aria-live="polite">
+              {t("shownOf", { shown: nf.format(items.length), total: nf.format(total) })}
+            </p>
+          ) : null}
+          {nextCursor ? (
+            <button
+              type="button"
+              onClick={loadOlder}
+              disabled={loadingOlder}
+              className="inline-flex min-h-11 items-center rounded-xl border border-stone-300 bg-white px-5 text-sm font-bold text-stone-800 shadow-sm transition-colors hover:border-teal-700/40 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loadingOlder ? t("loadingOlder") : t("showOlder")}
+            </button>
+          ) : null}
+          {olderError ? (
+            <p role="alert" className="text-sm text-red-700">
+              {olderError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
