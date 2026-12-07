@@ -8,7 +8,8 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, defer, mapped_column, relationship
+from sqlalchemy.orm.interfaces import LoaderOption
 
 from sokhan.db import Base
 
@@ -90,6 +91,21 @@ class Job(Base):
     segments: Mapped[list["Segment"]] = relationship(
         back_populates="job", cascade="all, delete-orphan", order_by="Segment.position"
     )
+
+
+def job_list_options() -> list[LoaderOption]:
+    """Loader options for job *lists* (dashboard list, search results).
+
+    A list row shows id, name, status, progress, duration, date and whether
+    a summary exists. The transcript columns can be hundreds of kilobytes
+    per job and the dashboard re-reads the list every 3 s while a job runs,
+    so they stay in the database. ``raiseload`` makes any later access an
+    error instead of a silent per-row lazy load.
+    """
+    return [
+        defer(column, raiseload=True)
+        for column in (Job.text, Job.text_normalized, Job.original_summary)
+    ]
 
 
 class Segment(Base):

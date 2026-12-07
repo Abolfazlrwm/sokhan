@@ -14,7 +14,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from sokhan.core.persian import normalize_for_search
-from sokhan.models import Job
+from sokhan.models import Job, job_list_options
 
 
 def _like_pattern(query: str) -> str:
@@ -23,9 +23,13 @@ def _like_pattern(query: str) -> str:
 
 
 def search_jobs(session: Session, user_id: str, query: str, limit: int = 50) -> list[Job]:
-    """Return the user's jobs matching the query in text or filename."""
+    """Return the user's jobs matching the query in text or filename.
+
+    The rows are list rows: transcript columns are matched in SQL but not
+    loaded (see ``job_list_options``).
+    """
     normalized = normalize_for_search(query).strip()
-    stmt = select(Job).where(Job.user_id == user_id)
+    stmt = select(Job).options(*job_list_options()).where(Job.user_id == user_id)
     if normalized:
         like = _like_pattern(normalized)
         conditions: list[ColumnElement[bool]] = [

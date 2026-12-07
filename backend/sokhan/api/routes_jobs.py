@@ -20,7 +20,7 @@ from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_
 from sokhan.core.persian import normalize_for_search
 from sokhan.core.webhooks import callback_url_problem
 from sokhan.db import get_db
-from sokhan.models import Job, JobStatus, Segment, User
+from sokhan.models import Job, JobStatus, Segment, User, job_list_options
 from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse, SegmentCorrection
 from sokhan.worker.tasks import enqueue_job
 
@@ -138,7 +138,11 @@ def list_jobs(
     session: Session = Depends(get_db),
 ) -> JobListResponse:
     jobs = session.scalars(
-        select(Job).where(Job.user_id == user.id).order_by(Job.created_at.desc()).limit(limit)
+        select(Job)
+        .options(*job_list_options())
+        .where(Job.user_id == user.id)
+        .order_by(Job.created_at.desc())
+        .limit(limit)
     ).all()
     total = session.scalar(select(func.count()).select_from(Job).where(Job.user_id == user.id))
     return JobListResponse(items=[job_to_out(job) for job in jobs], total=int(total or 0))
