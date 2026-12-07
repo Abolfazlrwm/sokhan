@@ -47,7 +47,9 @@ when v1.4.0 shipped.
   technical terms survive
 - [x] Benchmark regression gate: the weekly `benchmark.yml` workflow runs
   the fixture against `benchmarks/results/baseline.json` and fails if
-  `small` WER degrades > 1 point (guards engine/dependency upgrades)
+  `small` WER degrades > 1 point (guards engine/dependency upgrades;
+  since widened to small, medium and large-v3-turbo with a 2-point
+  tolerance)
 - [x] Release-grade packaging: dynamic package versions driven by
   `__version__`, full PEP 621 metadata on both Python packages, MIT
   `license_info` on `/docs`, `CITATION.cff` for academic citation, and
@@ -116,6 +118,13 @@ plus the highest-value experiments:
   sampling, two-engine agreement under the v3 protocol, candidate CSV
   with a human-verify column — promotion into `manifest.csv` stays a
   human decision
+- [ ] **Periodic orphan sweep.** Since 1.9.1 a failed publish is undone
+  on the spot (ADR 0006), but a message the broker accepted and then lost
+  while every worker kept running is only recovered at the next worker
+  start. A beat-style sweep of jobs queued longer than
+  `JOB_STALE_SECONDS` closes that gap; it needs duplicate-free
+  re-enqueueing (an `enqueued_at` column) so a long legitimate backlog is
+  not re-published every period
 - [x] Punctuation post-pass edge cases pinned and covered (issue #30,
   closed): date slash-groups (`۱۴۰۴/۰۹/۰۲`, `2026/11/23`), Latin digits
   mixed into Persian sentences, abbreviations ending in a Latin dot, and

@@ -105,6 +105,37 @@ the API through its own `/api` path, which the web server proxies to
 `API_PROXY_TARGET` (default `http://api:8000`, baked at build time), so one
 image works on any host or domain.
 
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph clients [Clients]
+        web["Next.js dashboard<br/>fa/en, RTL-first"]
+        bot["Telegram bot"]
+        mcp["MCP server<br/>(AI agents)"]
+        oai["OpenAI-compatible<br/>clients"]
+    end
+    web -- "httpOnly cookie + CSRF" --> api
+    bot -- "bearer token" --> api
+    mcp -- "bearer token" --> api
+    oai -- "POST /v1/audio/transcriptions" --> api
+    api["FastAPI<br/>auth · jobs · review · exports · quota · search"]
+    api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
+    api -- "job id" --> redis[("Redis broker")]
+    api -- "streamed upload" --> files[("DATA_DIR/audio")]
+    redis --> worker["Celery worker<br/>decode → 30 s chunks → faster-whisper<br/>→ merge → punctuation + polish"]
+    worker -- "claim · heartbeat · results" --> db
+    files --> worker
+    worker -- "HMAC-signed webhook" --> hook["callback_url"]
+    worker -. "optional summary" .-> llm["OpenAI-compatible LLM"]
+```
+
+- **Queued, crash-safe jobs.** The database row is the source of truth: workers claim a job with a compare-and-set update and keep a heartbeat, so a duplicate delivery never runs a job twice at the same time, and a crashed worker's job is taken over once its heartbeat goes stale.
+- **Honest limits.** Plan caps and monthly allowances count queued work as reserved and are re-checked against the decoded audio, not just the uploader's metadata.
+- **Measured, not assumed.** Accuracy claims come from a versioned Persian benchmark with bootstrap confidence intervals; performance changes ship with a reproducible benchmark ([benchmarks](benchmarks/README.md)).
+
+Details, including the job lifecycle and its failure paths: [docs/architecture.md](docs/architecture.md).
+
 ## Guides and integrations
 
 | I want to… | Start here |
