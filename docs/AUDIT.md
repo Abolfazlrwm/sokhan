@@ -295,3 +295,27 @@ the sync script's API against 2.x and running the sync); python-dateutil
 3.0 (Celery requires < 3 - the hash-locked install is unresolvable),
 ESLint 10 and eslint-config-next 16 (part of the Next.js 16 migration)
 closed with explanations and ignored as majors in `.github/dependabot.yml`.
+
+
+## Phase 6 — recovery gap and framework major (1.11.0, observed)
+
+| ID | Severity | Finding | Where | Status |
+|---|---|---|---|---|
+| COR-16 | Medium | A message the broker accepted and then lost while every worker kept running stayed queued (holding the user's monthly reservation) until the next worker restart; re-publishing naively would duplicate a legitimate backlog every period | `worker/tasks.py` | Fixed (1988745) — periodic sweep with a compare-and-set on `published_at`, 13 tests incl. concurrent sweepers, claim race and broker outage |
+| OPS-14 | Medium | `sokhan_queue_oldest_job_age_seconds` counted from `created_at`: retrying a week-old failed job reported 604 800 s and fired the documented `> 900` alert | `observability.py` | Fixed (1988745) — `queued_at`; regression test fails on the old code |
+| WEB-06 | Low | Theme toggle copied DOM state into React state inside an effect (extra render per mount), found by the React Compiler rules of eslint-config-next 16 | `components/theme-toggle.tsx` | Fixed (23a28f8) — `useSyncExternalStore`, E2E test |
+| OPS-15 | Low | Dashboard on Next.js 15 with an eslintrc compatibility bridge | `web/` | Fixed (77b760d) — Next.js 16.5.1, native flat config; ESLint 10 blocked upstream (bundled plugins declare peer `eslint <= 9`) |
+
+Measured for the Next.js 16 migration (same machine and code; first-load
+excludes the `nomodule` polyfills modern browsers skip):
+
+| Metric | Next.js 15.5.29 | Next.js 16.5.1 |
+|---|---|---|
+| `next build` | 41.8 s | 11.8 s |
+| Client JavaScript, all chunks | 969 KB (303 KB gzip) | 677 KB (212 KB gzip) |
+| Standalone server (web image payload) | 58.2 MB | 25.3 MB |
+| First-load JavaScript, `/fa/jobs` (gzip) | ~130 KB | ~159 KB |
+
+Verification: backend 452 passed, 4 skipped (ruff, mypy clean); Playwright
+6/6 on the Next.js 16 build; CI green on both PRs (#73, #74) including
+PostgreSQL and the Compose job that builds both images.
