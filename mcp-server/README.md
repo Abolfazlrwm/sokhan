@@ -12,6 +12,7 @@ REST API with your API token; audio never goes anywhere else.
 | `transcribe_audio(path, language="fa", want_summary=False, wait_seconds=600)` | uploads a local audio/video file and waits for the transcript (returns the job id if it is still running at the deadline) |
 | `get_job(job_id)` | status, progress, text, summary or failure reason |
 | `get_transcript(job_id, format="srt")` | `txt`, `srt`, `vtt` or `json` export of a completed job |
+| `list_transcripts(limit=20, before=None)` | the archive newest first, one page at a time (`next_cursor` → `before`) |
 | `search_transcripts(query)` | archive search that ignores Persian spelling variants |
 | `get_quota()` | plan and monthly minutes used / reserved / remaining |
 | `retry_job(job_id)` | re-queue a failed job on its stored audio |

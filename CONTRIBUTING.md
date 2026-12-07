@@ -39,6 +39,13 @@ Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, ...) and
 the project versions with Semantic Versioning; every user-facing change
 gets a line in CHANGELOG.md.
 
+Backend dependencies live in two places on purpose. `backend/pyproject.toml`
+declares the supported ranges (the Python matrix in CI tests the newest
+versions they allow); `backend/requirements.txt` pins the exact,
+hash-verified set the Docker image installs (CI's PostgreSQL and E2E jobs
+test that set). After changing a dependency in `pyproject.toml`, re-pin with
+`make lock` (uv); the image build fails with `pip check` if you forget.
+
 ### Testing on PostgreSQL
 
 SQLite is the default. For PostgreSQL, use a dedicated development server,

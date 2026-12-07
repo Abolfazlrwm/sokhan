@@ -9,13 +9,26 @@ recordings prefer POST /jobs, which queues the work instead of blocking.
 The text matches what the queued pipeline stores for the same audio: both
 paths share ``sokhan.core.postprocess`` (punctuation, then the Persian
 orthographic polish). The temporary upload is removed on every exit path.
+
+Two limits protect the service. The decoded duration is charged against the
+monthly allowance *before* the transcription runs (and refunded if it
+fails), so concurrent requests count against each other; charging only on
+success let several requests pass the same check and overrun the allowance.
+And at most ``INLINE_MAX_CONCURRENCY`` transcriptions run at once, because
+they occupy the request thread pool every other synchronous route shares;
+past that the client gets 429 with ``Retry-After`` and should use
+``POST /jobs``.
 """
 
+import logging
+import threading
 import uuid
 
+import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from faster_whisper.tokenizer import _LANGUAGE_CODES
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
@@ -28,11 +41,52 @@ from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan.core.merge import merge_chunks
 from sokhan.core.postprocess import postprocess_segments
 from sokhan.core.quota import record_usage
-from sokhan.core.transcribe import get_transcriber
+from sokhan.core.transcribe import Segment, get_transcriber
 from sokhan.db import get_db
-from sokhan.models import User
+from sokhan.models import Usage, User
 
 router = APIRouter(prefix="/v1", tags=["openai-compatible"])
+logger = logging.getLogger(__name__)
+
+INLINE_BUSY = "too many inline transcriptions are running; retry shortly or use POST /jobs"
+_slots_lock = threading.Lock()
+_slots: tuple[int, threading.BoundedSemaphore] | None = None
+
+
+def _inline_slots() -> threading.BoundedSemaphore:
+    """The process-wide semaphore, rebuilt when the configured size changes."""
+    global _slots
+    size = max(1, get_settings().inline_max_concurrency)
+    with _slots_lock:
+        if _slots is None or _slots[0] != size:
+            _slots = (size, threading.BoundedSemaphore(size))
+        return _slots[1]
+
+
+def _transcribe(samples: np.ndarray, duration: float, language: str) -> list[Segment]:
+    chunks = chunk_samples(samples, SAMPLE_RATE, overlap_seconds=DEFAULT_OVERLAP_SECONDS)
+    transcriber = get_transcriber()
+    chunk_segments = [
+        transcriber.transcribe(chunk.samples, SAMPLE_RATE, language) for chunk in chunks
+    ]
+    merged = merge_chunks(
+        chunk_segments,
+        [chunk.start for chunk in chunks],
+        DEFAULT_OVERLAP_SECONDS,
+        duration,
+    )
+    return postprocess_segments(merged, get_settings())
+
+
+def _refund(session: Session, usage_id: int) -> None:
+    """Undo the up-front charge of a run that did not produce a transcript."""
+    try:
+        session.rollback()
+        session.execute(delete(Usage).where(Usage.id == usage_id))
+        session.commit()
+    except Exception:  # never mask the error that made the run fail
+        logger.exception("could not refund usage record %s", usage_id)
+
 
 _FORMATS = ("json", "text", "srt", "vtt", "verbose_json")
 # Whisper's own language codes, plus "auto" for detection (an empty value,
@@ -70,39 +124,37 @@ def transcribe_audio(
     ensure_monthly_quota(session, user, plan, lock=False)
     session.commit()
 
-    path = store_upload(file, f"inline-{uuid.uuid4()}")
+    slots = _inline_slots()
+    if not slots.acquire(blocking=False):
+        raise HTTPException(429, INLINE_BUSY, headers={"Retry-After": "30"})
     try:
+        path = store_upload(file, f"inline-{uuid.uuid4()}")
         try:
-            samples = decode_to_mono_16k(path)
-        except Exception as exc:
-            raise HTTPException(422, "unsupported or corrupted audio file") from exc
+            try:
+                samples = decode_to_mono_16k(path)
+            except Exception as exc:
+                raise HTTPException(422, "unsupported or corrupted audio file") from exc
 
-        # The decoded length is authoritative here (no metadata to forge).
-        duration = len(samples) / SAMPLE_RATE
-        ensure_file_cap(plan, duration)
-        ensure_monthly_quota(session, user, plan, incoming_seconds=duration)
-        # Release the user-row lock before the long inline transcription.
-        session.commit()
-
-        chunks = chunk_samples(samples, SAMPLE_RATE, overlap_seconds=DEFAULT_OVERLAP_SECONDS)
-        transcriber = get_transcriber()
-        chunk_segments = [
-            transcriber.transcribe(chunk.samples, SAMPLE_RATE, language) for chunk in chunks
-        ]
-        merged = merge_chunks(
-            chunk_segments,
-            [chunk.start for chunk in chunks],
-            DEFAULT_OVERLAP_SECONDS,
-            duration,
-        )
-        merged = postprocess_segments(merged, settings)
-        record_usage(session, user.id, None, duration)
-        session.commit()
-    except BaseException:
-        session.rollback()
-        raise
+            # The decoded length is authoritative here (no metadata to forge).
+            duration = len(samples) / SAMPLE_RATE
+            ensure_file_cap(plan, duration)
+            ensure_monthly_quota(session, user, plan, incoming_seconds=duration)
+            # Charge in the transaction that holds the user-row lock, then
+            # release the lock before the long run (refunded if it fails).
+            charge = record_usage(session, user.id, None, duration)
+            session.commit()
+            try:
+                merged = _transcribe(samples, duration, language)
+            except BaseException:
+                _refund(session, charge.id)
+                raise
+        except BaseException:
+            session.rollback()
+            raise
+        finally:
+            delete_audio(path)
     finally:
-        delete_audio(path)
+        slots.release()
 
     used_model = f"whisper-{settings.whisper_model_size}"
     text = to_txt(merged)

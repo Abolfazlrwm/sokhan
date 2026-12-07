@@ -10,16 +10,32 @@ Telegram-sized chunks); a failed job gets an apology instead. The backend
 always keeps working even if the bot process dies and comes back, because
 the watch list is persisted in the token store.
 
+Delivery failures are classified. When Telegram refuses a chat for good
+(the user blocked the bot, the chat is gone, the request is invalid) the
+job is no longer tracked - its transcript stays in the web archive - instead
+of being retried every sweep for hours. Flood control (``retry_after``)
+pauses that chat for the time Telegram asks. A completion that was cut off
+halfway resumes after the last chunk that landed, and a transcript longer
+than ``MAX_MESSAGE_CHUNKS`` messages arrives as one ``.txt`` file.
+
 The decision logic lives in module-level functions so tests need neither
 aiogram nor a network.
 """
 
 import asyncio
+import enum
 import logging
 import time
+from collections.abc import Awaitable, Callable
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
+from aiogram.types import BufferedInputFile
 
 from sokhan_bot import texts
 from sokhan_bot.client import AuthError, SokhanClient
@@ -33,6 +49,18 @@ GIVE_UP_SECONDS = 6 * 3600
 
 # Cells in the live progress bar; a Telegram line stays comfortably narrow.
 BAR_CELLS = 10
+
+# A transcript needing more messages than this is sent as one .txt file.
+MAX_MESSAGE_CHUNKS = 3
+
+# Retrying the same request cannot change these answers.
+_UNDELIVERABLE = (TelegramForbiddenError, TelegramNotFound, TelegramBadRequest)
+
+
+class Delivery(enum.Enum):
+    SENT = "sent"
+    RETRY = "retry"  # transient: try again on a later sweep
+    UNDELIVERABLE = "undeliverable"  # permanent for this chat or request
 
 
 def progress_bar(percent: float, cells: int = BAR_CELLS) -> str:
@@ -91,10 +119,14 @@ class CompletionNotifier:
         self.client = client
         self.store = store
         self.poll_interval_seconds = poll_interval_seconds
+        # Chats under Telegram flood control, until this monotonic time.
+        self._paused_until: dict[int, float] = {}
 
     async def poll_once(self) -> None:
         """One sweep over the tracked jobs; safe to call from tests."""
         for job_id, chat_id, since in self.store.tracked():
+            if self._paused_until.get(chat_id, 0.0) > time.monotonic():
+                continue
             if time.time() - since > GIVE_UP_SECONDS:
                 logger.warning("job %s waited over %d s; giving up", job_id, GIVE_UP_SECONDS)
                 await self._forget_progress_message(job_id, chat_id)
@@ -128,8 +160,9 @@ class CompletionNotifier:
                 continue
 
             await self._forget_progress_message(job_id, chat_id)
-            delivered = await self._send_all(chat_id, message)
-            if delivered:
+            outcome = await self._deliver(job_id, chat_id, job, message)
+            if outcome is not Delivery.RETRY:
+                # Delivered, or never deliverable to this chat: stop watching.
                 self.store.untrack(job_id)
 
     async def _report_progress(self, job_id: str, chat_id: int, job: dict) -> None:
@@ -180,20 +213,44 @@ class CompletionNotifier:
         except Exception:
             logger.debug("progress message cleanup failed for job %s", job_id, exc_info=True)
 
-    async def _send(self, chat_id: int, text: str) -> bool:
+    async def _attempt(self, chat_id: int, call: Callable[[], Awaitable[object]]) -> Delivery:
+        """Run one Telegram call and classify how it went."""
         try:
-            await self.bot.send_message(chat_id, text)
-            return True
+            await call()
+        except TelegramRetryAfter as exc:
+            self._paused_until[chat_id] = time.monotonic() + max(1, exc.retry_after)
+            logger.warning("flood control for chat %s; pausing %s s", chat_id, exc.retry_after)
+            return Delivery.RETRY
+        except _UNDELIVERABLE as exc:
+            logger.warning("chat %s cannot receive this message: %s", chat_id, exc.message)
+            return Delivery.UNDELIVERABLE
         except Exception:
-            logger.exception("telegram send to chat %s failed", chat_id)
-            return False
+            logger.exception("telegram call for chat %s failed; will retry", chat_id)
+            return Delivery.RETRY
+        return Delivery.SENT
 
-    async def _send_all(self, chat_id: int, message: str) -> bool:
-        """Send every chunk; report success only if all of them landed."""
-        for chunk in split_message(message):
-            if not await self._send(chat_id, chunk):
-                return False
-        return True
+    async def _send(self, chat_id: int, text: str) -> Delivery:
+        return await self._attempt(chat_id, lambda: self.bot.send_message(chat_id, text))
+
+    async def _deliver(self, job_id: str, chat_id: int, job: dict, message: str) -> Delivery:
+        """Send a finished job's message, resuming after chunks that already landed."""
+        chunks = split_message(message)
+        transcript = (job.get("text") or "").strip()
+        if job.get("status") == "completed" and transcript and len(chunks) > MAX_MESSAGE_CHUNKS:
+            document = BufferedInputFile(
+                transcript.encode("utf-8"), filename=f"sokhan-{job_id[:8]}.txt"
+            )
+            caption = texts.TRANSCRIPT_READY_FILE.format(chars=texts.fa_digits(len(transcript)))
+            return await self._attempt(
+                chat_id, lambda: self.bot.send_document(chat_id, document, caption=caption)
+            )
+        watch = self.store.watch(job_id) or {}
+        for index in range(int(watch.get("sent_chunks") or 0), len(chunks)):
+            outcome = await self._send(chat_id, chunks[index])
+            if outcome is not Delivery.SENT:
+                return outcome
+            self.store.set_sent_chunks(job_id, index + 1)
+        return Delivery.SENT
 
     async def run_forever(self) -> None:
         while True:

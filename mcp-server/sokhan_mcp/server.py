@@ -24,7 +24,8 @@ from sokhan_mcp.api import MCPSettings, SokhanAPI
 
 INSTRUCTIONS = (
     "Sokhan transcribes Persian (and English) speech. Use transcribe_audio for a "
-    "local audio/video file; long files may need get_job to poll. Transcripts carry "
+    "local audio/video file; long files may need get_job to poll. list_transcripts "
+    "pages through the archive and search_transcripts finds text in it. Transcripts carry "
     "Persian punctuation; SRT/VTT exports flag low-confidence spans with a warning mark."
 )
 
@@ -78,6 +79,15 @@ def build_server(api: SokhanAPI) -> MCPServer:
     )
     async def search_transcripts(query: str) -> list[dict[str, Any]]:
         return await asyncio.to_thread(api.search, query)
+
+    @server.tool(
+        description=(
+            "List the user's transcriptions, newest first. Returns items, total and "
+            "next_cursor; pass next_cursor as `before` to get older ones."
+        )
+    )
+    async def list_transcripts(limit: int = 20, before: str | None = None) -> dict[str, Any]:
+        return await asyncio.to_thread(api.list_jobs, limit, before)
 
     @server.tool(description="The user's plan, monthly minutes used/reserved/remaining.")
     async def get_quota() -> dict[str, Any]:

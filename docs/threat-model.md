@@ -2,7 +2,7 @@
 
 A STRIDE review of the self-hosted product: the API, the worker, the
 dashboard, the Telegram bot and the MCP server. Every control names the code
-that implements it and the test that holds it in place. Reviewed for 1.9.1;
+that implements it and the test that holds it in place. Reviewed for 1.10.0;
 report vulnerabilities as described in [SECURITY.md](../SECURITY.md).
 
 ## Assets and trust boundaries
@@ -35,11 +35,14 @@ endpoint (outbound, internet).
 | Disclosure in errors | Validation errors report location and reason, never the submitted value; worker failures expose a generic message while the traceback stays in the log | `main.validation_error_body`, `worker/pipeline.public_error` | `test_hostile_input.py`, `test_upload_limits.py` |
 | Server-side request forgery | Webhooks only to public addresses: DNS resolved and the vetted IP connected to, no redirects, no proxies | `core/webhooks.py` | `test_webhooks.py` |
 | Dashboard framing, sniffing, leaking referrers | CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` | `web/next.config.mjs` | E2E security-headers test |
+| Tokens and transcripts kept by caches | Every API response, errors included, carries `Cache-Control: no-store` and `nosniff` | `api/security_headers.py` | `test_response_headers.py` |
 | Tokens at rest in the bot | Store written 0600, fsynced, atomically replaced | `bot/sokhan_bot/store.py` | `bot/tests/test_store.py` |
+| Tampered or drifting image dependencies | The API/worker image installs a hash-pinned lock (`--require-hashes`) and fails on `pip check` | `backend/requirements.txt`, `backend/Dockerfile` | CI compose job |
 | Retained recordings | `AUDIO_RETENTION_DAYS` purges finished jobs' audio; self-service export and account deletion | `core/retention.py`, `api/routes_account.py` | `test_privacy.py` |
 | Account enumeration by timing | Unknown emails still pay one scrypt evaluation | `api/routes_auth.login` | `test_login_throttle.py` |
 | **D**enial of service by large bodies | Body cap before parsing (`MAX_UPLOAD_MB` + 1 MB); uploads streamed to disk in 1 MB blocks | `api/body_limit.py`, `core/audio.py` | `test_body_limit.py`, `test_upload_limits.py` |
-| Quota evasion | Queued work is reserved; caps are re-checked against the decoded length, not the container metadata | `api/limits.py`, `worker/pipeline.allowed_audio_seconds` | `test_quota.py`, `test_upload_limits.py` |
+| Quota evasion | Queued work is reserved and inline work is charged before it runs, so concurrent requests count against each other; caps are re-checked against the decoded length, not the container metadata | `api/limits.py`, `api/routes_openai.py`, `worker/pipeline.allowed_audio_seconds` | `test_quota.py`, `test_upload_limits.py`, `test_openai_endpoint.py` |
+| Thread-pool exhaustion by inline transcription | At most `INLINE_MAX_CONCURRENCY` run at once; the rest get 429 + `Retry-After` | `api/routes_openai.py` | `test_openai_endpoint.py` |
 | Password guessing and lockout abuse | Per-device throttle (signed device cookie) plus a shared bucket per email: 10 failures per 15 minutes | `core/throttle.py`, `api/routes_auth.py` | `test_login_throttle.py` |
 | Poison files | A job that killed its worker twice fails with an explanation instead of crash-looping | `worker/pipeline.process_job` | `test_job_recovery.py` |
 | Resource pinning | No row lock or pooled connection is held while uploads are copied or decoded; job lists never load transcripts | `api/routes_jobs.py`, `models.job_list_options` | `test_upload_limits.py`, `test_search.py` |

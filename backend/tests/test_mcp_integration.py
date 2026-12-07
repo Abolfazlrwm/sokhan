@@ -50,6 +50,9 @@ def test_mcp_client_round_trip(client, auth, seeded_user, fake_engine, tmp_path,
     srt = api.transcript(job_id, "srt")
     assert "-->" in srt
     assert [item["id"] for item in api.search("")] == [job_id]
+    page = api.list_jobs(limit=1)
+    assert [item["id"] for item in page["items"]] == [job_id]
+    assert page["total"] == 1 and page["next_cursor"] is None
     assert api.quota()["used_minutes"] > 0
 
     with pytest.raises(sokhan_mcp_api.SokhanAPIError, match="only failed jobs"):

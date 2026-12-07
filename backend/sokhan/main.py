@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from sokhan import __version__
 from sokhan.api.body_limit import MULTIPART_OVERHEAD_BYTES, BodySizeLimitMiddleware
+from sokhan.api.security_headers import SecurityHeadersMiddleware
 from sokhan.config import get_settings
 from sokhan.core.audio import StorageUnavailableError, audio_dir
 from sokhan.db import configure, create_all, get_engine
@@ -140,6 +141,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
+    # Caching and sniffing protection on every response, errors included.
+    app.add_middleware(SecurityHeadersMiddleware)
     # Outermost: every response (errors and CORS preflights included) carries
     # the request id, and latency covers the whole stack.
     app.add_middleware(RequestContextMiddleware, metrics=metrics, access_log=settings.access_log)

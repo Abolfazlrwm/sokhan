@@ -163,6 +163,15 @@ Enforcement lives in the API layer:
 - The **per-file cap** is checked against the probed audio duration
   before the job is queued; over-cap files return HTTP 402 with code
   `file_too_long`.
+- **Work in flight counts.** Queued and processing jobs reserve their
+  duration; an inline `POST /v1/audio/transcriptions` is charged in the
+  locked transaction before it runs and refunded if it fails. Concurrent
+  requests therefore see each other and cannot overrun the allowance
+  together.
+- **Inline capacity.** At most `INLINE_MAX_CONCURRENCY` (default 2) inline
+  transcriptions run at once, because they occupy the request thread pool
+  every synchronous route shares; further requests get HTTP 429 with
+  `Retry-After` and should use `POST /jobs`.
 - A **pro subscription** is a `users.plan` + `plan_expires_at` row
   (Alembic 0004). Expired subscribers fall back to the free limits
   automatically; renewals stack the remaining time on top.

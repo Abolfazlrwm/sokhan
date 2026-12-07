@@ -158,3 +158,31 @@ test("a recording over 10 MB uploads through the dashboard proxy", async ({ page
   await page.waitForURL(/\/en\/jobs\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible({ timeout: 60_000 });
 });
+
+test("the archive pages through more transcriptions than fit on one page", async ({ page }) => {
+  // Seed through the dashboard's own /api proxy; the browser context shares
+  // the session cookie the sign-up sets.
+  const signUp = await page.request.post("/api/auth/register", {
+    data: { email: `e2e-archive-${Date.now()}@example.com`, password: "parool-1234" },
+  });
+  expect(signUp.ok()).toBeTruthy();
+  const { api_token: token } = await signUp.json();
+  const clip = toneWav(0.5);
+  for (let index = 0; index < 31; index += 1) {
+    const created = await page.request.post("/api/jobs", {
+      headers: { Authorization: `Bearer ${token}` },
+      multipart: {
+        file: { name: `clip-${String(index).padStart(2, "0")}.wav`, mimeType: "audio/wav", buffer: clip },
+      },
+    });
+    expect(created.status()).toBe(201);
+  }
+
+  await page.goto("/en/jobs");
+  await expect(page.getByText("Showing 30 of 31 transcriptions")).toBeVisible();
+  await expect(page.getByText("clip-00.wav")).toHaveCount(0); // the oldest is on page two
+  await page.getByRole("button", { name: "Show older transcriptions" }).click();
+  await expect(page.getByText("clip-00.wav")).toBeVisible();
+  await expect(page.getByText("Showing 31 of 31 transcriptions")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show older transcriptions" })).toHaveCount(0);
+});

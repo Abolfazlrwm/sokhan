@@ -146,8 +146,35 @@ def test_server_exposes_the_documented_tools(clip):
         "get_job",
         "get_transcript",
         "search_transcripts",
+        "list_transcripts",
         "get_quota",
         "retry_job",
     }
     assert "free" in json.dumps(quota, default=str, ensure_ascii=False)
     assert "متن" in json.dumps(transcribed, default=str, ensure_ascii=False)
+
+
+def test_list_transcripts_pages_with_the_cursor():
+    pages = {
+        None: {"items": [{"id": "b"}], "total": 2, "next_cursor": "c1"},
+        "c1": {"items": [{"id": "a"}], "total": 2, "next_cursor": None},
+    }
+    seen = []
+
+    def handler(request):
+        before = request.url.params.get("before")
+        seen.append((request.url.params.get("limit"), before))
+        if before == "broken":
+            return httpx.Response(422, json={"detail": "invalid cursor"})
+        return httpx.Response(200, json=pages[before])
+
+    api = _api(handler)
+    first = api.list_jobs(limit=1)
+    second = api.list_jobs(limit=1, before=first["next_cursor"])
+    assert [first["items"][0]["id"], second["items"][0]["id"]] == ["b", "a"]
+    assert second["next_cursor"] is None
+    assert seen == [("1", None), ("1", "c1")]
+    with pytest.raises(SokhanAPIError, match="next_cursor"):
+        api.list_jobs(before="broken")
+    with pytest.raises(SokhanAPIError, match="between 1 and 200"):
+        api.list_jobs(limit=0)

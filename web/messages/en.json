@@ -116,7 +116,10 @@
     "emptyDesc": "Upload your first file and it will show up here.",
     "emptyCta": "New transcription",
     "noResultsTitle": "Nothing found",
-    "noResultsDesc": "Try a different phrase, or clear the search."
+    "noResultsDesc": "Try a different phrase, or clear the search.",
+    "showOlder": "Show older transcriptions",
+    "loadingOlder": "Loading…",
+    "shownOf": "Showing {shown} of {total} transcriptions"
   },
   "jobDetail": {
     "back": "Back to archive",

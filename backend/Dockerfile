@@ -7,10 +7,18 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml alembic.ini ./
-COPY sokhan ./sokhan
+# Exact, hash-verified dependency versions (requirements.txt is generated
+# from pyproject.toml by uv, see the header there): every build of a commit
+# installs the same artifacts, and a replaced or tampered file fails the
+# build. Installed before the source is copied, so code changes reuse the
+# dependency layer.
+COPY pyproject.toml requirements.txt alembic.ini ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
-RUN pip install --no-cache-dir .
+COPY sokhan ./sokhan
+# --no-deps: everything comes from the lock; `pip check` fails the build when
+# pyproject.toml gained a dependency the lock does not provide.
+RUN pip install --no-cache-dir --no-deps . && pip check
 
 RUN useradd --system --uid 1000 --create-home appuser \
     && mkdir -p /data/audio \

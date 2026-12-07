@@ -62,6 +62,8 @@ export interface JobListItem {
 export interface JobListResponse {
   items: JobListItem[];
   total: number;
+  /** Pass as `before` for the next (older) page; null on the last page. */
+  next_cursor?: string | null;
 }
 
 export interface TranscriptSegment {
@@ -317,8 +319,14 @@ export async function uploadJob(
   });
 }
 
-export async function listJobs(): Promise<JobListResponse> {
-  return requestJson("/jobs", { authenticated: true });
+export async function listJobs(
+  options: { limit?: number; before?: string | null } = {},
+): Promise<JobListResponse> {
+  const params = new URLSearchParams();
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.before) params.set("before", options.before);
+  const query = params.toString();
+  return requestJson(query ? `/jobs?${query}` : "/jobs", { authenticated: true });
 }
 
 export async function correctSegment(

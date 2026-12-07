@@ -5,6 +5,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-07
+
+A second review round: a quota hole closed, personal data kept out of
+caches, the whole archive reachable again, a calmer Telegram bot and
+reproducible images. No database migration; the new setting has a safe
+default.
+
+### Fixed
+
+- **Concurrent inline transcriptions could overrun the monthly allowance.**
+  `POST /v1/audio/transcriptions` recorded usage only after finishing, so
+  requests running at the same time all passed the same check (with a
+  1-minute allowance two concurrent 50-second requests both succeeded). The
+  duration is now charged before the run, under the account lock, and
+  refunded if the transcription fails.
+- **Telegram bot:** a user who blocked the bot is no longer retried every
+  5 s for six hours; flood control (`retry_after`) pauses that chat; a
+  transcript cut off halfway resumes after the last delivered chunk instead
+  of repeating it; transcripts longer than three messages arrive as one
+  `.txt` file instead of a burst of messages.
+
+### Added
+
+- **The whole archive is reachable.** `GET /jobs` pages newest-first with an
+  opaque keyset cursor (`before`, `next_cursor`), stable while new jobs
+  arrive; the dashboard loads 30 at a time with "Show older transcriptions"
+  (it used to stop at the newest 100), and the MCP server gains
+  `list_transcripts`.
+- `INLINE_MAX_CONCURRENCY` (default 2): inline transcriptions share the
+  API's request threads, so past this many the endpoint answers 429 with
+  `Retry-After` instead of starving every other route.
+
+### Security
+
+- Every API response, errors included, carries `Cache-Control: no-store`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  framing protection: sign-in tokens, transcripts and account exports are
+  no longer cacheable by browsers or proxies.
+- The API/worker image installs a hash-pinned dependency lock
+  (`backend/requirements.txt`, `make lock`) and fails its build on
+  `pip check`; CI's PostgreSQL and E2E jobs test exactly that set.
+  `pip-audit` finds no known vulnerabilities in it.
+
 ## [1.9.1] - 2026-12-07
 
 Patch release from a full-stack review. Each fix below ships with a

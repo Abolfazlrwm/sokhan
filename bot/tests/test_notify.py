@@ -2,7 +2,7 @@
 
 import asyncio
 
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from sokhan_bot.notify import (
     BAR_CELLS,
     CompletionNotifier,
@@ -162,3 +162,101 @@ def test_poll_once_survives_a_deleted_progress_message(tmp_path):
     client.jobs["j3"] = {"id": "j3", "status": "completed", "progress": 100.0, "text": "متن"}
     asyncio.run(notifier.poll_once())
     assert bot.sent and "متن" in bot.sent[-1][1]
+
+
+# --- delivery failures and long transcripts ----------------------------------
+
+
+def _finished(job_id, text):
+    return {"id": job_id, "status": "completed", "progress": 100.0, "text": text}
+
+
+def test_a_chat_that_blocked_the_bot_is_not_retried_for_hours(tmp_path):
+    store = TokenStore(str(tmp_path / "store.json"))
+    store.set(7, "token")
+    store.track("j4", 7)
+    bot = FakeBot()
+    attempts = []
+
+    async def blocked(chat_id, text):
+        attempts.append(chat_id)
+        raise TelegramForbiddenError(method=None, message="Forbidden: bot was blocked by the user")
+
+    bot.send_message = blocked
+    notifier = _notifier(store, FakeClient({"j4": _finished("j4", "متن")}), bot)
+
+    asyncio.run(notifier.poll_once())
+    asyncio.run(notifier.poll_once())
+    assert attempts == [7]  # one attempt, then the job is no longer tracked
+    assert store.watch("j4") is None
+
+
+def test_an_interrupted_delivery_resumes_after_the_last_chunk(tmp_path):
+    store = TokenStore(str(tmp_path / "store.json"))
+    store.set(7, "token")
+    store.track("j5", 7)
+    paragraphs = [f"بند {index} " + "کلمه " * 700 for index in range(3)]
+    transcript = "\n\n".join(paragraphs)  # three Telegram-sized chunks
+    bot = FakeBot()
+    real_send = bot.send_message
+    failures = {"left": 1}
+
+    async def flaky(chat_id, text):
+        if len(bot.sent) == 1 and failures["left"]:
+            failures["left"] -= 1
+            raise ConnectionError("network hiccup")
+        await real_send(chat_id, text)
+
+    bot.send_message = flaky
+    notifier = _notifier(store, FakeClient({"j5": _finished("j5", transcript)}), bot)
+
+    asyncio.run(notifier.poll_once())
+    assert len(bot.sent) == 1 and store.watch("j5")["sent_chunks"] == 1
+    asyncio.run(notifier.poll_once())
+    assert len(bot.sent) == 3  # the first chunk was not sent twice
+    assert [text.count("بند") for _, text in bot.sent] == [1, 1, 1]
+    assert store.watch("j5") is None
+
+
+def test_flood_control_pauses_the_chat_instead_of_hammering(tmp_path):
+    store = TokenStore(str(tmp_path / "store.json"))
+    store.set(7, "token")
+    store.track("j6", 7)
+    bot = FakeBot()
+    attempts = []
+
+    async def flooded(chat_id, text):
+        attempts.append(chat_id)
+        raise TelegramRetryAfter(method=None, message="Too Many Requests", retry_after=30)
+
+    bot.send_message = flooded
+    notifier = _notifier(store, FakeClient({"j6": _finished("j6", "متن")}), bot)
+
+    asyncio.run(notifier.poll_once())
+    asyncio.run(notifier.poll_once())
+    assert attempts == [7]  # the second sweep respects retry_after
+    assert store.watch("j6") is not None  # still owed to the user
+
+
+def test_long_transcripts_arrive_as_one_text_file(tmp_path):
+    store = TokenStore(str(tmp_path / "store.json"))
+    store.set(7, "token")
+    store.track("j7", 7)
+    transcript = "جملهٔ آزمایشی برای یک جلسهٔ طولانی. " * 1000  # ~37,000 characters
+    bot = FakeBot()
+    documents = []
+
+    async def send_document(chat_id, document, caption=None):
+        documents.append((chat_id, document, caption))
+
+    bot.send_document = send_document
+    notifier = _notifier(store, FakeClient({"j7": _finished("j7", transcript)}), bot)
+
+    asyncio.run(notifier.poll_once())
+    assert bot.sent == []  # no burst of ten messages
+    ((chat_id, document, caption),) = documents
+    assert chat_id == 7
+    assert document.filename == "sokhan-j7.txt"
+    assert document.data.decode("utf-8") == transcript.strip()
+    assert "فایل" in caption
+    assert store.watch("j7") is None

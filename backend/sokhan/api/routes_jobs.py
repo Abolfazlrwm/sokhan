@@ -6,11 +6,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
 from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
+from sokhan.api.pagination import decode_cursor, encode_cursor
 from sokhan.api.serializers import job_to_detail, job_to_out
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
@@ -138,18 +139,32 @@ def create_job(
 @router.get("", response_model=JobListResponse)
 def list_jobs(
     limit: int = Query(100, ge=1, le=200),
+    before: str | None = Query(
+        None, max_length=256, description="`next_cursor` of the previous page"
+    ),
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> JobListResponse:
-    jobs = session.scalars(
-        select(Job)
-        .options(*job_list_options())
-        .where(Job.user_id == user.id)
-        .order_by(Job.created_at.desc())
-        .limit(limit)
+    """The caller's jobs, newest first, one page at a time."""
+    stmt = select(Job).options(*job_list_options()).where(Job.user_id == user.id)
+    if before is not None:
+        created_at, job_id = decode_cursor(before)
+        stmt = stmt.where(
+            or_(
+                Job.created_at < created_at,
+                and_(Job.created_at == created_at, Job.id < job_id),
+            )
+        )
+    # One row beyond the page tells whether another page exists.
+    rows = session.scalars(
+        stmt.order_by(Job.created_at.desc(), Job.id.desc()).limit(limit + 1)
     ).all()
+    page = rows[:limit]
+    next_cursor = encode_cursor(page[-1].created_at, page[-1].id) if len(rows) > limit else None
     total = session.scalar(select(func.count()).select_from(Job).where(Job.user_id == user.id))
-    return JobListResponse(items=[job_to_out(job) for job in jobs], total=int(total or 0))
+    return JobListResponse(
+        items=[job_to_out(job) for job in page], total=int(total or 0), next_cursor=next_cursor
+    )
 
 
 @router.get("/{job_id}", response_model=JobDetailOut)
