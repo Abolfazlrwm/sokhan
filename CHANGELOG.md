@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-07
+
+### Persian transcription
+
+- On CPU, short Persian voice messages now decode for words first, without
+  requiring Whisper to emit timestamps. The same pinned weights are used.
+  Phrase timing remains available when requested before the run; long
+  recordings retain the timed windowing path. Digital silence and DC-only
+  input are not treated as speech. A text-first subtitle spans the clip;
+  it is not presented as word alignment.
+- On the 12 development clips the previous Persian decoder had 33 word
+  errors in 81 words, versus 22 with text-first decoding. On a second set of
+  16 short Common Voice test clips, selected before comparing decoders, the
+  figures were 231 vs 22 in 115 words. Two repetitive old outputs dominate
+  that second total; excluding those two examples the comparison is 36 vs
+  17 in 98 words. These are fixture measurements, not general accuracy claims.
+  See the [paired observations](benchmarks/results/persian-short-message-ab.json).
 - The browser demo now defaults to a pinned Persian-tuned base model on CPU;
   manual selections are preserved. It recovers text for a short clip when
   timestamp decoding returns nothing, and labels whole-clip subtitle cues.

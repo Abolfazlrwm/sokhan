@@ -285,7 +285,7 @@ vm.runInContext(`(async () => {
     calls++;
     return options.return_timestamps ? {text: "", chunks: []} : {text: "سلام"};
   };
-  const audible = new Float32Array(16000).fill(0.1);
+  const audible = Float32Array.from({length: 16000}, (_, i) => 0.1 * Math.sin(i * 0.17));
   const [span] = await transcribeWindow(audible, 0, true, true);
   if (calls !== 2 || !span?.coarse || span.text !== "سلام" || span.start !== 0 || span.end !== 1) {
     throw Error("missing single-clip text fallback or incorrect cue bounds");
@@ -293,6 +293,41 @@ vm.runInContext(`(async () => {
   calls = 0;
   await transcribeWindow(new Float32Array(16000), 0, true, true);
   await transcribeWindow(audible, 20, false, true);
-  if (calls !== 2) throw Error("do not retry silence or invent an overlapping cue");
+  if (calls !== 1) throw Error("skip digital silence; no untimed fallback for overlapping windows");
+
+  let modes = [];
+  asr = async (_, options) => {
+    modes.push(options.return_timestamps);
+    return options.return_timestamps
+      ? { text: "درود", chunks: [{timestamp: [0.1, 0.8], text: "درود"}] }
+      : { text: "سلام" };
+  };
+  const [textFirst] = await transcribeWindow(audible, 0, true, true, false);
+  if (modes.join() !== "false" || textFirst.text !== "سلام" || !textFirst.textFirst ||
+      !textFirst.coarse || textFirst.start !== 0 || textFirst.end !== 1) {
+    throw Error("short text mode should use one plain decode and exactly one full-clip cue");
+  }
+  modes = [];
+  const [timed] = await transcribeWindow(audible, 0, true, true, true);
+  if (modes.join() !== "true" || timed.start !== 0.1 || timed.end !== 0.8 || timed.coarse) {
+    throw Error("requesting phrase times must keep the original timed output");
+  }
+  modes = [];
+  await transcribeWindow(new Float32Array(16000).fill(0.3), 0, true, true, false);
+  if (modes.length) throw Error("a constant DC signal is not speech");
+  const long = Float32Array.from({length: 160001}, (_, i) => audible[i % audible.length]);
+  await transcribeWindow(long, 0, true, true, false);
+  await transcribeWindow(audible, 20, false, true, false);
+  currentModelId = "Xenova/whisper-small";
+  await transcribeWindow(audible, 0, true, true, false);
+  if (modes.join() !== "true,true,true") throw Error("long, overlapping or other-model input changed");
+  currentModelId = "armantee/whisper-base-persian-onnx";
+  modes = [];
+  asr = async (_, options) => {
+    modes.push(options.return_timestamps);
+    return { text: "", chunks: [] };
+  };
+  const empty = await transcribeWindow(audible, 0, true, true, false);
+  if (modes.join() !== "false,true" || empty.length) throw Error("empty passes should stop after one retry");
 })()`, scope).then(() => console.log("check_demo_ui: OK"))
   .catch(error => { console.error(error); process.exitCode = 1; });

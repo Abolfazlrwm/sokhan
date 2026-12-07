@@ -1,9 +1,11 @@
 // Measure the browser demo, not the Python engine: select a real model, feed
 // the public fixture through the file picker, and read each finished result.
 // Usage: node benchmarks/browser_asr.mjs URL MODEL OUTPUT.json [msedge|chrome]
-import { readFile, writeFile } from "node:fs/promises";
+// Override SOKHAN_BROWSER_MANIFEST only for a fixture you intend the page to
+// read. Paths in the pipe-delimited manifest must stay inside its directory.
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 
@@ -11,9 +13,16 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { chromium } = createRequire(resolve(root, "web/package.json"))("playwright");
 const [url, model, output, channel] = process.argv.slice(2);
 if (!url || !model || !output) throw new Error("Expected URL MODEL OUTPUT.json [browser channel]");
-const data = resolve(root, "benchmarks/data");
-const manifest = await readFile(resolve(data, "manifest.csv"), "utf8");
-const clips = manifest.trim().split(/\r?\n/u).slice(1).map(line => line.split("|"));
+const manifestPath = resolve(process.env.SOKHAN_BROWSER_MANIFEST || resolve(root, "benchmarks/data/manifest.csv"));
+const data = await realpath(dirname(manifestPath));
+const manifest = await readFile(manifestPath, "utf8");
+const [header, ...lines] = manifest.trim().split(/\r?\n/u);
+if (header !== "audio_file|reference" || !lines.length) throw new Error("Expected audio_file|reference rows");
+const clips = lines.map(line => {
+  const separator = line.indexOf("|");
+  if (separator < 1 || !line.slice(separator + 1).trim()) throw new Error("Invalid fixture row");
+  return [line.slice(0, separator), line.slice(separator + 1)];
+});
 const fingerprint = createHash("sha256").update(manifest);
 
 // Ignore typography, but keep the spoken words. Score independently per clip:
@@ -53,11 +62,14 @@ try {
   if (!response.ok()) throw new Error(`Demo returned HTTP ${response.status()}`);
   const rows = [];
   for (const [audio, reference] of clips) {
-    const bytes = await readFile(resolve(data, audio));
+    const file = await realpath(resolve(data, audio));
+    const local = relative(data, file);
+    if (local === ".." || local.startsWith(`..${sep}`) || isAbsolute(local)) throw new Error("Clip outside fixture");
+    const bytes = await readFile(file);
     fingerprint.update(audio).update(bytes);
     await page.locator("#model").selectOption(model);
     await page.evaluate(() => { window.asrReply = null; });
-    await page.locator("#file").setInputFiles(resolve(data, audio));
+    await page.locator("#file").setInputFiles(file);
     const timer = setInterval(async () => {
       try {
         console.log(await page.locator("#status").innerText({timeout: 2000}));

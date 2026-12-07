@@ -32,6 +32,14 @@ button that terminates the worker. Audio is decoded at the context's
 natural rate and resampled offline to 16 kHz, avoiding a Chromium hang
 on opus/webm inputs.
 
+**Short Persian messages.** With the Persian CPU checkpoint, an audible
+single clip of up to ten seconds is decoded for words first. If the model
+returns no text it is tried once with timestamps. A text-first result has
+one cue covering the recording, explicitly labelled in the UI. Select
+**خط‌به‌خط با زمان** *before* recording or uploading if phrase-level subtitle
+times matter. Toggling it afterwards changes the display, not the decode.
+Long recordings still use timed windows and the existing overlap handling.
+
 Every run also gets the production text passes: the same Persian
 orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
 and rule-based punctuation restoration the backend ships.

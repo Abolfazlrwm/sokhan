@@ -528,7 +528,7 @@ function wireWorker() {
 }
 
 function spawnWorker() {
-  worker = new Worker("worker.js?v=6", { type: "module" });
+  worker = new Worker("worker.js?v=7", { type: "module" });
   wireWorker();
 }
 
@@ -613,7 +613,9 @@ function finish(payload) {
     (payload.windows > 1 ? ` در ${faDigits(payload.windows)} قطعه` : "") +
     (device ? ` روی ${device}` : "") +
     " — کاملاً روی دستگاه شما." +
-    (lastResult.segments.some(s => s.coarse) ? " زمان‌کد دقیق تشخیص داده نشد؛ بازهٔ کل کلیپ نمایش داده می‌شود." : "");
+    (lastResult.segments.some(s => s.textFirst)
+      ? " حالت متن: زیرنویس یک بازه برای کل پیام دارد. برای استخراج زمان عبارت‌ها، «خط‌به‌خط با زمان» را پیش از اجرای دوباره فعال کنید."
+      : lastResult.segments.some(s => s.coarse) ? " زمان‌کد دقیق تشخیص داده نشد؛ بازهٔ کل کلیپ نمایش داده می‌شود." : "");
   if (sampleRef) {
     // startWork hid the reference box while processing; bring it back so the
     // human transcript AND the per-run WER are both visible at the end.
@@ -629,7 +631,7 @@ function finish(payload) {
     }
   }
   copyBtn.style.display = "inline-block";
-  if (lastResult.segments.length > 1 || stampChk.checked) {
+  if (lastResult.segments.length > 0) {
     dlSrtBtn.style.display = "inline-block";
   }
   dlTxtBtn.style.display = "inline-block";
@@ -792,7 +794,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
     setBaseStatus("در حال آماده‌سازی مدل …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
     worker.postMessage(
-      { kind: "transcribe", audio, modelId: modelSel.value, seconds },
+      { kind: "transcribe", audio, modelId: modelSel.value, seconds, detailedTimes: stampChk.checked },
       [audio.buffer]
     );
   } catch (err) {

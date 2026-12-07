@@ -26,6 +26,8 @@ import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transfo
 env.allowLocalModels = false;
 
 const SAMPLE_RATE = 16000;
+const PERSIAN_CPU_MODEL = "armantee/whisper-base-persian-onnx";
+const TEXT_FIRST_MAX_SECONDS = 10; // voice messages, not multi-window recordings
 const WINDOW_SECONDS = 30; // whisper's native window
 const STRIDE_SECONDS = 5; // overlap on each side of a window
 const WINDOW = WINDOW_SECONDS * SAMPLE_RATE;
@@ -159,7 +161,33 @@ function countWindows(seconds) {
  * midpoint lies inside the window's non-overlapping core are kept, so
  * consecutive windows never duplicate the phrase spoken across a seam.
  */
-async function transcribeWindow(samples, offsetSeconds, isFirst, isLast) {
+async function transcribeWindow(samples, offsetSeconds, isFirst, isLast, detailedTimes = true) {
+  const singlePersian = isFirst && isLast && currentModelId === PERSIAN_CPU_MODEL;
+  const duration = samples.length / SAMPLE_RATE;
+  let signalPower = 0;
+  let plainTried = false;
+  if (singlePersian) {
+    // AC power, not raw RMS: a recording with only a DC offset is silence,
+    // and must not turn into plausible-looking Persian words.
+    let sum = 0, squares = 0;
+    for (const sample of samples) {
+      sum += sample;
+      squares += sample * sample;
+    }
+    const count = Math.max(1, samples.length);
+    signalPower = squares / count - (sum / count) ** 2;
+    if (signalPower <= 1e-12) return [];
+    if (!detailedTimes && duration <= TEXT_FIRST_MAX_SECONDS && signalPower > 0.004 ** 2) {
+      // On short Persian utterances, decoding words alone avoids losing
+      // opening words to the timestamp-token constraints. A whole-clip cue
+      // is labelled as such; never invent times for individual words.
+      plainTried = true;
+      const plain = await asr(samples, {language: "fa", task: "transcribe", return_timestamps: false});
+      const text = (plain.text || "").trim();
+      if (text) return [{ start: 0, end: duration, text, coarse: true, textFirst: true }];
+      // An empty primary decode is not a final answer: try the timed pass once.
+    }
+  }
   const out = await asr(samples, {
     language: "fa",
     task: "transcribe",
@@ -186,23 +214,18 @@ async function transcribeWindow(samples, offsetSeconds, isFirst, isLast) {
   // fabricate fine-grained subtitles or join untimed overlapping windows.
   if (isFirst && isLast && !segments.length) {
     let words = (out.text || "").trim();
-    const persianModel = currentModelId === "armantee/whisper-base-persian-onnx";
-    if (!words && persianModel) {
-      let sumSquares = 0;
-      for (const sample of samples) sumSquares += sample * sample;
-      if (sumSquares > samples.length * 0.004 ** 2) {
-        const plain = await asr(samples, {
-          language: "fa", task: "transcribe", return_timestamps: false,
-        });
-        words = (plain.text || "").trim();
-      }
+    if (!words && singlePersian && !plainTried && signalPower > 0.004 ** 2) {
+      const plain = await asr(samples, {
+        language: "fa", task: "transcribe", return_timestamps: false,
+      });
+      words = (plain.text || "").trim();
     }
     if (words) segments.push({ start: 0, end: samples.length / SAMPLE_RATE, text: words, coarse: true });
   }
   return segments;
 }
 
-async function transcribe(audio, modelId, seconds) {
+async function transcribe(audio, modelId, seconds, detailedTimes) {
   await loadBest(modelId);
 
   if (!seconds || seconds <= 0) seconds = audio.length / SAMPLE_RATE;
@@ -237,7 +260,8 @@ async function transcribe(audio, modelId, seconds) {
         sub,
         offset / SAMPLE_RATE,
         isFirst,
-        isLast
+        isLast,
+        detailedTimes
       );
     } catch (err) {
       if (
@@ -289,12 +313,12 @@ self.onmessage = async (event) => {
   // swallowed every command and left the demo hanging at "processing"
   // forever. Reject only origins that are present AND foreign.
   if (event.origin && event.origin !== self.location.origin) return;
-  const { kind, modelId, audio, seconds } = event.data;
+  const { kind, modelId, audio, seconds, detailedTimes = true } = event.data;
   try {
     if (kind === "load") {
       await loadBest(modelId);
     } else if (kind === "transcribe") {
-      await transcribe(audio, modelId, seconds);
+      await transcribe(audio, modelId, seconds, detailedTimes);
     }
   } catch (err) {
     console.error(err);
