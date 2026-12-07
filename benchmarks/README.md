@@ -336,3 +336,18 @@ of a size name, which is how the fine-tuned rows above are produced.
   (Common Voice release 26.0). 12 clips sampled with a fixed seed
   (`random.seed(7)`) from the 96 test rows whose audio shipped in that
   mirror.
+
+## Browser CPU accuracy (separate from the faster-whisper benchmark)
+
+On the same 12 Persian clips, the old multilingual small model made 68 word
+edits in 81 reference words (84.0% WER). The Persian-tuned base checkpoint
+with the short-clip text fallback made 33 (40.7%). Both runs used the same
+Edge version and CPU/WASM on one machine. The first run used the public HF
+Space and the second a local preview. Do not compare these rates directly to
+the backend table: both decoding and scoring differ. This fixture is small;
+independence from the upstream model's training data is not established.
+
+[Matched transcripts, timings and normalization](results/browser-fa-cpu-comparison.json).
+Use the **Browser ASR benchmark** action (`live` or `checkout`), or run
+`node benchmarks/browser_asr.mjs URL MODEL OUTPUT.json msedge` after installing
+`web/` dependencies. Omitting `msedge` uses Playwright's installed Chromium.

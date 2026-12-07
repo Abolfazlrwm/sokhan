@@ -346,7 +346,7 @@ explicit instead of implied:
   on 12 clips the jump from `small` to `medium`/turbo is statistically
   clear, while turbo vs `medium` (−10.0 points, 95 % CI −24.7 to +3.5) is
   not yet separable. The browser demo auto-selects the same turbo engine
-  on WebGPU browsers (small stays the default elsewhere). The
+  on WebGPU browsers (a separate Persian-tuned ONNX base model is the CPU demo default). The
   GPU fine-tune — LoRA on `whisper-small`, 500 clips, free Colab T4 —
   measures **WER 68.8% / CER 23.6%**
   ([Abol0pati/whisper-small-fa-sokhan](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan)),

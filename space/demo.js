@@ -33,14 +33,13 @@ const SAMPLES = [
 
 // Best-accuracy engine (measured 40.0% WER on the Persian server fixture vs
 // 72.5% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
-// small stays the default everywhere else. The user's manual pick is
+// Persian-tuned base is the CPU default. The user's manual pick is
 // remembered, but only ever restored when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
 // The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
 // is NOT listed statically: the option is injected only when the Hub actually
 // serves the repo, so an unpublished export can never break the picker. Once
-// injected it becomes the default on non-WebGPU browsers (68.8% WER vs 72.5%
-// for untuned small under the v3 stack, same ~250 MB download class).
+// available it is offered alongside the measured Persian CPU default.
 const FINETUNED_MODEL = "Abol0pati/whisper-small-fa-sokhan-web";
 const FINETUNED_PROBE =
   "https://huggingface.co/" + FINETUNED_MODEL + "/resolve/main/config.json";
@@ -295,11 +294,9 @@ function restorePunctuationParagraph(text) {
 }
 
 // ---------- model auto-pick ----------
-// WebGPU browsers get the best-measured engine by default; everyone else
-// keeps small — unless the Sokhan fine-tune for the browser is actually on
-// the Hub, in which case that (68.8% WER vs 72.5% untuned small) becomes the
-// default. An explicit choice (localStorage) wins, but a stored turbo pick is
-// only restored when this browser still supports WebGPU.
+// Use turbo with WebGPU, Persian-tuned base otherwise. Restore a deliberate
+// earlier selection when supported. The optional Sokhan checkpoint remains
+// available for comparison if published.
 
 async function gpuAvailable() {
   try {
@@ -327,7 +324,7 @@ async function ensureFinetunedOption() {
   const opt = document.createElement("option");
   opt.value = FINETUNED_MODEL;
   opt.textContent =
-    "فاین‌تیون‌شدهٔ سخن (small-fa) — آموزش‌دیده روی فارسی، دقیق‌تر از small، دانلود ~۲۵۰ مگابایت";
+    "فاین‌تیون‌شدهٔ سخن (small-fa) — آموزش‌دیده روی فارسی، دانلود ~۲۵۰ مگابایت";
   // second slot: after the WebGPU-only turbo, before the plain models
   modelSel.insertBefore(opt, modelSel.options[1] || null);
   return true;
@@ -353,14 +350,11 @@ async function applyDefaultModel() {
     modelHint.textContent = hasFinetuned
       ? "WebGPU شناسایی شد — دقیق‌ترین مدل خودکار انتخاب شد؛ نسخهٔ فاین‌تیون‌شدهٔ سبک‌تر و بقیهٔ مدل‌ها در فهرست هستند."
       : "WebGPU شناسایی شد — دقیق‌ترین مدل (بهترین عدد بنچمارک فارسی) خودکار انتخاب شد؛ مدل سبک‌تر را می‌توانید از فهرست برگزینید.";
-  } else if (hasFinetuned) {
-    modelSel.value = FINETUNED_MODEL;
-    modelHint.textContent =
-      "مدل فاین‌تیون‌شدهٔ سخن روی دستگاه اجرا می‌شود — روی همین مرورگر (بدون WebGPU) دقیق‌ترین گزینهٔ سبک است و پیش‌فرض شد.";
-  } else if (stored === TURBO_MODEL) {
-    // A turbo pick carried over from a WebGPU browser cannot run here.
-    modelHint.textContent =
-      "انتخاب قبلی شما فقط روی WebGPU اجرا می‌شود؛ روی این مرورگر مدل کوچک پیش‌فرض شد.";
+  } else {
+    modelSel.value = "armantee/whisper-base-persian-onnx";
+    modelHint.textContent = stored === TURBO_MODEL
+      ? "مدل turbo به WebGPU نیاز دارد؛ مدل ویژهٔ فارسی روی CPU انتخاب شد."
+      : "مدل ویژهٔ گفتار فارسی روی CPU اجرا می‌شود؛ مدل‌های دیگر هم برای مقایسه در دسترس‌اند.";
   }
 }
 
@@ -618,7 +612,8 @@ function finish(payload) {
     (lastAudioSeconds ? ` برای ${faDigits(lastAudioSeconds.toFixed(1))} ثانیه صدا` : "") +
     (payload.windows > 1 ? ` در ${faDigits(payload.windows)} قطعه` : "") +
     (device ? ` روی ${device}` : "") +
-    " — کاملاً روی دستگاه شما.";
+    " — کاملاً روی دستگاه شما." +
+    (lastResult.segments.some(s => s.coarse) ? " زمان‌کد دقیق تشخیص داده نشد؛ بازهٔ کل کلیپ نمایش داده می‌شود." : "");
   if (sampleRef) {
     // startWork hid the reference box while processing; bring it back so the
     // human transcript AND the per-run WER are both visible at the end.

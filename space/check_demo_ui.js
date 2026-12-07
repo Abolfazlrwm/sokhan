@@ -52,8 +52,8 @@ const staticChecks = [
   [/id="dl-srt"/, "SRT download button present"],
   [/id="sample-run"/, "sample run button id"],
   [/demo\.js\?v=\d+/, "demo.js cache-busted"],
-  [/<option value="Xenova\/whisper-small" selected/, "small remains the lightweight default"],
-  [/<option value="armantee\/whisper-base-persian-onnx"/, "Persian-tuned CPU option present"],
+  [/<option value="Xenova\/whisper-small"/, "multilingual small remains available"],
+  [/<option value="armantee\/whisper-base-persian-onnx" selected/, "Persian-tuned CPU default"],
   [/<option value="onnx-community\/whisper-large-v3-turbo"/, "turbo option present"],
 ];
 for (const [re, label] of staticChecks) {
@@ -135,9 +135,10 @@ async function pick(storedPick, hasGpu, hubHasFinetuned) {
   // The module captured modelSel/modelHint at load time, so mutate THOSE
   // elements instead of replacing them.
   const el = globalThis.__els["model"];
-  el.value = "Xenova/whisper-small";
+  el.value = "armantee/whisper-base-persian-onnx";
   el.options = [
     { value: "onnx-community/whisper-large-v3-turbo" },
+    { value: "armantee/whisper-base-persian-onnx" },
     { value: "Xenova/whisper-small" },
     { value: "Xenova/whisper-base" },
   ];
@@ -146,19 +147,17 @@ async function pick(storedPick, hasGpu, hubHasFinetuned) {
   return { value: el.value, hint: globalThis.__els["model-hint"].textContent, el };
 }
 
-// no Hub repo, no WebGPU -> small (the classic default)
+// No Hub repo, no WebGPU -> the measured Persian CPU model
 let r = await pick(null, false, false);
-assert.strictEqual(r.value, "Xenova/whisper-small", "no hub, no gpu -> small");
-assert.strictEqual(r.el.options.length, 3, "no option injected when probe fails");
+assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "CPU -> Persian-tuned base");
+assert.strictEqual(r.el.options.length, 4, "no option injected when probe fails");
 
-// Hub repo present, no WebGPU -> fine-tuned injected + becomes default
+// Hub repo present, no WebGPU -> optional model is added but no silent switch
 r = await pick(null, false, true);
-assert.strictEqual(r.el.options.length, 4, "fine-tuned option injected");
+assert.strictEqual(r.el.options.length, 5, "fine-tuned option injected");
 assert.strictEqual(r.el.options[1].value, "Abol0pati/whisper-small-fa-sokhan-web",
   "injected at the second slot (after turbo)");
-assert.strictEqual(r.value, "Abol0pati/whisper-small-fa-sokhan-web",
-  "no gpu + published fine-tune -> fine-tuned default");
-assert.ok(r.hint.includes("فاین"), "hint explains the fine-tuned default");
+assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "optional model does not change CPU default");
 
 // Hub repo present, WebGPU -> turbo still wins (40.0% vs 68.8% WER)
 r = await pick(null, true, true);
@@ -170,7 +169,7 @@ assert.ok(r.hint.includes("WebGPU"), "hint explains the auto-pick");
 r = await pick(null, true, false);
 assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
   "gpu + no fine-tune -> turbo default");
-assert.strictEqual(r.el.options.length, 3, "nothing injected when probe fails");
+assert.strictEqual(r.el.options.length, 4, "nothing injected when probe fails");
 
 // stored non-turbo pick restores anywhere
 r = await pick("Xenova/whisper-base", false, false);
@@ -182,16 +181,16 @@ r = await pick("Abol0pati/whisper-small-fa-sokhan-web", false, true);
 assert.strictEqual(r.value, "Abol0pati/whisper-small-fa-sokhan-web",
   "stored fine-tuned pick restores");
 
-// stale turbo pick on a WebGPU-less browser falls back to small
+// stale turbo pick on a WebGPU-less browser falls back to the CPU default
 r = await pick("onnx-community/whisper-large-v3-turbo", false, false);
-assert.strictEqual(r.value, "Xenova/whisper-small",
-  "stale turbo pick falls back to small");
+assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx",
+  "stale turbo pick falls back to Persian CPU model");
 assert.ok(r.hint.includes("WebGPU"), "fallback hint explains itself");
 
 // probe failure must never throw or leak options
 globalThis.__fetchReply = { ok: false };
 r = await pick(null, false, false);
-assert.strictEqual(r.value, "Xenova/whisper-small", "probe 404 -> small default");
+assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "probe failure keeps CPU default");
 
 // ---- 3b. the worker profile + the change listener ----
 const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
@@ -274,4 +273,26 @@ const code = `${prelude}\n${source}\n${harness}`.replace(
 const tmp = path.join(os.tmpdir(), "sokhan_demo_ui_check.mjs");
 fs.writeFileSync(tmp, code);
 execSync(`node "${tmp}"`, { stdio: "inherit" });
-console.log("check_demo_ui: OK");
+// Exercise the real window collector with controlled decoder replies. These
+// contract checks do not measure accuracy; browser_asr.mjs uses real weights.
+const vm = require("node:vm");
+const scope = vm.createContext({ self: {}, console, env: {} });
+vm.runInContext(workerJs.replace(/^import .+$/m, ""), scope);
+vm.runInContext(`(async () => {
+  currentModelId = "armantee/whisper-base-persian-onnx";
+  let calls = 0;
+  asr = async (_, options) => {
+    calls++;
+    return options.return_timestamps ? {text: "", chunks: []} : {text: "سلام"};
+  };
+  const audible = new Float32Array(16000).fill(0.1);
+  const [span] = await transcribeWindow(audible, 0, true, true);
+  if (calls !== 2 || !span?.coarse || span.text !== "سلام" || span.start !== 0 || span.end !== 1) {
+    throw Error("missing single-clip text fallback or incorrect cue bounds");
+  }
+  calls = 0;
+  await transcribeWindow(new Float32Array(16000), 0, true, true);
+  await transcribeWindow(audible, 20, false, true);
+  if (calls !== 2) throw Error("do not retry silence or invent an overlapping cue");
+})()`, scope).then(() => console.log("check_demo_ui: OK"))
+  .catch(error => { console.error(error); process.exitCode = 1; });

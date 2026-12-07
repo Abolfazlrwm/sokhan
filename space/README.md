@@ -50,7 +50,7 @@ under the v3 decode stack) is wired in but never shown until it exists:
 on every visit the page probes the Hub for that repo's `config.json`, and
 only when the ONNX export (produced by notebook cell 11 via
 `training/export_web_onnx.py`) is actually published does the option
-appear — and become the default on non-WebGPU browsers. Until then the
+appear for manual comparison. The pinned Persian base model is the CPU default. Until then the
 fine-tuned checkpoint keeps serving through the production engine
 (faster-whisper) — the A/B app for that lives in
 [`space/gradio/`](https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio)

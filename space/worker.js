@@ -181,6 +181,24 @@ async function transcribeWindow(samples, offsetSeconds, isFirst, isLast) {
     if (!text) continue;
     segments.push({ start, end, text });
   }
+  // Some fine-tuned checkpoints can decode words but emit no usable
+  // timestamps. For one short audible clip only, recover the text; never
+  // fabricate fine-grained subtitles or join untimed overlapping windows.
+  if (isFirst && isLast && !segments.length) {
+    let words = (out.text || "").trim();
+    const persianModel = currentModelId === "armantee/whisper-base-persian-onnx";
+    if (!words && persianModel) {
+      let sumSquares = 0;
+      for (const sample of samples) sumSquares += sample * sample;
+      if (sumSquares > samples.length * 0.004 ** 2) {
+        const plain = await asr(samples, {
+          language: "fa", task: "transcribe", return_timestamps: false,
+        });
+        words = (plain.text || "").trim();
+      }
+    }
+    if (words) segments.push({ start: 0, end: samples.length / SAMPLE_RATE, text: words, coarse: true });
+  }
   return segments;
 }
 
