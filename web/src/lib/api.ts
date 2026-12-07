@@ -78,6 +78,7 @@ export interface TranscriptSegment {
 export interface JobDetail {
   /** Absent on servers that predate transcript review. */
   transcript_revision?: number;
+  review_threshold?: number;
   summary_outdated?: boolean;
   id: string;
   filename: string;

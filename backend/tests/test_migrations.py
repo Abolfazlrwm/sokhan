@@ -165,3 +165,42 @@ def test_startup_refuses_outdated_schema_without_auto_migrate(tmp_path, monkeypa
     finally:
         db.reset()
         get_settings.cache_clear()
+
+
+def test_review_upgrade_preserves_existing_cues_and_summary(engine):
+    # A real 1.8 database, with data, on a disposable file only.
+    with engine.begin() as connection:
+        command.upgrade(alembic_config(connection), "0007")
+        connection.execute(
+            sa.text(
+                "INSERT INTO users (id,email,password_hash,token_hash,created_at) "
+                "VALUES ('u','sample@example.com','x','t','2026-01-01')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO jobs (id,user_id,filename,stored_path,language,status,progress,"
+                "duration_seconds,want_summary,text,summary,created_at) VALUES "
+                "('j','u','a.wav','unused','fa','completed',100,4,1,'سلام','خلاصه','2026-01-01')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                'INSERT INTO segments (job_id,position,start,"end",text,confidence) '
+                "VALUES ('j',0,0,4,'سلام',0.7)"
+            )
+        )
+    upgrade_database(engine)
+    with engine.begin() as connection:
+        row = connection.execute(
+            sa.text("SELECT text,summary,transcript_revision,original_summary FROM jobs")
+        ).one()
+        assert tuple(row) == ("سلام", "خلاصه", 0, None)
+        assert tuple(
+            connection.execute(sa.text("SELECT text,confidence,original_text FROM segments")).one()
+        ) == ("سلام", 0.7, None)
+        connection.execute(sa.text("UPDATE segments SET original_text=text, text='درود'"))
+    with engine.begin() as connection:
+        with pytest.raises(RuntimeError, match="Restore all corrected transcripts"):
+            command.downgrade(alembic_config(connection), "0007")
+    assert _revision(engine) == head_revision()

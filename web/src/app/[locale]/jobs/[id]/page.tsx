@@ -385,7 +385,7 @@ export default function JobDetailPage() {
                 <ol className="mt-4 space-y-2.5">
                   {job.segments.map((segment) => (
                     <li
-                      key={segment.position}
+                      key={`${job.id}:${segment.position}`}
                       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-stone-50 px-3 py-2.5"
                     >
                       <span
@@ -400,7 +400,7 @@ export default function JobDetailPage() {
                         </span>
                       ) : null}
                       {segment.confidence !== null &&
-                      segment.confidence < LOW_CONFIDENCE_THRESHOLD ? (
+                      segment.confidence < (job.review_threshold ?? LOW_CONFIDENCE_THRESHOLD) ? (
                         <span
                           title={t("confidencePercent", {
                             percent: Math.round(segment.confidence * 100),

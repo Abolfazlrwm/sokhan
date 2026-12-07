@@ -1,5 +1,6 @@
 """Serialization helpers shared by the jobs and search routers."""
 
+from sokhan.config import get_settings
 from sokhan.models import Job, Segment
 from sokhan.schemas import JobDetailOut, JobOut, SegmentOut
 
@@ -31,6 +32,7 @@ def segment_to_out(segment: Segment) -> SegmentOut:
 def job_to_detail(job: Job) -> JobDetailOut:
     return JobDetailOut(
         transcript_revision=job.transcript_revision,
+        review_threshold=get_settings().low_confidence_threshold,
         summary_outdated=job.original_summary is not None,
         id=job.id,
         filename=job.filename,

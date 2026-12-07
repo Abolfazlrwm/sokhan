@@ -40,7 +40,7 @@ class SegmentOut(BaseModel):
 
     `position` is a 1-based ordinal matching the SRT block numbering.
     `confidence` is the model's exp(avg_logprob) estimate in (0, 1], or null
-    when the engine does not produce one.
+    when the engine does not produce one or the text is human-edited.
     """
 
     position: int
@@ -82,6 +82,7 @@ class SegmentCorrection(BaseModel):
 
 class JobDetailOut(JobOut):
     transcript_revision: int = 0
+    review_threshold: float = 0.5
     summary_outdated: bool = False
     language: str
     want_summary: bool

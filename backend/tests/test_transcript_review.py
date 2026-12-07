@@ -117,3 +117,17 @@ def test_two_editors_cannot_lose_an_update(client, auth, job_id):
     latest = client.get(f"/jobs/{job_id}", headers=auth).json()
     assert latest["transcript_revision"] == 1
     assert sum(s["original_text"] is not None for s in latest["segments"]) == 1
+
+
+def test_review_threshold_follows_operator_configuration(client, auth, job_id, monkeypatch):
+    from sokhan.config import get_settings
+
+    monkeypatch.setenv("LOW_CONFIDENCE_THRESHOLD", "0.9")
+    get_settings.cache_clear()
+    detail = client.get(f"/jobs/{job_id}", headers=auth).json()
+    assert detail["review_threshold"] == 0.9
+    # The timeline and subtitle flags use the same configured threshold.
+    srt = client.get(f"/jobs/{job_id}/transcript?format=srt", headers=auth).text
+    assert srt.count("⚠") == sum(
+        s["confidence"] < detail["review_threshold"] for s in detail["segments"]
+    )
