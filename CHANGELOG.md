@@ -5,6 +5,77 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-07
+
+Patch release from a full-stack review. Each fix below ships with a
+regression test that reproduces the defect. No database migration, no model
+or decoding change. If you raised `MAX_UPLOAD_MB`, rebuild the web image
+(prebuilt images use the default 200).
+
+### Fixed
+
+- **Dashboard uploads over 10 MB hung.** The dashboard's `/api` proxy
+  (Next.js) cut request bodies off at 10 MB by default, so larger recordings
+  never fully reached the API. It now accepts the API's own limit,
+  `MAX_UPLOAD_MB` plus 1 MB, which is also a web build argument (compose
+  passes it). A new end-to-end test uploads 13 MB through the dashboard.
+- **A broker outage no longer strands uploads.** With Redis unreachable the
+  API undoes the upload (row and stored audio) and answers `503` with
+  `Retry-After`, instead of a 500 and a queued job that kept counting
+  against the monthly allowance until a worker restarted. A retry that
+  cannot be queued returns to `failed`.
+- **Upload names are cleaned and bounded.** Path components, control
+  characters and bidi overrides are removed and names are capped at 255
+  characters; PostgreSQL used to reject longer names with a 500 after the
+  audio was stored. Download headers always carry a valid ASCII fallback
+  plus the UTF-8 name.
+- **DOCX:** control characters no longer fail the export, and Persian
+  transcripts are right-to-left documents.
+- **Subtitles:** a blank line inside recognized text no longer splits an
+  SRT/WebVTT cue; the merged timeline is ordered after clamping.
+- **Summaries:** a failing summary step (including an `LLM_API_BASE` httpx
+  cannot parse) no longer discards a finished transcript.
+- **Sign-up races** answer 409 (web) or resume the account (Telegram bot)
+  instead of a 500. Addresses under the bot's reserved domain can no longer
+  be registered.
+
+### Security
+
+- Secrets in headers and cookies (CSRF token, admin key, bot secret, metrics
+  token, device cookie) are compared as bytes: non-ASCII input is a 403/401,
+  not a 500.
+- JSON text with unpaired surrogates is a 422 instead of a 500, and
+  validation errors no longer echo the submitted values (a malformed sign-in
+  body used to come back with its password).
+- The Telegram bot's token store is created owner-only (0600) and fsynced;
+  an unreadable store is moved aside instead of crash-looping the bot.
+
+### Performance
+
+- Job lists and search no longer load transcripts: `GET /jobs` over 100
+  one-hour transcripts went from a 202 ms to a 34 ms median on the same
+  machine (`benchmarks/api_list_latency.py`).
+- The account export runs a constant number of queries (was 3 + one per job).
+- Uploads no longer hold the account row lock or a database connection while
+  the file is copied, probed or decoded.
+
+### Changed
+
+- The upload page explains rejected uploads (file too large, unreadable
+  audio, service temporarily unavailable) instead of a generic error.
+- Web dependencies: lucide-react 1.88, next-intl 4.16.3, @types/node and
+  @types/react (supersedes #53, whose lockfile npm 10 rejected).
+
+### Developer experience
+
+- Property-based tests (Hypothesis) for file names, download headers,
+  subtitle structure, search normalization and the merge timeline; they
+  found the subtitle and timeline defects above.
+- `scripts/check_versions.py` keeps the eight version declarations and the
+  release tag in sync, in CI and in the release workflow.
+- Mermaid architecture and job-lifecycle diagrams, a STRIDE
+  [threat model](docs/threat-model.md) and ADRs 0005–0008.
+
 ## [1.9.0] - 2026-12-07
 
 ### Transcript review — self-hosted service
