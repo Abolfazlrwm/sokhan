@@ -15,7 +15,7 @@ from datetime import timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from sokhan import __version__
 from sokhan.api.deps import SESSION_COOKIE, get_current_user
@@ -41,7 +41,14 @@ def export_account(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Response:
-    jobs = session.scalars(select(Job).where(Job.user_id == user.id).order_by(Job.created_at)).all()
+    # One extra query for every segment of every job, instead of one
+    # lazy load per job (an archive of 500 jobs used to cost 501 queries).
+    jobs = session.scalars(
+        select(Job)
+        .options(selectinload(Job.segments))
+        .where(Job.user_id == user.id)
+        .order_by(Job.created_at)
+    ).all()
     usage = session.scalars(
         select(Usage).where(Usage.user_id == user.id).order_by(Usage.created_at)
     ).all()
