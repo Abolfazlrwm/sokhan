@@ -12,6 +12,10 @@ updates:
       # newer majors (see CHANGELOG 0.1.0 and benchmarks/requirements.txt)
       - dependency-name: av
         update-types: ["version-update:semver-major"]
+      # Celery requires python-dateutil < 3 (closed #71: the hash-locked
+      # install is ResolutionImpossible); revisit when Celery supports 3.x
+      - dependency-name: python-dateutil
+        update-types: ["version-update:semver-major"]
 
   # deploy/requirements-sync.txt: the hash-pinned tooling of the Space sync job
   - package-ecosystem: pip
@@ -54,6 +58,12 @@ updates:
       - dependency-name: next
         update-types: ["version-update:semver-major"]
       - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # ESLint 10 and eslint-config-next 16 belong to the Next.js 16 migration
+      # (closed #68 and #69: eslint-config-next 15.5 targets ESLint 9)
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint-config-next
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions

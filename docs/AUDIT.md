@@ -276,3 +276,22 @@ follow SECURITY.md: fix, dismiss with a written justification, or track.
 Left for the maintainer: Scorecard Code-Review (needs a second reviewer),
 CII-Best-Practices (needs a bestpractices.dev registration), Maintained
 (the repository is younger than 90 days) and Fuzzing.
+
+Measured after the 1.10.1 release (Docker rescan, Scorecard and CodeQL
+on `main`):
+
+| Check | Result |
+|---|---|
+| Open code-scanning alerts | 127 → 4 (the maintainer-only Scorecard items above) |
+| Trivy | all 97 image findings fixed by the rebuilt images |
+| CodeQL | 6 → 0: two fixed in code (path injection, temp file), four dismissed as false positives with justification (#34, #35, #36, #37) |
+| Scorecard | Token-Permissions, Vulnerabilities and Security-Policy fixed; Pinned-Dependencies 6 → 8, the six remaining deliberate installs dismissed with a link to SECURITY.md |
+| CI on the release | Python 3.10–3.12, PostgreSQL and E2E on hash-pinned installs, Compose with both rebuilt images, CodeQL: green |
+| Space sync | run manually after the huggingface-hub 2.5 bump: published a new Space commit |
+
+Dependabot's follow-up PRs were triaged the same day: setup-node 7.2,
+packaging 26.4 and huggingface-hub 2.5 merged (the latter after checking
+the sync script's API against 2.x and running the sync); python-dateutil
+3.0 (Celery requires < 3 - the hash-locked install is unresolvable),
+ESLint 10 and eslint-config-next 16 (part of the Next.js 16 migration)
+closed with explanations and ignored as majors in `.github/dependabot.yml`.
