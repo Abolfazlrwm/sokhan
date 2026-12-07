@@ -17,6 +17,7 @@ import {
 import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
+import { SegmentEditor } from "@/components/segment-editor";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -348,6 +349,12 @@ export default function JobDetailPage() {
             </div>
           ) : null}
 
+          {job.summary_outdated && (
+            <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-800">
+              {t("summaryOutdated")}
+            </p>
+          )}
+
           {job.status === "completed" && job.summary ? (
             <div className="rounded-xl border border-teal-200 bg-teal-50 p-5 sm:p-6">
               <h2 className="font-bold text-teal-900">{t("summaryTitle")}</h2>
@@ -378,7 +385,7 @@ export default function JobDetailPage() {
                 <ol className="mt-4 space-y-2.5">
                   {job.segments.map((segment) => (
                     <li
-                      key={segment.position}
+                      key={`${job.id}:${segment.position}`}
                       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-stone-50 px-3 py-2.5"
                     >
                       <span
@@ -393,7 +400,7 @@ export default function JobDetailPage() {
                         </span>
                       ) : null}
                       {segment.confidence !== null &&
-                      segment.confidence < LOW_CONFIDENCE_THRESHOLD ? (
+                      segment.confidence < (job.review_threshold ?? LOW_CONFIDENCE_THRESHOLD) ? (
                         <span
                           title={t("confidencePercent", {
                             percent: Math.round(segment.confidence * 100),
@@ -403,12 +410,16 @@ export default function JobDetailPage() {
                           {t("lowConfidence")}
                         </span>
                       ) : null}
-                      <p
-                        dir="auto"
-                        className="min-w-0 flex-1 text-[15px] leading-8 text-stone-800"
-                      >
-                        {segment.text}
-                      </p>
+                      <SegmentEditor
+                        jobId={job.id}
+                        segment={segment}
+                        revision={job.transcript_revision}
+                        onUpdated={(updated) => setJob((current) =>
+                          current?.id === updated.id &&
+                          (updated.transcript_revision ?? 0) >= (current.transcript_revision ?? 0)
+                            ? updated : current
+                        )}
+                      />
                     </li>
                   ))}
                 </ol>

@@ -33,6 +33,8 @@ On CPU, the demo uses a [Persian-tuned Whisper base model](space/README.md) by d
 
 ## In the self-hosted app
 
+**Fix a word without re-uploading the recording.** Open a completed job, select **Edit** next to a timed segment and save the correction. The copy button, archive search and downloads use the revised transcript. **Restore model text** undoes that cue. Original wording is retained for undo, so this is not a redaction tool.
+
 - Upload audio or video, follow progress and download TXT, SRT, VTT, DOCX or JSON. Low-confidence segments are marked for human review. Failed jobs can be retried while the recording is still stored.
 - Search the Persian archive across spelling and keyboard variants. Summaries are **optional and off by default**; they require a configured LLM endpoint.
 - Use the OpenAI-compatible transcription endpoint, signed completion webhooks, [Telegram bot](bot/) or [MCP server](mcp-server/README.md).
@@ -98,7 +100,7 @@ docker pull ghcr.io/abolfazlrwm/sokhan-web:latest
 `build:` blocks: keep `up -d --build` to build locally, or
 `docker compose -f deploy/docker-compose.yml pull` and
 `up -d --no-build` to run the published images. Pinned versions follow the
-git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.8.0`). The dashboard calls
+git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.9.0`). The dashboard calls
 the API through its own `/api` path, which the web server proxies to
 `API_PROXY_TARGET` (default `http://api:8000`, baked at build time), so one
 image works on any host or domain.

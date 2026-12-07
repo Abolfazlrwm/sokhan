@@ -72,9 +72,14 @@ export interface TranscriptSegment {
   /** Model confidence exp(avg_logprob) in (0, 1]; null when unavailable. */
   confidence: number | null;
   text: string;
+  original_text?: string | null;
 }
 
 export interface JobDetail {
+  /** Absent on servers that predate transcript review. */
+  transcript_revision?: number;
+  review_threshold?: number;
+  summary_outdated?: boolean;
   id: string;
   filename: string;
   status: JobStatus;
@@ -314,6 +319,17 @@ export async function uploadJob(
 
 export async function listJobs(): Promise<JobListResponse> {
   return requestJson("/jobs", { authenticated: true });
+}
+
+export async function correctSegment(
+  jobId: string, position: number, expectedRevision: number, text: string | null,
+): Promise<JobDetail> {
+  return requestJson(`/jobs/${encodeURIComponent(jobId)}/segments/${position}`, {
+    method: "PATCH",
+    authenticated: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_revision: expectedRevision, text }),
+  });
 }
 
 export async function getJob(id: string): Promise<JobDetail> {

@@ -69,13 +69,19 @@ def export_account(
                 "error": job.error,
                 "text": job.text,
                 "summary": job.summary,
+                "original_summary": job.original_summary,
+                "transcript_revision": job.transcript_revision,
                 "segments": [
                     {
                         "start": segment.start,
                         "end": segment.end,
                         "speaker": segment.speaker,
-                        "confidence": segment.confidence,
+                        "confidence": None
+                        if segment.original_text is not None
+                        else segment.confidence,
+                        "model_confidence": segment.confidence,
                         "text": segment.text,
+                        "original_text": segment.original_text,
                     }
                     for segment in job.segments
                 ],

@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
@@ -16,10 +16,11 @@ from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
 from sokhan.core.audio import delete_audio, probe_duration_seconds
 from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_vtt
+from sokhan.core.persian import normalize_for_search
 from sokhan.core.webhooks import callback_url_problem
 from sokhan.db import get_db
 from sokhan.models import Job, JobStatus, Segment, User
-from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse
+from sokhan.schemas import JobCreated, JobDetailOut, JobListResponse, SegmentCorrection
 from sokhan.worker.tasks import enqueue_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -135,6 +136,57 @@ def get_job(
     return job_to_detail(_get_owned_job(session, job_id, user))
 
 
+@router.patch("/{job_id}/segments/{position}", response_model=JobDetailOut)
+def correct_segment(
+    job_id: str,
+    position: int,
+    correction: SegmentCorrection,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> JobDetailOut:
+    """Correct one 1-based cue, or restore it by submitting an explicit null text."""
+    # Claim the version before reading segments. Competing writes on the same
+    # job cannot both rebuild its transcript from different snapshots (SQLite
+    # and Postgres). Scope the write by owner, state AND expected revision.
+    claim = session.connection().execute(
+        update(Job)
+        .where(
+            Job.id == job_id,
+            Job.user_id == user.id,
+            Job.status == JobStatus.completed.value,
+            Job.transcript_revision == correction.expected_revision,
+        )
+        .values(transcript_revision=Job.transcript_revision + 1)
+    )
+    job = _get_owned_job(session, job_id, user)
+    if not claim.rowcount:
+        if job.status != JobStatus.completed.value:
+            raise HTTPException(409, "only completed transcripts can be corrected")
+        raise HTTPException(409, detail={"code": "stale_transcript"})
+    segments = job.segments
+    segment = next((s for s in segments if s.position + 1 == position), None)
+    if segment is None:
+        raise HTTPException(404, "segment not found")
+    original = segment.original_text if segment.original_text is not None else segment.text
+    replacement = original if correction.text is None else correction.text
+    if replacement == segment.text:
+        session.rollback()  # undo the claim; a no-op is not a new revision
+        return job_to_detail(job)
+
+    segment.original_text = None if replacement == original else original
+    segment.text = replacement
+    job.text = to_txt(segments)
+    job.text_normalized = normalize_for_search(job.text)
+    if any(s.original_text is not None for s in segments):
+        if job.summary is not None:
+            job.original_summary, job.summary = job.summary, None
+    elif job.original_summary is not None:
+        job.summary, job.original_summary = job.original_summary, None
+    response = job_to_detail(job)
+    session.commit()
+    return response
+
+
 @router.get("/{job_id}/summary")
 def get_job_summary(
     job_id: str,
@@ -142,6 +194,8 @@ def get_job_summary(
     session: Session = Depends(get_db),
 ) -> dict:
     job = _get_owned_job(session, job_id, user)
+    if job.original_summary is not None:
+        raise HTTPException(409, detail={"code": "summary_outdated"})
     if job.summary is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no summary available")
     return {"summary": job.summary}

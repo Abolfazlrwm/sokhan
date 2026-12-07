@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AuthResponse(BaseModel):
@@ -40,7 +40,7 @@ class SegmentOut(BaseModel):
 
     `position` is a 1-based ordinal matching the SRT block numbering.
     `confidence` is the model's exp(avg_logprob) estimate in (0, 1], or null
-    when the engine does not produce one.
+    when the engine does not produce one or the text is human-edited.
     """
 
     position: int
@@ -49,9 +49,41 @@ class SegmentOut(BaseModel):
     speaker: str | None = None
     confidence: float | None = None
     text: str
+    original_text: str | None = None
+
+
+class SegmentCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_revision: int = Field(strict=True, ge=0, le=2_147_483_646)
+    # Explicit null restores the originally stored ASR text.
+    text: str | None = Field(max_length=5000)
+
+    @field_validator("text")
+    @classmethod
+    def single_line(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        # A subtitle cue is one logical line. Preserve letters, numbers and
+        # ZWNJ, but reject characters that cannot safely be stored in XML/DOCX.
+        for char in value:
+            n = ord(char)
+            if (
+                (n < 32 and char not in "\t\n\r")
+                or 0x7F <= n <= 0x9F
+                or 0xD800 <= n <= 0xDFFF
+                or n in (0xFFFE, 0xFFFF)
+            ):
+                raise ValueError("invalid control character in transcript")
+        result = " ".join(value.split())
+        if not result:
+            raise ValueError("transcript text must not be blank")
+        return result
 
 
 class JobDetailOut(JobOut):
+    transcript_revision: int = 0
+    review_threshold: float = 0.5
+    summary_outdated: bool = False
     language: str
     want_summary: bool
     # Echoed so callers can verify which endpoint will be called back; the

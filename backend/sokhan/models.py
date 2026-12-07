@@ -66,6 +66,9 @@ class Job(Base):
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     text_normalized: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Hide a machine summary while human corrections exist; do not destroy it.
+    original_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    transcript_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
@@ -98,6 +101,8 @@ class Segment(Base):
     start: Mapped[float] = mapped_column(Float)
     end: Mapped[float] = mapped_column(Float)
     text: Mapped[str] = mapped_column(Text)
+    # Set once on the first human correction, cleared when that correction is undone.
+    original_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     speaker: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # exp(avg_logprob) in (0, 1] from the engine; null for rows written
     # before the confidence pass existed or by engines that produce none.
