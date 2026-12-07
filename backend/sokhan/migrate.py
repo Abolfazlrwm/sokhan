@@ -53,6 +53,7 @@ _LEGACY_MARKERS: tuple[tuple[str, tuple[str, str] | None], ...] = (
     # 0006 only recomputes derived search keys; it has no schema marker.
     ("0007", ("jobs", "audio_deleted_at")),
     ("0008", ("jobs", "transcript_revision")),
+    ("0009", ("jobs", "published_at")),
 )
 _CORE_TABLES = frozenset({"users", "jobs", "segments", "usage_records"})
 

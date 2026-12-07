@@ -201,6 +201,41 @@ def test_review_upgrade_preserves_existing_cues_and_summary(engine):
         ) == ("سلام", 0.7, None)
         connection.execute(sa.text("UPDATE segments SET original_text=text, text='درود'"))
     with engine.begin() as connection:
+        # Revisions after 0008 hold no review data and step down freely.
+        command.downgrade(alembic_config(connection), "0008")
+    with engine.begin() as connection:
         with pytest.raises(RuntimeError, match="Restore all corrected transcripts"):
             command.downgrade(alembic_config(connection), "0007")
+    assert _revision(engine) == "0008"
+
+
+def test_queue_timestamps_migration_round_trips_with_data(engine):
+    with engine.begin() as connection:
+        command.upgrade(alembic_config(connection), "0008")
+        connection.execute(
+            sa.text(
+                "INSERT INTO users (id,email,password_hash,token_hash,created_at) "
+                "VALUES ('u','sample@example.com','x','t','2026-01-01')"
+            )
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO jobs (id,user_id,filename,stored_path,language,status,progress,"
+                "duration_seconds,want_summary,created_at) VALUES "
+                "('j','u','a.wav','unused','fa','queued',0,4,0,'2026-01-01')"
+            )
+        )
+    upgrade_database(engine)
+    with engine.begin() as connection:
+        # Pre-0009 rows carry no timestamps; readers fall back to created_at.
+        assert tuple(
+            connection.execute(sa.text("SELECT status,queued_at,published_at FROM jobs")).one()
+        ) == ("queued", None, None)
+        connection.execute(sa.text("UPDATE jobs SET published_at='2026-02-01'"))
+    with engine.begin() as connection:
+        command.downgrade(alembic_config(connection), "0008")
+    assert _revision(engine) == "0008"
+    with engine.begin() as connection:
+        assert connection.execute(sa.text("SELECT status FROM jobs")).scalar_one() == "queued"
+    upgrade_database(engine)
     assert _revision(engine) == head_revision()

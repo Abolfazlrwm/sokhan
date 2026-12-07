@@ -156,8 +156,12 @@ class DatabaseCollector(Collector):
             counts: dict[str, int] = {status: int(count) for status, count in rows}
             for status in JobStatus:
                 jobs.add_metric([status.value], float(counts.get(status.value, 0)))
+            # queued_at, not created_at: a retried week-old job has waited
+            # seconds, not a week (rows before migration 0009 fall back).
             first_queued = session.scalar(
-                select(func.min(Job.created_at)).where(Job.status == JobStatus.queued.value)
+                select(func.min(func.coalesce(Job.queued_at, Job.created_at))).where(
+                    Job.status == JobStatus.queued.value
+                )
             )
             queued_since = as_aware(first_queued)
             age = (utcnow() - queued_since).total_seconds() if queued_since else 0.0
