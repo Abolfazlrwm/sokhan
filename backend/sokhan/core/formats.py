@@ -3,6 +3,7 @@
 import io
 import json
 from collections.abc import Sequence
+from html import escape
 from typing import Protocol
 
 from docx import Document
@@ -22,6 +23,11 @@ class TranscriptLike(Protocol):
 # `low_confidence_below` on the exporters). A plain text glyph, kept out of
 # the way of subtitle players and Word reviews alike.
 REVIEW_MARK = "⚠"
+
+
+def _effective_confidence(segment: TranscriptLike) -> float | None:
+    # A model score describes its own words, never a human replacement.
+    return None if getattr(segment, "original_text", None) is not None else segment.confidence
 
 
 def _review_prefix(confidence: float | None, low_confidence_below: float | None) -> str:
@@ -65,9 +71,9 @@ def to_srt(
     for position, segment in enumerate(segments, start=1):
         start = format_srt_timestamp(segment.start)
         end = format_srt_timestamp(segment.end)
-        text = segment.text.replace("\r", " ").strip() or "..."
+        text = escape(segment.text.replace("\r", " ").strip() or "...", quote=False)
         speaker_prefix = f"[{segment.speaker}] " if segment.speaker else ""
-        review = _review_prefix(segment.confidence, low_confidence_below)
+        review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         blocks.append(f"{position}\n{start} --> {end}\n{speaker_prefix}{review}{text}\n")
     return "\n".join(blocks)
 
@@ -87,9 +93,9 @@ def to_vtt(
     for segment in segments:
         start = format_vtt_timestamp(segment.start)
         end = format_vtt_timestamp(segment.end)
-        text = segment.text.replace("\r", " ").strip() or "..."
+        text = escape(segment.text.replace("\r", " ").strip() or "...", quote=False)
         voice = f"<v {segment.speaker}> " if segment.speaker else ""
-        review = _review_prefix(segment.confidence, low_confidence_below)
+        review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         lines.append(f"{start} --> {end}")
         lines.append(f"{voice}{review}{text}")
         lines.append("")
@@ -117,11 +123,14 @@ def to_json_transcript(
         "segments": [
             {
                 "position": position,
+                "edited": getattr(segment, "original_text", None) is not None,
                 "start": segment.start,
                 "end": segment.end,
                 "speaker": segment.speaker,
                 "confidence": (
-                    round(segment.confidence, 3) if segment.confidence is not None else None
+                    round(score, 3)
+                    if (score := _effective_confidence(segment)) is not None
+                    else None
                 ),
                 "text": segment.text,
             }
@@ -143,7 +152,7 @@ def to_docx(
     for segment in segments:
         timecode = format_srt_timestamp(segment.start)[:-4]  # HH:MM:SS
         prefix = f"[{segment.speaker}] " if segment.speaker else ""
-        review = _review_prefix(segment.confidence, low_confidence_below)
+        review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         document.add_paragraph(f"{timecode}  {prefix}{review}{segment.text}")
     buffer = io.BytesIO()
     document.save(buffer)
