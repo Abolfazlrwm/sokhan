@@ -79,3 +79,51 @@ def test_webhook_signature_check_rejects_non_ascii_signatures(signature):
         now=1_700_000_000,
     )
     assert not verify_signature("whsec", body, signature, "1700000000", now=1_700_000_000)
+
+
+LONE_SURROGATE_BODIES = [
+    ("/auth/register", b'{"email": "s@example.com", "password": "abc\\ud800defgh"}'),
+    ("/auth/register", b'{"email": "s\\udc00@example.com", "password": "parool-1234"}'),
+    ("/auth/login", b'{"email": "s@example.com", "password": "abc\\ud800defgh"}'),
+    ("/auth/token-login", b'{"api_token": "\\udfff"}'),
+]
+
+
+@pytest.mark.parametrize(("path", "body"), LONE_SURROGATE_BODIES)
+def test_unpaired_surrogates_in_json_are_rejected_with_422(client, path, body):
+    response = client.post(path, content=body, headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    assert "surrogate" in response.text
+
+
+def test_account_deletion_with_unpaired_surrogate_password_is_rejected(client, auth):
+    response = client.request(
+        "DELETE",
+        "/account",
+        headers={**auth, "Content-Type": "application/json"},
+        content=b'{"confirm": "sara@example.com", "password": "\\ud800"}',
+    )
+    assert response.status_code == 422
+    assert client.get("/quota", headers=auth).status_code == 200  # account untouched
+
+
+def test_bot_login_with_unpaired_surrogate_username_is_rejected(app_factory):
+    app = app_factory(BOT_API_SECRET="bot-secret-value")
+    with TestClient(app) as client:
+        response = client.post(
+            "/auth/telegram",
+            headers={"X-Bot-Secret": "bot-secret-value", "Content-Type": "application/json"},
+            content=b'{"telegram_id": 7, "username": "\\ud83d"}',
+        )
+    assert response.status_code == 422
+
+
+def test_validation_errors_never_echo_the_submitted_values(client):
+    response = client.post(
+        "/auth/login", json={"email": "s@example.com", "password": ["hunter2-secret"]}
+    )
+    assert response.status_code == 422
+    assert "hunter2-secret" not in response.text
+    error = response.json()["detail"][0]
+    assert error["loc"] == ["body", "password"]
+    assert set(error) == {"loc", "msg", "type"}

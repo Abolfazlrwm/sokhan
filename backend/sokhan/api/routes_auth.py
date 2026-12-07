@@ -54,7 +54,7 @@ from sokhan.config import get_settings
 from sokhan.core.throttle import FailureThrottle
 from sokhan.db import get_db
 from sokhan.models import User
-from sokhan.schemas import AuthResponse, SessionOut
+from sokhan.schemas import AuthResponse, SessionOut, WellFormedText
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -130,17 +130,17 @@ def _remember_device(request: Request, response: Response, user: User) -> None:
 
 
 class Credentials(BaseModel):
-    email: str
-    password: str
+    email: WellFormedText
+    password: WellFormedText
 
 
 class TelegramLogin(BaseModel):
     telegram_id: int
-    username: str | None = None
+    username: WellFormedText | None = None
 
 
 class TokenLogin(BaseModel):
-    api_token: str
+    api_token: WellFormedText
 
 
 def _validate_credentials(email: str, password: str) -> str:

@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -41,6 +42,33 @@ def _require_current_schema() -> None:
             f"database schema is at revision {current!r}, this release needs {head!r}: "
             "run `alembic -c alembic.ini upgrade head` or set AUTO_MIGRATE=true"
         )
+
+
+def _printable(value: object) -> str:
+    """Text that is always encodable as UTF-8 (unpaired surrogates become '?')."""
+    return str(value).encode("utf-8", "replace").decode("utf-8")
+
+
+def validation_error_body(exc: RequestValidationError) -> dict:
+    """Where and why a request failed validation - never what it contained.
+
+    FastAPI's default 422 echoes every offending value (``input``), so a
+    malformed sign-in body came back with its password in the response,
+    and a value that is not encodable as UTF-8 (an unpaired surrogate)
+    crashed the error response itself with a 500.
+    """
+    return {
+        "detail": [
+            {
+                "loc": [
+                    part if isinstance(part, int) else _printable(part) for part in error["loc"]
+                ],
+                "msg": _printable(error["msg"]),
+                "type": _printable(error["type"]),
+            }
+            for error in exc.errors()
+        ]
+    }
 
 
 def create_app() -> FastAPI:
@@ -133,6 +161,12 @@ def create_app() -> FastAPI:
     app.include_router(routes_account.router)
     if metrics is not None:
         app.include_router(metrics_router(metrics, settings.metrics_token))
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_failed(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=422, content=validation_error_body(exc))
 
     @app.exception_handler(StorageUnavailableError)
     async def storage_unavailable(request: Request, exc: StorageUnavailableError) -> JSONResponse:

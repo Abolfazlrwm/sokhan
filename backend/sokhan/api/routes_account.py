@@ -23,6 +23,7 @@ from sokhan.auth import verify_password
 from sokhan.core.audio import delete_audio
 from sokhan.db import get_db
 from sokhan.models import Job, Segment, Usage, User, utcnow
+from sokhan.schemas import WellFormedText
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -106,8 +107,8 @@ TELEGRAM_CONFIRMATION = "DELETE"
 
 class DeleteAccount(BaseModel):
     # The account email (web accounts) or "DELETE" (Telegram accounts).
-    confirm: str
-    password: str | None = None
+    confirm: WellFormedText
+    password: WellFormedText | None = None
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
