@@ -34,7 +34,8 @@ typecheck: ## mypy for backend, bot and MCP server
 test: ## the Python suite on SQLite
 	CELERY_ENABLED=false $(PY) -m pytest -m "not gpu_optional" $(TESTS)
 
-test-postgres: ## the backend suite on Postgres (needs SOKHAN_TEST_DATABASE_URL)
+test-postgres: ## the backend suite on a dedicated Postgres test instance
+	@test -n "$$SOKHAN_TEST_DATABASE_URL" || { echo "Set SOKHAN_TEST_DATABASE_URL to the sokhan_test control database"; exit 2; }
 	CELERY_ENABLED=false $(PY) -m pytest -m "not gpu_optional" backend/tests
 
 cov: ## the suite with branch coverage (CI floor: 82 %)

@@ -1,9 +1,9 @@
 """Shared fixtures: per-test database, API client and a seeded user.
 
 Tests run on a throwaway SQLite file by default. Set
-``SOKHAN_TEST_DATABASE_URL`` to a Postgres URL to run the same suite against
-a real server (CI does): the public schema is dropped and re-created before
-every test, then migrated to head exactly like a production start.
+``SOKHAN_TEST_DATABASE_URL`` to the dedicated PostgreSQL control database
+``sokhan_test`` to run against a real server. Each test gets a newly created
+database, migrated to head. The control database's schema is never modified.
 """
 
 import io
@@ -20,6 +20,7 @@ if BACKEND_DIR not in sys.path:
 
 import sokhan.db as db  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from postgres_sandbox import temporary_database  # noqa: E402
 from sokhan.auth import generate_token, hash_password, token_hash  # noqa: E402
 from sokhan.main import create_app  # noqa: E402
 from sokhan.models import User  # noqa: E402
@@ -38,7 +39,19 @@ def _join_inline_job_threads(timeout_seconds: float = 15.0) -> None:
 
 
 @pytest.fixture()
-def app(tmp_path, monkeypatch):
+def isolated_database_url(tmp_path):
+    control = os.environ.get("SOKHAN_TEST_DATABASE_URL")
+    if control is None:
+        yield f"sqlite:///{tmp_path / 'test.sqlite3'}"
+        return
+    with temporary_database(control) as sandbox:
+        yield sandbox.render_as_string(hide_password=False)
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch, isolated_database_url):
+    # Also point any CLI or settings-based connection at this test's DB.
+    monkeypatch.setenv("DATABASE_URL", isolated_database_url)
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("CELERY_ENABLED", "false")
     monkeypatch.setenv("SUMMARY_ENABLED", "false")
@@ -53,30 +66,20 @@ def app(tmp_path, monkeypatch):
     get_settings.cache_clear()
     reset_login_throttle()
     db.reset()
-    test_database_url = os.environ.get("SOKHAN_TEST_DATABASE_URL")
-    if test_database_url:
-        engine = db.configure(test_database_url)
-        with engine.begin() as connection:
-            # A connection left behind by an earlier test (an inline job
-            # thread that outlived it) would deadlock with the schema drop.
-            connection.execute(
-                text(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
-                )
-            )
-            connection.execute(text("DROP SCHEMA public CASCADE"))
-            connection.execute(text("CREATE SCHEMA public"))
-    else:
-        db.configure(f"sqlite:///{tmp_path / 'test.sqlite3'}")
-    db.create_all()
-    yield create_app()
-    _join_inline_job_threads()
-    if db._engine is not None:
-        db._engine.dispose()
-    db.reset()
-    get_settings.cache_clear()
-    reset_login_throttle()
+    engine = db.configure(isolated_database_url)
+    try:
+        if engine.dialect.name == "postgresql":
+            with engine.connect() as connection:
+                if connection.scalar(text("SELECT current_database()")) != engine.url.database:
+                    raise RuntimeError("refusing to migrate an unexpected database")
+        db.create_all()
+        yield create_app()
+    finally:
+        _join_inline_job_threads()
+        engine.dispose()
+        db.reset()
+        get_settings.cache_clear()
+        reset_login_throttle()
 
 
 @pytest.fixture()

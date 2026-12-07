@@ -10,25 +10,26 @@ demo on Hugging Face.
 
 ## Dev setup
 
-Python 3.12 for the backend and bot, Node 22 for the web dashboard:
+Use a Python virtual environment (CI tests 3.10–3.12) and Node 22:
 
-    pip install -e "backend[dev]" -e "bot[dev]"
+    pip install -e "backend[dev]" -e "bot[dev]" -e "mcp-server[dev]"
     cd web && npm ci
 
-Heavy extras (torch / faster-whisper) are only needed for the training
-and benchmark tooling:
-
-    pip install -r training/requirements.txt -r benchmarks/requirements.txt
-    pip install -r space/gradio/requirements.txt   # self-hostable Gradio demo
+Only install the [training](training/requirements.txt), [benchmark](benchmarks/requirements.txt)
+or [Gradio](space/gradio/requirements.txt) extras when working on those components.
 
 ## Tests, lint and commit hygiene
 
-CI runs the same commands on every push and pull request:
+From the repository root:
 
-    ruff check backend bot training benchmarks space deploy
+    pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests
+    ruff check backend bot mcp-server training benchmarks space deploy scripts
+    ruff format --check backend bot mcp-server training benchmarks space deploy scripts
     mypy --config-file backend/pyproject.toml backend/sokhan
-    pytest backend/tests bot/tests
-    cd web && npm ci && npm run build
+    mypy --config-file bot/pyproject.toml bot/sokhan_bot
+    mypy --config-file mcp-server/pyproject.toml mcp-server/sokhan_mcp
+    node space/check_demo_ui.js
+    cd web && npm run check && npm run build
 
 Enable the pre-commit hooks (ruff plus basic hygiene) once per clone:
 
@@ -37,6 +38,17 @@ Enable the pre-commit hooks (ruff plus basic hygiene) once per clone:
 Commits follow Conventional Commits (`feat:`, `fix:`, `docs:`, ...) and
 the project versions with Semantic Versioning; every user-facing change
 gets a line in CHANGELOG.md.
+
+### Testing on PostgreSQL
+
+SQLite is the default. For PostgreSQL, use a dedicated development server,
+not production. Set `SOKHAN_TEST_DATABASE_URL` to a connection URL for the
+control database **`sokhan_test`** (explicit host; optional `sslmode`). The
+test role needs `CREATEDB` on that server. Then run `make test-postgres`.
+Each app test migrates a database it created with a random name and drops
+only that database. The harness never resets the control schema or kills
+other sessions. If permissions or cleanup fail, the test fails rather than
+falling back to an existing database.
 
 ## The browser demo and the sync-space workflow
 
