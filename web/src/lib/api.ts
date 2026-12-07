@@ -213,6 +213,10 @@ function redirectToLogin(): void {
   if (typeof window === "undefined") return;
   const firstSegment = window.location.pathname.split("/")[1];
   const locale = firstSegment === "en" ? "en" : "fa";
+  // A full navigation on purpose: this runs outside React (any API call can
+  // hit an expired session) and must drop every cached query and in-memory
+  // state of the signed-out user, which a client-side push would keep.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/${locale}/login`);
 }
 

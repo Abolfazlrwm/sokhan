@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Moon, Sun } from "lucide-react";
 import { THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
@@ -9,35 +9,52 @@ function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle("dark", theme === "dark");
 }
 
+function savedTheme(): string | null {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null; // storage blocked (privacy mode): follow the system theme
+  }
+}
+
+// The theme lives in the `dark` class on <html>, set before first paint by
+// themeInitScript; React only reads it. Watching the class keeps every
+// toggle in sync, and a system theme change applies unless the user chose.
+function subscribe(onStoreChange: () => void): () => void {
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const onSystemChange = (event: MediaQueryListEvent) => {
+    const saved = savedTheme();
+    if (saved === "light" || saved === "dark") return;
+    applyTheme(event.matches ? "dark" : "light");
+  };
+  media.addEventListener("change", onSystemChange);
+  return () => {
+    observer.disconnect();
+    media.removeEventListener("change", onSystemChange);
+  };
+}
+
+function currentTheme(): Theme {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+// Unknown during server rendering: the button renders neutral, then shows
+// the real state after hydration (no mismatch warning).
+function serverTheme(): Theme | null {
+  return null;
+}
+
 export function ThemeToggle() {
   const t = useTranslations("nav");
-  const [theme, setTheme] = useState<Theme | null>(null);
-
-  useEffect(() => {
-    setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
-
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = (event: MediaQueryListEvent) => {
-      let saved: string | null = null;
-      try {
-        saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      } catch {
-      }
-      if (saved === "light" || saved === "dark") return;
-      const next: Theme = event.matches ? "dark" : "light";
-      applyTheme(next);
-      setTheme(next);
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
+  const theme = useSyncExternalStore(subscribe, currentTheme, serverTheme);
 
   const isDark = theme === "dark";
 
   function toggle() {
     const next: Theme = isDark ? "light" : "dark";
     applyTheme(next);
-    setTheme(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {

@@ -130,6 +130,24 @@ test("security headers are sent on every page", async ({ request }) => {
   expect(headers["x-content-type-options"]).toBe("nosniff");
 });
 
+test("the theme toggle follows the system until chosen, then persists", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/en/login");
+  const html = page.locator("html");
+  await expect(html).not.toHaveClass(/dark/);
+  // No saved choice: the dashboard follows a system theme change live.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
+  // An explicit choice wins over the system and survives a reload.
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(html).not.toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+  await page.reload();
+  await expect(html).not.toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+});
+
 
 test("an unreadable upload gets a specific, actionable error", async ({ page }) => {
   await signUp(page, `e2e-bad-${Date.now()}@example.com`, "parool-1234");

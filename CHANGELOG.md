@@ -16,6 +16,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   so several workers publish such a job once and a long backlog is not
   republished every period; a failed publish restores it for the next pass.
 
+### Changed
+
+- **Dashboard on Next.js 16** (16.5.1, from 15.5.29). `src/middleware.ts`
+  is now `src/proxy.ts` and the proxied-upload cap is set through
+  `experimental.proxyClientMaxBodySize`; the over-10-MB upload E2E test
+  passes through it. Builds use Turbopack. Measured on the same machine
+  and code: `next build` 41.8 s → 11.8 s, total client JavaScript
+  969 → 677 KB (303 → 212 KB gzip), standalone server 58.2 → 25.3 MB
+  (the web image). First-load JavaScript of a dashboard page grows from
+  about 130 to 159 KB gzip for modern browsers (Next.js's bundled React DOM
+  +17 KB, router +12 KB); a webpack build of Next.js 16 measures the same,
+  so the cost is the framework runtime, not the bundler.
+- ESLint uses the native flat configs of eslint-config-next 16 (the
+  `@eslint/eslintrc` compatibility bridge is gone). Its React Compiler
+  rules found one real issue: the theme toggle set state inside an effect;
+  it now reads the `<html>` class through `useSyncExternalStore`, covered
+  by a new E2E test (system theme followed live until the user chooses,
+  choice survives a reload). ESLint stays on 9: the plugins
+  eslint-config-next bundles do not support ESLint 10 yet.
+
 ### Fixed
 
 - `sokhan_queue_oldest_job_age_seconds` measured queue age from the job's

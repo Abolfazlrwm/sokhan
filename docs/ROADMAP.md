@@ -118,10 +118,14 @@ plus the highest-value experiments:
   sampling, two-engine agreement under the v3 protocol, candidate CSV
   with a human-verify column — promotion into `manifest.csv` stays a
   human decision
-- [ ] **Next.js 16 and ESLint 10.** ESLint 9 is out of support, and
-  eslint-config-next 15.5 targets it; the two majors move together with
-  Next.js 16 as one measured migration PR (Dependabot ignores those majors
-  meanwhile; #68 and #69 show the CI failures of bumping them alone)
+- [x] **Next.js 16** (shipped in 1.11.0): `middleware` → `proxy`,
+  native flat ESLint config from eslint-config-next 16, Turbopack builds;
+  measured in the changelog (build 41.8 s → 11.8 s, standalone server
+  58 → 25 MB, first-load JS +29 KB gzip from the framework runtime)
+- [ ] **ESLint 10** — blocked upstream: the latest eslint-plugin-react,
+  jsx-a11y and import releases (bundled by eslint-config-next 16) declare
+  peer `eslint <= 9`. ESLint 9 left maintenance on 2026-08-06; it only
+  lints, nothing of it ships. Take the major once those plugins support it
 - [x] **Periodic orphan sweep** (shipped in 1.11.0, ADR 0006): every
   Celery worker republishes jobs whose last publication is older than
   `JOB_STALE_SECONDS`, duplicate-free across workers through a
