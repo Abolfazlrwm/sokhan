@@ -153,16 +153,14 @@ def _validate_credentials(email: str, password: str) -> str:
     # Length check first: it bounds any regex work to a constant maximum,
     # so even a pathological input cannot burn cycles in the matcher.
     if not email or len(email) > _MAX_EMAIL_LENGTH:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid email address")
+        raise HTTPException(422, "invalid email address")
     if not _EMAIL_PATTERN.match(email):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid email address")
+        raise HTTPException(422, "invalid email address")
     if email.endswith(f"@{TELEGRAM_EMAIL_DOMAIN}"):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "this email domain is reserved for bot accounts"
-        )
+        raise HTTPException(422, "this email domain is reserved for bot accounts")
     if len(password) < _MIN_PASSWORD_LENGTH:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             f"password too short (minimum {_MIN_PASSWORD_LENGTH} characters)",
         )
     return email

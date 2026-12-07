@@ -47,12 +47,12 @@ def assign_plan(
 ) -> PlanAssignmentOut:
     if payload.plan not in PLAN_CODES:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             f"plan must be one of: {', '.join(PLAN_CODES)}",
         )
     if payload.plan == PRO and not 1 <= payload.days <= _MAX_GRANT_DAYS:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             f"days must be between 1 and {_MAX_GRANT_DAYS}",
         )
 

@@ -62,12 +62,12 @@ def create_job(
     if callback_url:
         if len(callback_url) > 2048:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                422,
                 "callback_url must be an http(s) URL of at most 2048 characters",
             )
         problem = callback_url_problem(callback_url, settings.webhook_allow_private_targets)
         if problem:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
+            raise HTTPException(422, problem)
     plan = resolve_plan(user)
     # Cheap gate before any byte is stored: an exhausted allowance is a 402
     # without streaming a 200 MB body to disk first. It takes no row lock,
@@ -85,7 +85,7 @@ def create_job(
     except Exception as exc:
         delete_audio(path)
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            422,
             "unsupported or corrupted audio file",
         ) from exc
 
@@ -284,7 +284,7 @@ def get_job_transcript(
             headers={"Content-Disposition": content_disposition(filename_base, "docx")},
         )
     raise HTTPException(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        422,
         "format must be txt, srt, vtt, json or docx",
     )
 
