@@ -2,13 +2,16 @@ name: Sync demo Space
 
 # Publishes space/ (the static browser demo) to the Hugging Face Space on
 # every push to main that touches it, so the live demo stays in lockstep
-# with the repository. The HF token lives in the repo secret HF_TOKEN.
+# with the repository. A change to the hash-pinned sync tooling (Dependabot
+# bumps) runs it too, so a broken upgrade fails here and not on the next
+# demo change. The HF token lives in the repo secret HF_TOKEN.
 on:
   push:
     branches: [main]
     paths:
       - space/**
       - deploy/sync_space.py
+      - deploy/requirements-sync.txt
       - .github/workflows/sync-space.yml
   workflow_dispatch:
 
