@@ -123,6 +123,15 @@ class TokenStore:
             entry["status"] = str(status)
             self._save()
 
+    def set_sent_chunks(self, job_id: str, count: int) -> None:
+        """Record how many chunks of the completion message were delivered."""
+        with self._lock:
+            entry = self._tracked.get(str(job_id))
+            if entry is None:
+                return
+            entry["sent_chunks"] = int(count)
+            self._save()
+
     def drop_message_id(self, job_id: str) -> None:
         """Stop editing a job's progress message (e.g. the user deleted it)."""
         with self._lock:

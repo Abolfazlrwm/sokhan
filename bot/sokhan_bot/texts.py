@@ -29,6 +29,11 @@ PROGRESS_LINE = "{bar} {percent}٪\nوضعیت: {status}"
 
 TRANSCRIPT_READY = "متن رونویسی آماده شد:\n\n{transcript}"
 
+# Long transcripts arrive as one .txt file instead of a burst of messages.
+TRANSCRIPT_READY_FILE = (
+    "متن رونویسی آماده شد؛ چون طولانی است ({chars} نویسه)، متن کامل در این فایل است."
+)
+
 TRANSCRIPT_EMPTY = (
     "پردازش تمام شد ولی متنی استخراج نشد؛ احتمالاً صدا یا بسیار کوتاه بود یا گفتاری نداشت."
 )
