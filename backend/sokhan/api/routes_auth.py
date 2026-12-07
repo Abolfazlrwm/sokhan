@@ -76,6 +76,7 @@ _DUMMY_PASSWORD_HASH = hash_password(secrets.token_hex(16))
 
 
 _NONCE = re.compile(r"^[0-9a-f]{32}$")
+_TOKEN_FORMAT = re.compile(r"[0-9a-f]{64}")
 _device_key_cache: bytes | None = None
 
 
@@ -303,10 +304,17 @@ def token_login(
     response: Response,
     session: Session = Depends(get_db),
 ) -> AuthResponse:
-    user = session.scalar(select(User).where(User.token_hash == token_hash(payload.api_token)))
+    # Connect codes are pasted from Telegram, often with a stray space or
+    # line break. Only the canonical form generate_token() issues - 64
+    # lowercase hex characters - is looked up, and only that canonical value
+    # becomes the session cookie; anything else is refused up front.
+    token = payload.api_token.strip().lower()
+    if not _TOKEN_FORMAT.fullmatch(token):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid connect code")
+    user = session.scalar(select(User).where(User.token_hash == token_hash(token)))
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid connect code")
-    return _start_session(request, response, user, payload.api_token)
+    return _start_session(request, response, user, token)
 
 
 @router.get("/session", response_model=SessionOut)

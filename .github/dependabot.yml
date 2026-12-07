@@ -13,6 +13,15 @@ updates:
       - dependency-name: av
         update-types: ["version-update:semver-major"]
 
+  # deploy/requirements-sync.txt: the hash-pinned tooling of the Space sync job
+  - package-ecosystem: pip
+    directory: /deploy
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: pip
     directory: /bot
     schedule:

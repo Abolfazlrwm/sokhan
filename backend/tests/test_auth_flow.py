@@ -190,3 +190,24 @@ def test_bot_account_emails_cannot_be_registered(client, bot_secret):
     assert client.post("/auth/register", json=squat).status_code == 422
     response = client.post("/auth/telegram", json={"telegram_id": 555}, headers=bot_secret)
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("decorate", [" {} ", "{}\n", "\t{}\r\n"])
+def test_a_pasted_connect_code_with_stray_whitespace_still_works(client, decorate):
+    token = client.post("/auth/register", json=REGISTER).json()["api_token"]
+    response = client.post("/auth/token-login", json={"api_token": decorate.format(token)})
+    assert response.status_code == 200
+    assert response.json()["api_token"] == token  # the canonical value
+
+
+def test_an_upper_case_connect_code_still_works(client):
+    token = client.post("/auth/register", json=REGISTER).json()["api_token"]
+    response = client.post("/auth/token-login", json={"api_token": token.upper()})
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("code", ["x" * 64, "a" * 63, "a" * 65, "abc;def", "<script>", ""])
+def test_malformed_connect_codes_are_refused_without_a_cookie(client, code):
+    response = client.post("/auth/token-login", json={"api_token": code})
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers

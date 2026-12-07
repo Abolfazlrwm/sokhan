@@ -20,11 +20,9 @@ on:
       - "bot/**"
   workflow_dispatch:
 
+# Least privilege: read-only by default, write scopes only on the job.
 permissions:
   contents: read
-  packages: write
-  # Trivy findings are uploaded to the repository's code-scanning tab.
-  security-events: write
 
 env:
   # GHCR image names are lowercase; the repo owner is "Abolfazlrwm".
@@ -34,6 +32,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      # Trivy findings are uploaded to the repository's code-scanning tab.
+      security-events: write
     strategy:
       fail-fast: false
       matrix:

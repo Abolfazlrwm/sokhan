@@ -5,6 +5,7 @@ jiwer>=3.0
 # (same pin as backend/pyproject.toml)
 av>=11,<14
 # benchmarks/extend_fixture.py reads the Common Voice mirror's parquet
-# shards and writes candidate wavs (issue #29)
-pyarrow>=14
+# shards and writes candidate wavs (issue #29). 23.0.1 is the first release
+# without known advisories (PYSEC-2023-238, PYSEC-2024-161, GHSA-rgxp-2hwp-jwgg).
+pyarrow>=23.0.1
 soundfile>=0.12

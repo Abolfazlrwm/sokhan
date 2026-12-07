@@ -255,3 +255,24 @@ finding was reproduced first, and each fix ships with a regression test.
 | Web | ESLint, tsc, catalogue parity (202 keys), `next build` |
 | Dependencies | `pip-audit` (environment and the image lock): no known vulnerabilities; `npm audit`: 0 |
 | Image | CI compose job: hash-verified install, `pip check` clean, stack ready |
+
+## Phase 5 — code-scanning triage (1.10.1, observed)
+
+Every alert open in the Security tab on `main @ 018c92b` (v1.10.0) was
+triaged by tool: 97 Trivy, 6 CodeQL, 24 OpenSSF Scorecard. Dispositions
+follow SECURITY.md: fix, dismiss with a written justification, or track.
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| SEC-18 | High | The web runtime image shipped the npm CLI and its bundled dependencies (tar, cross-spawn - one CRITICAL - brace-expansion, ...): all 49 Trivy findings on the image, none used at runtime | `web/Dockerfile` | Fixed (09b978c) |
+| SEC-19 | High | The API image shipped OpenSSL 3.5.9 (13 CVEs, 2 HIGH, reported for three packages), zstd (HIGH), shadow and pip 25.0.1 although fixes were published | `backend/Dockerfile` | Fixed (09b978c) — Debian security updates at build, pip removed |
+| SEC-20 | Medium | Gradio demo: every request wrote its SRT to one fixed path in the shared temp dir (concurrent visitors could download each other's subtitles); the audio path was opened unchecked (CodeQL py/path-injection) | `space/gradio/` | Fixed (6b0adff) — tests in `space/gradio/tests` |
+| SEC-21 | Low | `check_demo_ui.js` executed a generated module from a predictable path in the shared temp dir (CodeQL js/insecure-temporary-file) | `space/check_demo_ui.js` | Fixed (6b0adff) |
+| COR-15 | Medium | Connect codes pasted with stray whitespace or in upper case were rejected (401); arbitrary strings reached `Set-Cookie` after lookup (CodeQL py/cookie-injection) | `api/routes_auth.py` | Fixed (49eef63) |
+| OPS-12 | Medium | Five workflows granted write scopes at the top level (Scorecard Token-Permissions) | workflows | Fixed (1b9460c) |
+| OPS-13 | Low | Unpinned installs in jobs holding a secret or testing the shipped set; a pyarrow floor OSV rates vulnerable; SECURITY.md without links (Scorecard) | workflows, lock files, `SECURITY.md` | Fixed (a0ebe99, 455497f) |
+| — | — | CodeQL #36 (SHA-256 of random 256-bit API tokens) and #34 (the httpOnly session cookie) | `auth.py`, `api/routes_auth.py` | Dismissed as false positives with justification |
+
+Left for the maintainer: Scorecard Code-Review (needs a second reviewer),
+CII-Best-Practices (needs a bestpractices.dev registration), Maintained
+(the repository is younger than 90 days) and Fuzzing.

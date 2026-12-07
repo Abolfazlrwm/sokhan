@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +39,8 @@ from faster_whisper import WhisperModel
 _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 if (_BACKEND_DIR / "sokhan").is_dir():
     sys.path.insert(0, str(_BACKEND_DIR))
+
+from demo_files import resolve_upload, write_srt  # noqa: E402  (next to this file)
 
 try:
     from sokhan.core.fa_polish import polish_transcript
@@ -112,14 +113,14 @@ def build_srt(segments: list[DemoSegment]) -> str:
 
 def transcribe(audio_path: str | None, label: str) -> tuple[str, str, str | None]:
     """Transcribe one clip; returns (transcript, stats line, srt filepath)."""
-    if not audio_path or not Path(audio_path).exists():
+    audio_file = resolve_upload(audio_path)
+    if audio_file is None:
         return "", "یک فایل صوتی انتخاب یا ضبط کنید.", None
 
-    audio_path = str(Path(audio_path))
     model = get_model(LABEL_TO_KEY.get(label, "finetuned"))
 
     start = time.perf_counter()
-    segments, info = model.transcribe(audio_path, language="fa", beam_size=5)
+    segments, info = model.transcribe(audio_file, language="fa", beam_size=5)
     demo_segments: list[DemoSegment] = []
     for segment in segments:
         text = post_process(segment.text.strip())
@@ -131,11 +132,7 @@ def transcribe(audio_path: str | None, label: str) -> tuple[str, str, str | None
     if not transcript:
         transcript = "(متنی تشخیص داده نشد — شاید صدا بیش‌ازحد کوتاه یا نویزی بود.)"
 
-    srt_path: str | None = None
-    if demo_segments:
-        srt_file = Path(tempfile.gettempdir()) / "sokhan-transcript.srt"
-        srt_file.write_text(build_srt(demo_segments), encoding="utf-8")
-        srt_path = str(srt_file)
+    srt_path = write_srt(build_srt(demo_segments)) if demo_segments else None
 
     audio_s = info.duration
     rtf = elapsed / audio_s if audio_s else 0.0

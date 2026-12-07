@@ -270,9 +270,16 @@ const code = `${prelude}\n${source}\n${harness}`.replace(
   "spawnWorker();\n// applyDefaultModel is driven per-case by the tests, not at load"
 );
 
-const tmp = path.join(os.tmpdir(), "sokhan_demo_ui_check.mjs");
-fs.writeFileSync(tmp, code);
-execSync(`node "${tmp}"`, { stdio: "inherit" });
+// A private directory (mkdtemp, mode 0700) instead of a fixed name in the
+// shared temp dir: nobody else can pre-create or swap the file we execute.
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sokhan-demo-ui-"));
+const tmp = path.join(tmpDir, "check.mjs");
+try {
+  fs.writeFileSync(tmp, code, { mode: 0o600 });
+  execSync(`node "${tmp}"`, { stdio: "inherit" });
+} finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}
 // Exercise the real window collector with controlled decoder replies. These
 // contract checks do not measure accuracy; browser_asr.mjs uses real weights.
 const vm = require("node:vm");

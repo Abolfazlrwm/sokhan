@@ -22,7 +22,7 @@ or [Gradio](space/gradio/requirements.txt) extras when working on those componen
 
 From the repository root:
 
-    pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests
+    pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests space/gradio/tests
     ruff check backend bot mcp-server training benchmarks space deploy scripts
     ruff format --check backend bot mcp-server training benchmarks space deploy scripts
     mypy --config-file backend/pyproject.toml backend/sokhan
@@ -43,7 +43,7 @@ Backend dependencies live in two places on purpose. `backend/pyproject.toml`
 declares the supported ranges (the Python matrix in CI tests the newest
 versions they allow); `backend/requirements.txt` pins the exact,
 hash-verified set the Docker image installs (CI's PostgreSQL and E2E jobs
-test that set). After changing a dependency in `pyproject.toml`, re-pin with
+test that set, with test tools from `backend/requirements-test.txt`). After changing a dependency in `pyproject.toml`, re-pin with
 `make lock` (uv); the image build fails with `pip check` if you forget.
 
 ### Testing on PostgreSQL

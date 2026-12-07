@@ -1,6 +1,13 @@
 # Pinned by digest (refreshed weekly by Dependabot); tag kept for readability.
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
+# Debian security fixes published after the base digest was pinned (the
+# digest itself is refreshed weekly by Dependabot). Without this step the
+# image shipped OpenSSL 3.5.9 although 3.5.10 fixed 13 CVEs in it.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -17,8 +24,10 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY sokhan ./sokhan
 # --no-deps: everything comes from the lock; `pip check` fails the build when
-# pyproject.toml gained a dependency the lock does not provide.
-RUN pip install --no-cache-dir --no-deps . && pip check
+# pyproject.toml gained a dependency the lock does not provide. pip itself
+# is not needed at runtime (and carried known CVEs), so it leaves the image.
+RUN pip install --no-cache-dir --no-deps . && pip check \
+    && pip uninstall --yes pip
 
 RUN useradd --system --uid 1000 --create-home appuser \
     && mkdir -p /data/audio \

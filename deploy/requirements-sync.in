@@ -1,0 +1,2 @@
+# deploy/sync_space.py publishes the browser demo to the Hugging Face Space.
+huggingface_hub>=0.26,<1.0
