@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-07
+
+Closes the last open recovery gap of the job pipeline and moves the
+dashboard to Next.js 16. Includes migration `0009` (additive, applied
+automatically with `AUTO_MIGRATE=true`); no API change.
+
 ### Added
 
 - **Periodic orphan sweep** (ADR 0006): every Celery worker republishes,
