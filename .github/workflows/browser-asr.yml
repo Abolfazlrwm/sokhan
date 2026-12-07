@@ -46,9 +46,8 @@ jobs:
             curl --retry 8 --retry-all-errors --retry-delay 1 --fail --silent "$url" >/dev/null
           fi
           mkdir results
-          for size in small medium; do
-            node benchmarks/browser_asr.mjs "$url" "Xenova/whisper-$size" "results/$size.json"
-          done
+          node benchmarks/browser_asr.mjs "$url" Xenova/whisper-small results/small.json
+          node benchmarks/browser_asr.mjs "$url" armantee/whisper-base-persian-onnx results/persian.json
       - name: Retain individual transcripts and scores
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -53,7 +53,7 @@ const staticChecks = [
   [/id="sample-run"/, "sample run button id"],
   [/demo\.js\?v=\d+/, "demo.js cache-busted"],
   [/<option value="Xenova\/whisper-small" selected/, "small remains the lightweight default"],
-  [/<option value="Xenova\/whisper-medium"/, "opt-in medium option present"],
+  [/<option value="armantee\/whisper-base-persian-onnx"/, "Persian-tuned CPU option present"],
   [/<option value="onnx-community\/whisper-large-v3-turbo"/, "turbo option present"],
 ];
 for (const [re, label] of staticChecks) {

@@ -36,10 +36,11 @@ Every run also gets the production text passes: the same Persian
 orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
 and rule-based punctuation restoration the backend ships.
 
-The lighter **base** and **small** work on CPU. **Medium (CPU)** is an
-explicit opt-in for machines with enough memory: it downloads ~776 MB of
-INT8 ONNX weights (versus ~249 MB for small) and runs on WASM. The demo
-keeps its lightweight CPU default. There is also a WebGPU **large-v3-turbo**
+The multilingual **base** and **small** work on CPU. The **Persian speech**
+option uses the Apache-2.0 [C1Tech Persian base checkpoint](https://huggingface.co/C1Tech/whisper_base_persian)
+via [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx).
+It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
+and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
 measured WER 40.0% on the Persian fixture — the same engine the

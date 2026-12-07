@@ -39,9 +39,9 @@ const MAX_SECONDS = { webgpu: 1800, wasm: 600 };
 // it is missing, one retry with the fp32 encoder (a bigger download)
 // runs before giving up with an honest message.
 const MODEL_PROFILES = {
-  // Explicit opt-in for CPU users: the measured INT8 build, not the GPU
-  // q4 profile. Do not auto-download these ~776 MB on mobile devices.
-  "Xenova/whisper-medium": { cpuOnly: true },
+  // Persian-tuned base checkpoint in the published INT8 ONNX format.
+  // Pin the revision so the benchmark and the demo load the same weights.
+  "armantee/whisper-base-persian-onnx": { cpuOnly: true, revision: "2a29564b0977b04d78a4f546c00d01950917f9ba" },
   "onnx-community/whisper-large-v3-turbo": {
     webgpuOnly: true,
     webgpu: { encoder_model: "fp16", decoder_model_merged: "q4" },
@@ -90,6 +90,7 @@ async function loadModel(modelId, device, dtype) {
       : { device: "wasm", dtype: dtype || DEFAULT_WASM };
   asr = await pipeline("automatic-speech-recognition", modelId, {
     ...config,
+    revision: MODEL_PROFILES[modelId]?.revision ?? "main",
     progress_callback: (p) => {
       if (p.status === "progress" && p.total) {
         post("progress", { file: p.file, loaded: p.loaded, total: p.total });
