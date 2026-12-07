@@ -139,3 +139,16 @@ def test_a_quoted_multipart_filename_cannot_break_the_download_header(
         "my_best_talk.txt",
         'my "best" talk.txt',
     )
+
+
+def test_names_are_nfc_after_unsafe_characters_are_removed():
+    """Found by fuzzing: a bidi override between a letter and its combining
+    mark was removed after NFC normalization, so the stored name was not NFC
+    and changed when cleaned again."""
+    import unicodedata
+
+    for raw in ("e\u202a\u0301.wav", "uL\udccc\u0331|.mp3"):
+        name = display_filename(raw)
+        assert unicodedata.is_normalized("NFC", name)
+        assert display_filename(name) == name
+    assert display_filename("e\u202a\u0301.wav") == "\u00e9.wav"

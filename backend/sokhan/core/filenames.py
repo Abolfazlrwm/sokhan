@@ -34,8 +34,13 @@ _ASCII_UNSAFE = re.compile(r"[^A-Za-z0-9._()+-]+")
 
 
 def clean_text(value: str) -> str:
-    """NFC-normalized text without unsafe characters and whitespace runs."""
-    value = _INVISIBLE_UNSAFE.sub("", unicodedata.normalize("NFC", value))
+    """NFC-normalized text without unsafe characters and whitespace runs.
+
+    Unsafe characters go first: removing one between a letter and a
+    combining mark (``e``, U+202A, U+0301) after normalizing left the pair
+    decomposed, so the result was not NFC and changed when cleaned again.
+    """
+    value = unicodedata.normalize("NFC", _INVISIBLE_UNSAFE.sub("", value))
     return " ".join(_CONTROL_CHARS.sub(" ", value).split())
 
 
