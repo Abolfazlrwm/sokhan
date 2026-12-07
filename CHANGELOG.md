@@ -5,6 +5,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-07
+
+Security maintenance from triaging every open code-scanning alert (127:
+97 Trivy image findings, 6 CodeQL, 24 OpenSSF Scorecard). No database
+migration and no API change.
+
+### Security
+
+- **Dashboard image:** the runtime stage no longer contains npm, npx,
+  corepack or yarn. Only `node server.js` runs there, but npm's bundled
+  dependencies accounted for all 49 Trivy findings on the image (one
+  critical, in cross-spawn).
+- **API/worker image:** Debian security updates are applied on top of the
+  pinned base (OpenSSL 3.5.9 → 3.5.10, fixing 13 CVEs including two high;
+  zstd; shadow), and pip is removed after the hash-verified install.
+- **Self-hosted Gradio demo:** every request writes its subtitles to a
+  file of its own (one shared path let concurrent visitors download each
+  other's subtitles), and only audio inside Gradio's upload directory is
+  opened.
+- **CI:** workflows default to read-only tokens with write scopes only on
+  the jobs that need them; every install in a job that holds a secret or
+  tests the shipped dependency set is pinned by hash
+  (`backend/requirements-test.txt`, `deploy/requirements-sync.txt`,
+  `make lock`); `SECURITY.md` documents the pinning policy, supported
+  versions and the private reporting link.
+- The fixture tooling requires pyarrow 23.0.1, the first release without
+  known advisories.
+
+### Fixed
+
+- A connect code pasted with a stray space or line break (common when
+  copying from Telegram), or in upper case, is accepted; malformed codes
+  are refused before any database work and never reach the cookie.
+
 ## [1.10.0] - 2026-12-07
 
 A second review round: a quota hole closed, personal data kept out of
