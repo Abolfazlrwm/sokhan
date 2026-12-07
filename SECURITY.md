@@ -51,6 +51,15 @@ silence:
 Dismissed alerts stay visible in the Security tab with their
 justification, so the reasoning is auditable rather than hidden.
 
+## Fuzzing
+
+The code that parses untrusted input (upload names and download headers,
+list cursors, every export format, Persian text post-processing, webhook
+signatures and callback URLs) is fuzzed with Atheris: 2 minutes per target
+on every pull request that touches it and 10 minutes weekly
+(`.github/workflows/fuzz.yml`, targets in `backend/fuzz/`). Inputs the
+fuzzer finds become permanent seeds in the regular test suite.
+
 ## Dependency pinning
 
 What reaches a deployment is pinned by hash; what only tests
