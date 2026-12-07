@@ -4,10 +4,17 @@
 
 Please do **not** open a public issue for a security vulnerability.
 
-Use GitHub's **private vulnerability reporting**: open this repository's
-**Security** tab and choose **Report a vulnerability**. Reports stay
+Use GitHub's **private vulnerability reporting**:
+<https://github.com/Abolfazlrwm/sokhan/security/advisories/new> (the
+repository's **Security** tab → **Report a vulnerability**). Reports stay
 private until you decide to disclose, and no email setup is required on
 either side.
+
+## Supported versions
+
+Security fixes land on `main` and ship in the next release; only the
+[latest release](https://github.com/Abolfazlrwm/sokhan/releases/latest)
+is supported. Self-hosters should upgrade rather than patch old tags.
 
 ## What to include
 
@@ -43,3 +50,30 @@ silence:
 
 Dismissed alerts stay visible in the Security tab with their
 justification, so the reasoning is auditable rather than hidden.
+
+## Dependency pinning
+
+What reaches a deployment is pinned by hash; what only tests
+compatibility is not, on purpose:
+
+| Install | Pinning |
+| --- | --- |
+| API/worker image (`backend/Dockerfile`) | `pip install --require-hashes -r backend/requirements.txt`, then `pip check`; the project itself is installed from the build context with `--no-deps` |
+| Dashboard image (`web/Dockerfile`) | `npm ci` from `web/package-lock.json` (integrity hashes) |
+| CI PostgreSQL and E2E jobs | the image lock plus `backend/requirements-test.txt`, both `--require-hashes` |
+| Space sync (holds a write token) | `deploy/requirements-sync.txt`, `--require-hashes` |
+| Weekly benchmark | the image lock by hash; the benchmark-only extras by range |
+| CI Python 3.10–3.12 matrix, training smoke test | ranges, deliberately: they exist to catch upstream breakage before Dependabot proposes it for the locks |
+| GitHub Actions and base images | pinned by commit SHA and digest |
+
+`make lock` regenerates the three lock files with uv; Dependabot keeps them
+current. OpenSSF Scorecard reports the deliberately unpinned installs; those
+alerts are dismissed with a reference to this section.
+
+## Container images
+
+Images are scanned with Trivy on every publish. The API image applies
+Debian security updates on top of its pinned base and ships without pip;
+the dashboard image ships without npm, npx, corepack and yarn, since only
+`node server.js` runs there.
+

@@ -52,8 +52,12 @@ e2e: ## Playwright journey (builds the dashboard against the E2E API first)
 
 check: lint typecheck test web-check ## everything CI checks except E2E and Postgres
 
-lock: ## re-pin the Docker image's backend dependencies (needs uv)
-	uv pip compile backend/pyproject.toml --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes -o backend/requirements.txt
+LOCK := uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --custom-compile-command "make lock"
+
+lock: ## re-pin the hash-locked dependency sets (needs uv)
+	$(LOCK) backend/pyproject.toml -o backend/requirements.txt
+	$(LOCK) backend/requirements-test.in --constraint backend/requirements.txt -o backend/requirements-test.txt
+	$(LOCK) deploy/requirements-sync.in -o deploy/requirements-sync.txt
 
 up: ## start the compose stack (needs deploy/.env)
 	docker compose -f deploy/docker-compose.yml up -d --build

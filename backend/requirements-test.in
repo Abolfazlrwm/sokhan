@@ -1,0 +1,4 @@
+# Test tools for the CI jobs that run on the image's locked dependency set.
+# Compiled with backend/requirements.txt as constraints (make lock).
+pytest>=8
+hypothesis>=6.100
