@@ -22,7 +22,7 @@ Celery، یک داشبورد Next.js (فارسی‌محور و راست‌به�
 
 از ریشهٔ مخزن اجرا کنید:
 
-    pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests
+    pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests space/gradio/tests
     ruff check backend bot mcp-server training benchmarks space deploy scripts
     ruff format --check backend bot mcp-server training benchmarks space deploy scripts
     mypy --config-file backend/pyproject.toml backend/sokhan

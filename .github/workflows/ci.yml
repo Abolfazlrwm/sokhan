@@ -59,6 +59,7 @@ jobs:
           DATA_DIR: /tmp/sokhan-ci-data
         run: |
           pytest -m "not gpu_optional" backend/tests bot/tests mcp-server/tests training/tests \
+            space/gradio/tests \
             --cov=sokhan --cov=sokhan_bot --cov=sokhan_mcp --cov-branch \
             --cov-report=term-missing:skip-covered \
             --cov-report=json:coverage.json \

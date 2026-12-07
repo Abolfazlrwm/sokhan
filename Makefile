@@ -7,7 +7,7 @@ ifeq ($(OS),Windows_NT)
 PY := .venv/Scripts/python.exe
 endif
 PYDIRS := backend bot mcp-server training benchmarks space deploy scripts
-TESTS := backend/tests bot/tests mcp-server/tests training/tests
+TESTS := backend/tests bot/tests mcp-server/tests training/tests space/gradio/tests
 
 .PHONY: help install lint format typecheck test test-postgres cov web-check web-build e2e check lock up down logs migrate stats bench
 
