@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+- The browser demo now defaults to a pinned Persian-tuned base model on CPU;
+  manual selections are preserved. It recovers text for a short clip when
+  timestamp decoding returns nothing, and labels whole-clip subtitle cues.
+  See the [browser measurements](benchmarks/results/browser-fa-cpu-comparison.json).
+- Stereo recordings with opposite-polarity channels no longer cancel out
+  during browser downmix. The backend retains new words after an exact
+  repeated phrase at the seam between overlapping chunks.
+
 ## [1.7.0] - 2026-12-07
 
 Platform release: every remaining item of the audit register is closed,

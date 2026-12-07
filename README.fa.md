@@ -349,7 +349,7 @@ site/        لندینگ‌پیج GitHub Pages (دیپلوی خودکار)
   ۱۲ کلیپ، جهش از `small` به `medium`/turbo از نظر آماری قطعی است، ولی
   تفاوت turbo و `medium` (‎−۱۰ واحد، بازهٔ ‎−۲۴٫۷ تا ‎+۳٫۵) هنوز قابل
   تفکیک نیست. دموی مرورگری هم روی مرورگرهای WebGPU همان موتور turbo را
-  خودکار انتخاب می‌کند (در بقیهٔ مرورگرها small پیش‌فرض می‌ماند). فاین‌تیون
+  خودکار انتخاب می‌کند؛ پیش‌فرض دموی CPU یک مدل سبکِ ریزتنظیم‌شده برای فارسی است. فاین‌تیون
   GPU — LoRA روی `whisper-small`، ۵۰۰ کلیپ، T4 رایگان Colab — عدد
   **WER 68.8% / CER 23.6%** می‌گیرد
   ([Abol0pati/whisper-small-fa-sokhan](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan))؛

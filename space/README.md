@@ -36,8 +36,11 @@ Every run also gets the production text passes: the same Persian
 orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
 and rule-based punctuation restoration the backend ships.
 
-Three models are selectable: untuned **base** and **small** so anyone can
-hear the difference, plus an opt-in **large-v3-turbo**
+The multilingual **base** and **small** work on CPU. The **Persian speech**
+option uses the Apache-2.0 [C1Tech Persian base checkpoint](https://huggingface.co/C1Tech/whisper_base_persian)
+via [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx).
+It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
+and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
 measured WER 40.0% on the Persian fixture — the same engine the
@@ -47,7 +50,7 @@ under the v3 decode stack) is wired in but never shown until it exists:
 on every visit the page probes the Hub for that repo's `config.json`, and
 only when the ONNX export (produced by notebook cell 11 via
 `training/export_web_onnx.py`) is actually published does the option
-appear — and become the default on non-WebGPU browsers. Until then the
+appear for manual comparison. The pinned Persian base model is the CPU default. Until then the
 fine-tuned checkpoint keeps serving through the production engine
 (faster-whisper) — the A/B app for that lives in
 [`space/gradio/`](https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio)

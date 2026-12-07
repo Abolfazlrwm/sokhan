@@ -114,6 +114,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
         working-directory: web
+      - name: Check browser demo audio and scoring
+        run: node space/check_demo_ui.js
       - name: Lint, type-check and message catalogue parity
         run: npm run check
         working-directory: web

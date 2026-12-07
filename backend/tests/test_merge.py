@@ -53,3 +53,31 @@ def test_merge_sorts_segments_by_start():
     merged = merge_chunks([[late, early]], [0.0], 0.0)
 
     assert [segment.text for segment in merged] == ["زود", "دیر"]
+
+
+def test_merge_preserves_unique_words_after_a_partial_seam_repeat():
+    left = Segment(26, 30, "گفتیم فردا به تهران می‌رویم", avg_logprob=-0.1)
+    right = Segment(0, 4, "تهران می رویم اما برنمی‌گردیم", avg_logprob=-0.9)
+    # Different tokenisation is ambiguous: do not cut words on a guess.
+    untouched = merge_chunks([[left], [right]], [0, 29], 1)
+    assert [s.text for s in untouched] == [left.text, right.text]
+    right.text = "تهران می‌رویم، اما برنمی‌گردیم"
+    merged = merge_chunks([[left], [right]], [0, 29], 1)
+    assert [s.text for s in merged] == [left.text, "اما برنمی‌گردیم"]
+    assert (merged[1].start, merged[1].end) == (30, 33)
+    assert merged[1].avg_logprob == right.avg_logprob
+    assert right.start == 0  # input spans are never rewritten
+
+
+def test_merge_does_not_drop_new_tail_of_a_nearly_identical_sentence():
+    left = Segment(25, 30, "این یادداشت برای فردا آماده است", avg_logprob=-0.1)
+    right = Segment(0, 3, left.text + " یا نه؟", avg_logprob=-0.8)
+    merged = merge_chunks([[left], [right]], [0, 29], 1)
+    assert [s.text for s in merged] == [left.text, "یا نه؟"]
+
+
+def test_repeated_phrase_outside_temporal_overlap_is_preserved():
+    left = Segment(25, 29, "گفتیم بعد از ظهر")
+    right = Segment(1.5, 4, "از ظهر تا شب")
+    merged = merge_chunks([[left], [right]], [0, 29], 1)
+    assert [s.text for s in merged] == [left.text, right.text]
