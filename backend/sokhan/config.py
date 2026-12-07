@@ -98,6 +98,10 @@ class Settings(BaseSettings):
     plan_pro_max_file_minutes: int = 180
     plan_pro_monthly_minutes: int = 1200
     max_upload_mb: int = 200
+    # POST /v1/audio/transcriptions runs in the API's request thread pool,
+    # shared with every other synchronous route. At most this many inline
+    # transcriptions run at once; further requests get 429 + Retry-After.
+    inline_max_concurrency: int = 2
 
     # Admin operations (plan grants): shared secret sent as X-Admin-Key.
     # Leave empty to disable the admin endpoints entirely.

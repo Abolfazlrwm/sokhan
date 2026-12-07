@@ -134,6 +134,8 @@ def ensure_quota(
     )
 
 
-def record_usage(session: Session, user_id: str, job_id: str | None, seconds: float) -> None:
-    """Append a usage record. The caller is responsible for committing."""
-    session.add(Usage(user_id=user_id, job_id=job_id, seconds=max(0.0, float(seconds))))
+def record_usage(session: Session, user_id: str, job_id: str | None, seconds: float) -> Usage:
+    """Append a usage record and return it. The caller is responsible for committing."""
+    usage = Usage(user_id=user_id, job_id=job_id, seconds=max(0.0, float(seconds)))
+    session.add(usage)
+    return usage

@@ -1,4 +1,7 @@
+import threading
+
 import pytest
+from fastapi.testclient import TestClient
 from sokhan.core.transcribe import FakeTranscriber
 from sokhan.db import session_scope
 from sokhan.models import Usage
@@ -123,3 +126,103 @@ def test_transcriptions_records_usage(client, seeded_user, wav_bytes, monkeypatc
             usage.seconds for usage in session.query(Usage).filter_by(user_id=seeded_user["id"])
         )
     assert total == pytest.approx(2.0, abs=0.2)
+
+
+# --- concurrency: allowance and capacity ---------------------------------------
+
+
+class _BlockingTranscriber(FakeTranscriber):
+    """Holds the first transcription until released, so requests overlap."""
+
+    def __init__(self):
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def transcribe(self, samples, sample_rate, language):
+        self.entered.set()
+        assert self.release.wait(15), "test never released the transcription"
+        return super().transcribe(samples, sample_rate, language)
+
+
+def _post_in_thread(client, headers, wav, results, name):
+    def run():
+        results[name] = client.post(
+            "/v1/audio/transcriptions",
+            files={"file": (f"{name}.wav", wav, "audio/wav")},
+            data={"language": "fa"},
+            headers=headers,
+        )
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread
+
+
+def test_concurrent_inline_requests_cannot_overrun_the_allowance(
+    app_factory, seeded_user, wav_factory, monkeypatch
+):
+    app = app_factory(FREE_MINUTES_PER_USER_PER_MONTH="1")
+    engine = _BlockingTranscriber()
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: engine)
+    headers = _headers(seeded_user)
+    results = {}
+    with TestClient(app) as client:
+        first = _post_in_thread(client, headers, wav_factory(50.0), results, "first")
+        assert engine.entered.wait(15)
+        # 50 s are already charged, so another 50 s cannot fit in one minute.
+        second = client.post(
+            "/v1/audio/transcriptions",
+            files={"file": ("second.wav", wav_factory(50.0), "audio/wav")},
+            data={"language": "fa"},
+            headers=headers,
+        )
+        engine.release.set()
+        first.join(15)
+        quota = client.get("/quota", headers=headers).json()
+    assert second.status_code == 402
+    assert second.json()["detail"]["code"] == "quota_exceeded"
+    assert results["first"].status_code == 200
+    assert quota["used_minutes"] == pytest.approx(50 / 60, abs=0.01)
+
+
+def test_a_failed_inline_transcription_is_refunded(client, seeded_user, wav_bytes, monkeypatch):
+    class BrokenEngine(FakeTranscriber):
+        def transcribe(self, samples, sample_rate, language):
+            raise RuntimeError("engine crashed")
+
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: BrokenEngine())
+    with pytest.raises(RuntimeError, match="engine crashed"):
+        _post(client, seeded_user, wav_bytes)
+    assert client.get("/quota", headers=_headers(seeded_user)).json()["used_minutes"] == 0
+
+
+def test_inline_transcriptions_beyond_the_cap_get_429(
+    app_factory, seeded_user, wav_bytes, monkeypatch
+):
+    app = app_factory(INLINE_MAX_CONCURRENCY="1")
+    engine = _BlockingTranscriber()
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: engine)
+    headers = _headers(seeded_user)
+    results = {}
+    with TestClient(app) as client:
+        first = _post_in_thread(client, headers, wav_bytes, results, "first")
+        assert engine.entered.wait(15)
+        busy = client.post(
+            "/v1/audio/transcriptions",
+            files={"file": ("busy.wav", wav_bytes, "audio/wav")},
+            data={"language": "fa"},
+            headers=headers,
+        )
+        engine.release.set()
+        first.join(15)
+        after = client.post(
+            "/v1/audio/transcriptions",
+            files={"file": ("after.wav", wav_bytes, "audio/wav")},
+            data={"language": "fa"},
+            headers=headers,
+        )
+    assert busy.status_code == 429
+    assert busy.headers["retry-after"] == "30"
+    assert "POST /jobs" in busy.json()["detail"]
+    assert results["first"].status_code == 200
+    assert after.status_code == 200  # the slot was released
