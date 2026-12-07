@@ -351,3 +351,24 @@ independence from the upstream model's training data is not established.
 Use the **Browser ASR benchmark** action (`live` or `checkout`), or run
 `node benchmarks/browser_asr.mjs URL MODEL OUTPUT.json msedge` after installing
 `web/` dependencies. Omitting `msedge` uses Playwright's installed Chromium.
+
+### Short voice-message decoder (1.8)
+
+On the development fixture, with the **same** Persian ONNX checkpoint, the
+published timestamp-first path made 33 edits in 81 words. Adding a half-second
+of silence on either end made 30; decoding for text first made 22. We kept the
+last strategy, limited to audible single clips at most 10 seconds long, and
+retained the timestamp-first path for explicitly requested phrase times.
+
+We checked this choice on 16 other Common Voice test clips (2.9–7.6 seconds;
+no sentence shared with the development set). Eleven improved, four tied and
+one regressed. Two earlier outputs repeated words many times, giving corpus
+WER above 100%; insertions count. Even excluding these two, edits fell from
+36 to 17 in the remaining 98 words. The upstream model's training overlap is
+unknown and no claim about long interviews or other accents follows.
+
+[Inputs, hashes, per-clip transcripts and paired errors](results/persian-short-message-ab.json).
+To evaluate a different corpus, point `SOKHAN_BROWSER_MANIFEST` to a UTF-8
+`audio_file|reference` manifest; clip paths must be relative to its directory.
+Use a trusted local instance or the official Space: the page receives the
+files selected for measurement.

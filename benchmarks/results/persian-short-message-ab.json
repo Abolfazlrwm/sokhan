@@ -1,0 +1,382 @@
+{
+  "date_utc": "2026-12-07",
+  "baseline_source": "d4398d82836beae9807fefe32d70aba2f5928f22",
+  "candidate_source": "d9c61c0",
+  "model": "armantee/whisper-base-persian-onnx",
+  "model_revision": "2a29564b0977b04d78a4f546c00d01950917f9ba",
+  "device": "wasm",
+  "browser": "158.0.4370.61",
+  "normalization": "NFKC, Arabic yeh/kaf folding, remove ZWNJ/harakat/tatweel, punctuation as word boundaries",
+  "selection": {
+    "dataset": "pymmdrza/Common-Voice-Speech-26.0-Persian-Clean",
+    "hub_revision_observed": "142e9bb40b56d9491faa0ec0987ee8d408bd9c05",
+    "config": "default",
+    "split": "test",
+    "offset": 42,
+    "page_length": 24,
+    "rule": "First 16 distinct reference sentences, excluding the development fixture; fixed before decoding. References are from the dataset, not newly adjudicated.",
+    "deduplication": "NFKC, remove ZWNJ, then join Unicode word runs with spaces",
+    "manifest_sha256": "ed1e543f363c3e995287f861403d1702ec910c4e59fce713f365edf3f1982af0",
+    "fixture_sha256": "71e928d396e5c745d375b0619c06d29cb875183bfd5591360c6e3b8f49eaa964",
+    "duration_seconds": 78.588
+  },
+  "notes": "The model and post-processing are identical between runs. Both builds were served from loopback, and the actual browser file picker and WASM engine were used. No reference text entered the recognizer. This is held out from decoder selection, not known to be held out from upstream model training.",
+  "held_out": {
+    "clips": 16,
+    "ref_words": 115,
+    "old_edits": 231,
+    "new_edits": 22,
+    "old_wer": 2.008695652173913,
+    "new_wer": 0.19130434782608696,
+    "improved": 11,
+    "unchanged": 4,
+    "worse": 1,
+    "per_clip": [
+      {
+        "viewer_row": 43,
+        "audio": "clips/test-43.wav",
+        "sha256": "0ceb32454c058e66d7fa957a3b42bbf67e371870373e8019a166be65ee5cad1e",
+        "reference": "امروز چه کسی برنده می شود، به نظر شما؟",
+        "ref_words": 9,
+        "before": {
+          "text": "امروز چه کسی برنده می‌شود به نظر شما.",
+          "edits": 2
+        },
+        "after": {
+          "text": "امروز چه کسی برنده می‌شود به نظر شما.",
+          "edits": 2
+        }
+      },
+      {
+        "viewer_row": 44,
+        "audio": "clips/test-44.wav",
+        "sha256": "ab10cd65d998b0c5f729b0eaf07e484d07daf453dde932f406d55fa8deb68460",
+        "reference": "کارکنان از آنها حمایت نمیکنند",
+        "ref_words": 5,
+        "before": {
+          "text": "و باید بردن از این اتاق بردن از این بازی را بردنیم.",
+          "edits": 11
+        },
+        "after": {
+          "text": "کارکنان از آنها حمایت نمی‌کنند.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 45,
+        "audio": "clips/test-45.wav",
+        "sha256": "d5b3eeb7174c7a79116f0be6b6d7763faaa1446ce9505a14dc075c3412ecc24a",
+        "reference": "اوه خدای من ری ری گرین",
+        "ref_words": 6,
+        "before": {
+          "text": "او خدای من ری ری گرین.",
+          "edits": 1
+        },
+        "after": {
+          "text": "اوه خدای من ری ری گرین.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 46,
+        "audio": "clips/test-46.wav",
+        "sha256": "07570be97c8e8793bd8f33471e96c418cffd6f4b062a80e2bc12d9a247e9c77c",
+        "reference": "تا اینکه سارق حرفه ای شدم",
+        "ref_words": 6,
+        "before": {
+          "text": "و اینکه سارق حرفه ای شدم.",
+          "edits": 1
+        },
+        "after": {
+          "text": "تا اینکه سارق حرفه ای شدم.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 48,
+        "audio": "clips/test-48.wav",
+        "sha256": "ca962739ded9a26d6c797a067b367ac086c6dbe521eaa44e861a93698b0ef8ec",
+        "reference": "حمل شده توسط رانش جزر و مد",
+        "ref_words": 7,
+        "before": {
+          "text": "وزیرانی از این را برقراری در این روزی را برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری برقراری بقرقراری برقراری برقراری برقراری برقراری بقرقراری برقراری بقراری بقرقراری برقراری برقراری بقراری برقراری بقراری برقراری بقراری برقراری بقرقراری برقراری بقراری برقر.",
+          "edits": 79
+        },
+        "after": {
+          "text": "حمل شده توسط رانش جذر و مد.",
+          "edits": 1
+        }
+      },
+      {
+        "viewer_row": 49,
+        "audio": "clips/test-49.wav",
+        "sha256": "a5535ecbcfd6fa9929d3f9f39b80222e61c8f4cc4e8608f817ec222b9b95763c",
+        "reference": "پس دور دنیا میچرخونمشون",
+        "ref_words": 4,
+        "before": {
+          "text": "و پس دور دنیا می‌چرخونمشون.",
+          "edits": 1
+        },
+        "after": {
+          "text": "پس دور دنیا می‌چرخوند و نشون.",
+          "edits": 3
+        }
+      },
+      {
+        "viewer_row": 50,
+        "audio": "clips/test-50.wav",
+        "sha256": "d6d9b33b5476d4c81a1d396a2a0bbef532e640c81dc87a042ab8de330e0c1681",
+        "reference": "او در استخدام دولت است.",
+        "ref_words": 5,
+        "before": {
+          "text": "او در استخدام دولت است.",
+          "edits": 0
+        },
+        "after": {
+          "text": "او در استخدام دولت است.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 52,
+        "audio": "clips/test-52.wav",
+        "sha256": "7f120069049402a12a6bfae6812445a6b2c8ffc77f340c32ea721c8e438887c4",
+        "reference": "سیستمعاملهای آزاد مانند گنو لینوکس، این حبابها را داخل خود ندارند",
+        "ref_words": 11,
+        "before": {
+          "text": "و سیستم آمدهای آزاد مانند گنولینوکس این هواپارو داخل خود ندارند.",
+          "edits": 7
+        },
+        "after": {
+          "text": "سیستم آمدهای آزاد مانند گنولیناکس این هواپه‌ها را داخل خود ندارند.",
+          "edits": 5
+        }
+      },
+      {
+        "viewer_row": 53,
+        "audio": "clips/test-53.wav",
+        "sha256": "6b81579105893a192d7be803284ccfefc665582902054de5e147d608adbd4f16",
+        "reference": "پس این جیغ هات بخاطر این بود! بدبینی تو چقدر فهیمه؟",
+        "ref_words": 11,
+        "before": {
+          "text": "م این جیغات به خاطر این بود بدبینی تو چقدر فهیمه؟",
+          "edits": 4
+        },
+        "after": {
+          "text": "پس این جیغات به خاطر این بود بدبینی تو چقدر فهیمه؟",
+          "edits": 3
+        }
+      },
+      {
+        "viewer_row": 54,
+        "audio": "clips/test-54.wav",
+        "sha256": "c5b12031df522907564293548925bec705e5698249e802f58df69f416fe9b6e0",
+        "reference": "که در جستجوی راه حلهای جسورانه در پنج حوزه است",
+        "ref_words": 10,
+        "before": {
+          "text": "وزرگی که در جستجوی راه حل‌های جسورانه در پنج حوزه است.",
+          "edits": 1
+        },
+        "after": {
+          "text": "که در جستجوی راه حل‌های جسورانه در پنج حوزه است.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 55,
+        "audio": "clips/test-55.wav",
+        "sha256": "45b4aa782ad21bbcd2af81c935f86aa804cf4faa1bb9a60994a1900d2a98bf41",
+        "reference": "و در این کار مهارت داشتند",
+        "ref_words": 6,
+        "before": {
+          "text": "و در این کار مهارت داشتند.",
+          "edits": 0
+        },
+        "after": {
+          "text": "و در این کار مهارت داشتند.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 56,
+        "audio": "clips/test-56.wav",
+        "sha256": "f566c8dd184a39d81c14b34517671f20b5120792809c85f9c185086dfc75497d",
+        "reference": "بچه ها ببینید چی گرفتم",
+        "ref_words": 5,
+        "before": {
+          "text": "بچه‌ها ببینید چی گرفتم.",
+          "edits": 2
+        },
+        "after": {
+          "text": "بچه‌ها ببینید چی گرفتم.",
+          "edits": 2
+        }
+      },
+      {
+        "viewer_row": 57,
+        "audio": "clips/test-57.wav",
+        "sha256": "c27193ee0188fa85b88101106c8485dd03880d624b88a2debab1544d521feae4",
+        "reference": "به این اردک شلیک میکنم",
+        "ref_words": 5,
+        "before": {
+          "text": "وین اردک شلیک می‌کنم.",
+          "edits": 2
+        },
+        "after": {
+          "text": "به این اردک شلیک می‌کنم.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 58,
+        "audio": "clips/test-58.wav",
+        "sha256": "97dfce4970085d79aae2bad7c1874420044496c0f6950577aa7ad2cf08d796e9",
+        "reference": "کجا می توانم یک تخته موج سواری کرایه کنم؟",
+        "ref_words": 9,
+        "before": {
+          "text": "و کجا می‌توانم یک تخته موج سواری کرایه کنم؟",
+          "edits": 3
+        },
+        "after": {
+          "text": "کجا می‌توانم یک تخته موج سواری کرایه کنم؟",
+          "edits": 2
+        }
+      },
+      {
+        "viewer_row": 59,
+        "audio": "clips/test-59.wav",
+        "sha256": "169f44f166965d6014c63e111d4ae639a99f0330fc5482298e8d94e0b071009b",
+        "reference": "اولین نوزادش ماه پیش متولد شد.",
+        "ref_words": 6,
+        "before": {
+          "text": "و اولین نوزادش ماه پیش متولد شد.",
+          "edits": 1
+        },
+        "after": {
+          "text": "اولین نوزادش ماه پیش متولد شد.",
+          "edits": 0
+        }
+      },
+      {
+        "viewer_row": 60,
+        "audio": "clips/test-60.wav",
+        "sha256": "2f16c460ff2c4e5553677861798c7437a4ed56724744d356772b18c6929611c4",
+        "reference": "خانومه کلی خوشحال شد و خیلی ذوق زده تشکر کرد! ! !",
+        "ref_words": 10,
+        "before": {
+          "text": "و باید بردن از این مردانی که برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص برقص بقص برقص بقص برقص برقص برقص برقص برقص بقص برقص بقص برقص برقص برقص برقص برقص برقص بقص برقص بقص برقص برقص برقص برقص برقص بقص برقص بقص بقص برقص برقص بقص برقص برقص برقص بقص برقص برقص.",
+          "edits": 116
+        },
+        "after": {
+          "text": "خانم کلی خوشحال شد و خیلی زبور زد و تشکر کرد.",
+          "edits": 4
+        }
+      }
+    ]
+  },
+  "development": {
+    "fixture_sha256": "4bf6d02d18af079f0c97290e7cb8cd784334d22c63090ff5217ac37a6c963d9b",
+    "old_edits": 33,
+    "padded_edits": 30,
+    "new_edits": 22,
+    "ref_words": 81,
+    "per_clip": [
+      {
+        "audio": "clips/cv_fa_00007121_a8da49db59cb.wav",
+        "reference": "بسیار خوب، این عالیه.",
+        "hypothesis": "بسیار خوب این عالیه.",
+        "errors": 0,
+        "ref_words": 4,
+        "elapsed": 7.09589999999851
+      },
+      {
+        "audio": "clips/cv_fa_00003825_86d2cc17a454.wav",
+        "reference": "بابام برام یک پیراهن آورد میگه بپوش ببین اندازت هست",
+        "hypothesis": "بابام برام یه پیراهن آورد می‌گه بپوش ببین اندازه ت هست.",
+        "errors": 3,
+        "ref_words": 10,
+        "elapsed": 4.837700000002981
+      },
+      {
+        "audio": "clips/cv_fa_00007969_95940e721b24.wav",
+        "reference": "پلیس حق و حساب بگیر",
+        "hypothesis": "پلیس حق اعصاب بگیر.",
+        "errors": 2,
+        "ref_words": 5,
+        "elapsed": 3.87489999999851
+      },
+      {
+        "audio": "clips/cv_fa_00016707_bff9237eba8a.wav",
+        "reference": "تو من رو ممنوع میکنی ؟",
+        "hypothesis": "تو من رو ممنوع می‌کنی.",
+        "errors": 0,
+        "ref_words": 5,
+        "elapsed": 5.0835
+      },
+      {
+        "audio": "clips/cv_fa_00001387_ba84495d158f.wav",
+        "reference": "تو از دشتای دور و جاده های پر غبار",
+        "hypothesis": "تو از دشت‌های دور و جاده‌های پرغبار.",
+        "errors": 5,
+        "ref_words": 9,
+        "elapsed": 8.46560000000149
+      },
+      {
+        "audio": "clips/cv_fa_00001721_0b33935f80c9.wav",
+        "reference": "نمردیمو معنی عدالتم فهمیدیم",
+        "hypothesis": "نمردی ما معنی دلت هم فهمیدیم.",
+        "errors": 4,
+        "ref_words": 4,
+        "elapsed": 8.77569999999553
+      },
+      {
+        "audio": "clips/cv_fa_00012223_8556160f538d.wav",
+        "reference": "پروانههای کپی لفت را به وجود آورد",
+        "hypothesis": "پروانه‌های کپی لفت را به وجود آورد.",
+        "errors": 0,
+        "ref_words": 7,
+        "elapsed": 8.56619999999553
+      },
+      {
+        "audio": "clips/cv_fa_00001895_8f5a5a9f0759.wav",
+        "reference": "گر یک نفست ز زندگانی گذرد مگذار که جز به شادمانی گذرد",
+        "hypothesis": "گر یک نفس عدس زندگانی گذرد مگذارید که جز به شادمانی گذرد.",
+        "errors": 3,
+        "ref_words": 12,
+        "elapsed": 12.99660000000149
+      },
+      {
+        "audio": "clips/cv_fa_00007356_1d4e57125c6c.wav",
+        "reference": "در هر حال اینکارو کردی",
+        "hypothesis": "در هر حال این کارو کردی.",
+        "errors": 2,
+        "ref_words": 5,
+        "elapsed": 7.955
+      },
+      {
+        "audio": "clips/cv_fa_00013597_38f0a9579a81.wav",
+        "reference": "شما نگران زن و بچه این نباش.",
+        "hypothesis": "شما نگران زن و بچه این نباش.",
+        "errors": 0,
+        "ref_words": 7,
+        "elapsed": 8.43879999999702
+      },
+      {
+        "audio": "clips/cv_fa_00001501_39aee6016733.wav",
+        "reference": "معلومه حسابی قاطی کردی",
+        "hypothesis": "معلومه حسابی قاطی کردی.",
+        "errors": 0,
+        "ref_words": 4,
+        "elapsed": 7.065200000002981
+      },
+      {
+        "audio": "clips/cv_fa_00011690_2f37cb3fc74b.wav",
+        "reference": "او همیشه طرفدار پر وپا قرص فرانسه بوده است.",
+        "hypothesis": "او همیشه طرفدار پر و پاپرس فرامسه بوده است.",
+        "errors": 3,
+        "ref_words": 9,
+        "elapsed": 5.3616000000014905
+      }
+    ]
+  }
+}
