@@ -1,0 +1,2 @@
+# backend/fuzz/run.py: coverage-guided fuzzing (manylinux wheels only).
+atheris==3.1.0

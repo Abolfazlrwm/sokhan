@@ -167,6 +167,21 @@ rows, commits, and re-runs the benchmark session. The default engine pair
 is the best-measured one (`large-v3-turbo` + `medium`); pass
 `--engines tiny base` for a cheap smoke run.
 
+## Private evaluation sets (issue #61)
+
+Recordings that may not be published (consented voice notes, interviews,
+meetings) are measured with the same protocol from a folder outside the
+repository:
+
+    python benchmarks/benchmark_wer.py --manifest D:/sokhan-pilot/manifest.csv \
+        --models large-v3-turbo
+
+The manifest has the fixture's format (`audio_file|reference`, audio paths
+relative to the manifest). Results - which contain per-clip transcripts -
+are written to `results/` next to that manifest, never into the repository,
+and `--archive` is refused. Publish only anonymous aggregates (clip count,
+minutes, corpus WER/CER), as #61 requires.
+
 ## Previous sessions
 
 ### v2 stack (measured, 2026-11-18)

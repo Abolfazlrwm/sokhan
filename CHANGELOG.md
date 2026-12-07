@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- **Fuzzing** (`backend/fuzz/`, `.github/workflows/fuzz.yml`): Atheris
+  targets with real contracts for upload names and download headers, list
+  cursors, SRT/WebVTT/JSON and DOCX exports, Persian text post-processing,
+  and webhook signatures/callback URLs. Two minutes per target on pull
+  requests touching that code, ten minutes weekly; seeds and fuzzer finds
+  are replayed by the regular test suite on every platform.
+- `benchmarks/benchmark_wer.py --manifest`: measure a private evaluation
+  set (issue #61) with the fixture protocol; its results stay next to the
+  manifest, outside the repository, and `--archive` is refused for it.
+
+### Fixed
+
+- Upload names were not always NFC: an unsafe character (bidi control,
+  lone surrogate) between a letter and its combining mark was removed
+  after normalization, leaving e.g. `e` + U+0301 instead of `é`, so the
+  stored name changed when cleaned again. Found by the new fuzzer from an
+  empty corpus in about 12 seconds; the existing Hypothesis property had
+  not hit it.
+
 ## [1.11.0] - 2026-12-07
 
 Closes the last open recovery gap of the job pipeline and moves the

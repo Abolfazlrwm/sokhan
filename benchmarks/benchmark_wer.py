@@ -87,10 +87,10 @@ MODEL_PARAMS = {
 DECODE_PROMPT = ""
 
 
-def load_manifest() -> list[dict[str, str]]:
-    """Load the (audio_file, reference) manifest shipped with the repo."""
+def load_manifest(manifest: Path = MANIFEST) -> list[dict[str, str]]:
+    """Load an ``audio_file|reference`` manifest (default: the shipped fixture)."""
     rows: list[dict[str, str]] = []
-    with MANIFEST.open(encoding="utf-8") as handle:
+    with manifest.open(encoding="utf-8") as handle:
         for row in csv.DictReader(handle, delimiter="|"):
             text = row["reference"].strip()
             if text:
@@ -204,9 +204,23 @@ def edit_counts(reference: str, hypothesis: str) -> tuple[int, int]:
     )
 
 
-def provenance(clips: list[dict]) -> dict:
+def dataset_paths(manifest: Path) -> tuple[Path, Path, bool]:
+    """``(audio dir, results dir, private?)`` for a manifest.
+
+    Audio paths are relative to the manifest. A manifest other than the
+    shipped fixture is private (issue #61: consented recordings that never
+    leave the machine): its results, which contain per-clip transcripts,
+    are written next to it, never into the repository.
+    """
+    manifest = manifest.resolve()
+    if manifest == MANIFEST.resolve():
+        return DATA_DIR, RESULTS_DIR, False
+    return manifest.parent, manifest.parent / "results", True
+
+
+def provenance(clips: list[dict], manifest: Path = MANIFEST) -> dict:
     """What exactly was measured: fixture hash, package versions, commit."""
-    digest = hashlib.sha256(MANIFEST.read_bytes())
+    digest = hashlib.sha256(manifest.read_bytes())
     for clip in sorted(clips, key=lambda item: item["audio"]):
         digest.update(clip["audio"].encode("utf-8"))
         digest.update(Path(clip["path"]).read_bytes())
@@ -241,6 +255,13 @@ def main() -> int:
     )
     parser.add_argument("--language", default="fa", help="language hint passed to the engine")
     parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=MANIFEST,
+        help="audio_file|reference manifest; another than the shipped fixture is treated "
+        "as private: results stay next to it (issue #61)",
+    )
+    parser.add_argument(
         "--archive",
         action="store_true",
         help="also write a timestamped copy of this session under results/archive/",
@@ -259,10 +280,15 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    entries = load_manifest()
+    data_dir, results_dir, private = dataset_paths(args.manifest)
+    if private and args.archive:
+        parser.error(
+            "--archive records public fixture sessions; it is refused for a private manifest"
+        )
+    entries = load_manifest(args.manifest)
     clips = []
     for entry in entries:
-        path = DATA_DIR / entry["audio"]
+        path = data_dir / entry["audio"]
         if not path.exists():
             print(f"missing clip: {path}", file=sys.stderr)
             continue
@@ -275,16 +301,20 @@ def main() -> int:
     total_audio = sum(c["duration"] for c in clips)
     print(f"clips: {len(clips)}  |  total audio: {total_audio:.1f}s  |  language: {args.language}")
 
-    RESULTS_DIR.mkdir(exist_ok=True)
+    results_dir.mkdir(exist_ok=True)
     results = {
-        "dataset": "Mozilla Common Voice (fa), clean subset, CC-0",
-        "manifest": "benchmarks/data/manifest.csv",
+        "dataset": (
+            "private manifest (not published)"
+            if private
+            else "Mozilla Common Voice (fa), clean subset, CC-0"
+        ),
+        "manifest": str(args.manifest) if private else "benchmarks/data/manifest.csv",
         "normalization": "v2: polish + normalize_persian applied to both reference and hypothesis",
         "aggregation": "per-utterance corpus rate: summed edits / total reference words",
         "decoding": "beam_size=5, VAD filter on, no initial prompt, "
         "language-drift guard (mirrors the product engine), CPU int8",
         "total_audio_seconds": round(total_audio, 2),
-        "provenance": provenance(clips),
+        "provenance": provenance(clips, args.manifest),
         "runs": [],
     }
 
@@ -299,7 +329,7 @@ def main() -> int:
             f"wall {run['wall_time_seconds']}s for {run['audio_seconds']}s audio"
         )
 
-    out_path = RESULTS_DIR / "results.json"
+    out_path = results_dir / "results.json"
     out_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nsaved: {out_path}")
 

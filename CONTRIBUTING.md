@@ -46,6 +46,14 @@ hash-verified set the Docker image installs (CI's PostgreSQL and E2E jobs
 test that set, with test tools from `backend/requirements-test.txt`). After changing a dependency in `pyproject.toml`, re-pin with
 `make lock` (uv); the image build fails with `pip check` if you forget.
 
+### Fuzzing
+
+`backend/fuzz/` holds Atheris fuzz targets for every parser of untrusted
+input (upload names, list cursors, exports, Persian text, webhooks); see
+[`backend/fuzz/README.md`](backend/fuzz/README.md). The regular suite
+replays their seeds on every platform; coverage-guided runs need Linux or
+WSL. When the fuzzer finds an input, add it to the seeds before fixing.
+
 ### Testing on PostgreSQL
 
 SQLite is the default. For PostgreSQL, use a dedicated development server,
