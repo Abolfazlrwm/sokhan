@@ -169,6 +169,18 @@ class SokhanAPI:
             raise SokhanAPIError("the job has not completed yet")
         return self._check(response).text
 
+    def list_jobs(self, limit: int = 20, before: str | None = None) -> dict[str, Any]:
+        """One page of the archive, newest first: items, total, next_cursor."""
+        if not 1 <= limit <= 200:
+            raise SokhanAPIError("limit must be between 1 and 200")
+        params: dict[str, Any] = {"limit": limit}
+        if before:
+            params["before"] = before
+        response = self._client.get("/jobs", params=params)
+        if response.status_code == 422:
+            raise SokhanAPIError("invalid cursor: pass next_cursor from the previous page as is")
+        return self._check(response).json()
+
     def search(self, query: str) -> list[dict[str, Any]]:
         return self._check(self._client.get("/search", params={"q": query})).json()["items"]
 
