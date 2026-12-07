@@ -39,3 +39,6 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# benchmarks/extend_fixture.py output: unverified candidates, promoted by hand (issue #29)
+benchmarks/data/candidates/
