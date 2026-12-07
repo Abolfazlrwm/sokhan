@@ -39,6 +39,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import SESSION_COOKIE, get_current_user, get_request_token, require_bot
@@ -59,6 +60,10 @@ from sokhan.schemas import AuthResponse, SessionOut, WellFormedText
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _EMAIL_PATTERN = re.compile(r"^[\w.+-]+@[\w-]+(\.[\w-]+)+$")
+# Synthetic addresses of bot accounts (``tg-<id>@...``). Nobody may sign up
+# with one: squatting ``tg-<id>@`` would make that Telegram user's first
+# bot login collide on the unique email and fail forever.
+TELEGRAM_EMAIL_DOMAIN = "telegram.sokhan.local"
 # RFC 5321 caps a forward-path at 320 octets; 254 for the address itself.
 _MAX_EMAIL_LENGTH = 254
 _MIN_PASSWORD_LENGTH = 8
@@ -151,6 +156,10 @@ def _validate_credentials(email: str, password: str) -> str:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid email address")
     if not _EMAIL_PATTERN.match(email):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid email address")
+    if email.endswith(f"@{TELEGRAM_EMAIL_DOMAIN}"):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "this email domain is reserved for bot accounts"
+        )
     if len(password) < _MIN_PASSWORD_LENGTH:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -222,7 +231,13 @@ def register(
         token_hash=token_hash(token),
     )
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # A concurrent sign-up for the same address won the race between
+        # the check above and this INSERT; the unique index decided.
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "email already registered") from None
     _remember_device(request, response, user)
     return _start_session(request, response, user, token)
 
@@ -336,17 +351,29 @@ def telegram_login(payload: TelegramLogin, session: Session = Depends(get_db)) -
     password is an unguessable random value; Telegram users never type it.
     The returned token doubles as the connect code shown in /start.
     """
-    user = session.scalar(select(User).where(User.telegram_id == payload.telegram_id))
+    by_telegram_id = select(User).where(User.telegram_id == payload.telegram_id)
     token = generate_token()
+    user = session.scalar(by_telegram_id)
     if user is None:
         user = User(
-            email=f"tg-{payload.telegram_id}@telegram.sokhan.local",
+            email=f"tg-{payload.telegram_id}@{TELEGRAM_EMAIL_DOMAIN}",
             password_hash=hash_password(generate_token()),
             token_hash=token_hash(token),
             telegram_id=payload.telegram_id,
         )
         session.add(user)
-    else:
-        user.token_hash = token_hash(token)
+        try:
+            session.commit()
+            return AuthResponse(id=user.id, email=user.email, api_token=token)
+        except IntegrityError:
+            # Two first messages from one Telegram user arrive together:
+            # the other request created the account; resume it instead.
+            session.rollback()
+            user = session.scalar(by_telegram_id)
+            if user is None:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT, "the bot account email is already taken"
+                ) from None
+    user.token_hash = token_hash(token)
     session.commit()
     return AuthResponse(id=user.id, email=user.email, api_token=token)
