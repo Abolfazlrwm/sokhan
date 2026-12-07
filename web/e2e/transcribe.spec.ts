@@ -1,24 +1,28 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
-/** A mono 16-bit PCM WAV with a 440 Hz tone - enough for the fake engine. */
-function toneWav(seconds: number, rate = 16_000): Buffer {
-  const samples = Math.floor(seconds * rate);
-  const buffer = Buffer.alloc(44 + samples * 2);
+/** A 16-bit PCM WAV with a 440 Hz tone - enough for the fake engine. */
+function toneWav(seconds: number, rate = 16_000, channels = 1): Buffer {
+  const frames = Math.floor(seconds * rate);
+  const dataBytes = frames * channels * 2;
+  const buffer = Buffer.alloc(44 + dataBytes);
   buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + samples * 2, 4);
+  buffer.writeUInt32LE(36 + dataBytes, 4);
   buffer.write("WAVEfmt ", 8);
   buffer.writeUInt32LE(16, 16);
   buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // mono
+  buffer.writeUInt16LE(channels, 22);
   buffer.writeUInt32LE(rate, 24);
-  buffer.writeUInt32LE(rate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt32LE(rate * channels * 2, 28);
+  buffer.writeUInt16LE(channels * 2, 32);
   buffer.writeUInt16LE(16, 34);
   buffer.write("data", 36);
-  buffer.writeUInt32LE(samples * 2, 40);
-  for (let i = 0; i < samples; i += 1) {
-    buffer.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 12_000), 44 + i * 2);
+  buffer.writeUInt32LE(dataBytes, 40);
+  for (let frame = 0; frame < frames; frame += 1) {
+    const sample = Math.round(Math.sin((2 * Math.PI * 440 * frame) / rate) * 12_000);
+    for (let channel = 0; channel < channels; channel += 1) {
+      buffer.writeInt16LE(sample, 44 + (frame * channels + channel) * 2);
+    }
   }
   return buffer;
 }
@@ -138,4 +142,19 @@ test("an unreadable upload gets a specific, actionable error", async ({ page }) 
   await page.getByRole("button", { name: "Start transcription" }).click();
   await expect(page.getByText(/could not be read/)).toBeVisible();
   await expect(page).toHaveURL(/\/en\/new$/);
+});
+
+test("a recording over 10 MB uploads through the dashboard proxy", async ({ page }) => {
+  // Next.js caps proxied request bodies at 10 MB unless configured; past the
+  // cap the API received a truncated upload and the request hung.
+  const recording = toneWav(70, 48_000, 2);
+  expect(recording.length).toBeGreaterThan(10 * 1024 * 1024);
+  await signUp(page, `e2e-large-${Date.now()}@example.com`, "parool-1234");
+  await page.goto("/en/new");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "long-meeting.wav", mimeType: "audio/wav", buffer: recording });
+  await page.getByRole("button", { name: "Start transcription" }).click();
+  await page.waitForURL(/\/en\/jobs\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible({ timeout: 60_000 });
 });

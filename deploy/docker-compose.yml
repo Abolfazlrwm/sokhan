@@ -135,6 +135,8 @@ services:
         # service, so the session cookie is first-party on any host.
         NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-}
         API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:8000}
+        # Same limit as the api service: the dashboard proxies uploads to it.
+        MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
     ports:
       - "${SOKHAN_WEB_PORT:-3000}:3000"
     depends_on:

@@ -7,6 +7,13 @@ import createNextIntlPlugin from "next-intl/plugin";
 // in-network address, `next dev` defaults to a local API.
 const apiProxyTarget = (process.env.API_PROXY_TARGET || "http://localhost:8000").replace(/\/$/, "");
 
+// Next.js forwards every proxied request body (uploads to /api/jobs
+// included) through a copy capped at experimental.middlewareClientMaxBodySize,
+// 10 MB by default. Past the cap the API received a truncated multipart body
+// and the upload hung until the proxy timed out. Accept what the API accepts:
+// MAX_UPLOAD_MB (200 by default) plus the 1 MB multipart allowance it grants.
+const maxUploadMb = Number.parseInt(process.env.MAX_UPLOAD_MB ?? "", 10) || 200;
+
 // An API on its own origin (NEXT_PUBLIC_API_BASE) must be reachable from
 // fetch(); the default same-origin /api proxy needs nothing extra.
 function apiOrigin() {
@@ -62,6 +69,7 @@ const nextConfig = {
   experimental: {
     // Uploads and transcript downloads can outlast the 30 s proxy default.
     proxyTimeout: 10 * 60 * 1000,
+    middlewareClientMaxBodySize: `${maxUploadMb + 1}mb`,
   },
 };
 
