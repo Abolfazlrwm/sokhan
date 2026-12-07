@@ -2,7 +2,6 @@
 
 import uuid
 from pathlib import Path
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
@@ -15,6 +14,7 @@ from sokhan.api.serializers import job_to_detail, job_to_out
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
 from sokhan.core.audio import delete_audio, probe_duration_seconds
+from sokhan.core.filenames import content_disposition, display_filename
 from sokhan.core.formats import to_docx, to_json_transcript, to_srt, to_txt, to_vtt
 from sokhan.core.persian import normalize_for_search
 from sokhan.core.webhooks import callback_url_problem
@@ -33,14 +33,6 @@ def _get_owned_job(session: Session, job_id: str, user: User) -> Job:
     if job is None or job.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "job not found")
     return job
-
-
-def _content_disposition(filename_base: str, extension: str) -> str:
-    ascii_name = filename_base.encode("ascii", "ignore").decode() or "transcript"
-    return (
-        f'attachment; filename="{ascii_name}.{extension}"; '
-        f"filename*=UTF-8''{quote(filename_base)}.{extension}"
-    )
 
 
 @router.post("", response_model=JobCreated, status_code=status.HTTP_201_CREATED)
@@ -100,7 +92,7 @@ def create_job(
     job = Job(
         id=job_id,
         user_id=user.id,
-        filename=file.filename or "upload",
+        filename=display_filename(file.filename),
         stored_path=str(path),
         language=language,
         want_summary=want_summary,
@@ -222,19 +214,19 @@ def get_job_transcript(
         return Response(
             to_txt(list(segments)),
             media_type="text/plain; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "txt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "txt")},
         )
     if format == "srt":
         return Response(
             to_srt(list(segments), low_confidence_below=review_threshold),
             media_type="application/x-subrip; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "srt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "srt")},
         )
     if format == "vtt":
         return Response(
             to_vtt(list(segments), low_confidence_below=review_threshold),
             media_type="text/vtt; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "vtt")},
+            headers={"Content-Disposition": content_disposition(filename_base, "vtt")},
         )
     if format == "json":
         return Response(
@@ -245,7 +237,7 @@ def get_job_transcript(
                 duration_seconds=job.duration_seconds,
             ),
             media_type="application/json; charset=utf-8",
-            headers={"Content-Disposition": _content_disposition(filename_base, "json")},
+            headers={"Content-Disposition": content_disposition(filename_base, "json")},
         )
     if format == "docx":
         document = to_docx(
@@ -256,7 +248,7 @@ def get_job_transcript(
         return Response(
             document,
             media_type=("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            headers={"Content-Disposition": _content_disposition(filename_base, "docx")},
+            headers={"Content-Disposition": content_disposition(filename_base, "docx")},
         )
     raise HTTPException(
         status.HTTP_422_UNPROCESSABLE_ENTITY,
