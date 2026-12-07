@@ -59,10 +59,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-      # ESLint 10 and eslint-config-next 16 belong to the Next.js 16 migration
-      # (closed #68 and #69: eslint-config-next 15.5 targets ESLint 9)
+      # ESLint 10 is blocked upstream: eslint-config-next 16 bundles
+      # eslint-plugin-react 7.37, jsx-a11y 6.10 and import 2.32, whose latest
+      # releases declare peer eslint <= 9 (closed #68). Revisit when they do.
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+      # eslint-config-next majors follow Next.js majors (taken together)
       - dependency-name: eslint-config-next
         update-types: ["version-update:semver-major"]
 

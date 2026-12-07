@@ -55,7 +55,8 @@ run outside the compose network — and then behind the same TLS proxy.
 **Upload size.** `MAX_UPLOAD_MB` (default 200) is enforced by the API and is
 also a build argument of the web image, because the dashboard forwards
 uploads through its own `/api` proxy: Next.js caps proxied request bodies at
-`experimental.middlewareClientMaxBodySize`, and before 1.9.1 that cap was
+`experimental.proxyClientMaxBodySize` (`middlewareClientMaxBodySize` before
+Next.js 16), and before 1.9.1 that cap was
 the framework default of 10 MB, so larger uploads from the dashboard hung.
 The compose file passes the same value to both images; prebuilt web images
 use 200. The dashboard server keeps a proxied upload in memory while it
