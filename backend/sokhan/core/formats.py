@@ -2,11 +2,15 @@
 
 import io
 import json
+import re
 from collections.abc import Sequence
 from html import escape
-from typing import Protocol
+from typing import Any, Protocol
 
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import RGBColor
 
 
 class TranscriptLike(Protocol):
@@ -140,20 +144,87 @@ def to_json_transcript(
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
+# Characters XML 1.0 cannot carry. python-docx refuses them with a
+# ValueError, which made the whole DOCX export fail for one stray byte.
+_XML_INVALID = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+# Strong right-to-left letters (Hebrew, Arabic and the Arabic-script blocks
+# Persian uses, presentation forms included) versus strong left-to-right
+# ones (Latin, Greek, Cyrillic).
+_RTL_LETTER = re.compile(r"[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]")
+_LTR_LETTER = re.compile(r"[A-Za-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff]")
+# Children of <w:pPr> that must follow <w:bidi> (ECMA-376 schema order).
+_AFTER_BIDI = (
+    "w:adjustRightInd",
+    "w:snapToGrid",
+    "w:spacing",
+    "w:ind",
+    "w:contextualSpacing",
+    "w:mirrorIndents",
+    "w:suppressOverlap",
+    "w:jc",
+    "w:textDirection",
+    "w:textAlignment",
+    "w:textboxTightWrap",
+    "w:outlineLvl",
+    "w:divId",
+    "w:cnfStyle",
+    "w:rPr",
+    "w:sectPr",
+    "w:pPrChange",
+)
+_TIMECODE_COLOR = RGBColor(0x6B, 0x72, 0x80)
+
+
+def xml_safe(text: str) -> str:
+    """``text`` without the characters an XML 1.0 document cannot contain."""
+    return _XML_INVALID.sub("", text)
+
+
+def is_right_to_left(text: str) -> bool:
+    """Whether ``text`` is mostly written in a right-to-left script."""
+    return len(_RTL_LETTER.findall(text)) > len(_LTR_LETTER.findall(text))
+
+
+def _set_right_to_left(paragraph: Any) -> None:
+    """Make a paragraph right-to-left (``<w:bidi/>``): it starts on the right."""
+    properties = paragraph._p.get_or_add_pPr()
+    if properties.find(qn("w:bidi")) is None:
+        properties.insert_element_before(OxmlElement("w:bidi"), *_AFTER_BIDI)
+
+
 def to_docx(
     segments: Sequence[TranscriptLike],
     title: str = "Transcript",
     *,
     low_confidence_below: float | None = None,
+    right_to_left: bool | None = None,
 ) -> bytes:
-    """Word document with a heading and one paragraph per segment."""
+    """Word document with a heading and one paragraph per segment.
+
+    Persian transcripts become right-to-left paragraphs, so Word starts each
+    line on the right and keeps punctuation at the correct end; the
+    timecode stays a left-to-right run. ``right_to_left=None`` decides from
+    the text itself (Persian, Arabic or Hebrew script outweighing Latin).
+    """
+    if right_to_left is None:
+        right_to_left = is_right_to_left(" ".join(segment.text for segment in segments) or title)
     document = Document()
-    document.add_heading(title, level=1)
+    heading = document.add_heading(xml_safe(title), level=1)
+    if right_to_left:
+        _set_right_to_left(heading)
+        for run in heading.runs:
+            run.font.rtl = True
     for segment in segments:
         timecode = format_srt_timestamp(segment.start)[:-4]  # HH:MM:SS
         prefix = f"[{segment.speaker}] " if segment.speaker else ""
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
-        document.add_paragraph(f"{timecode}  {prefix}{review}{segment.text}")
+        paragraph = document.add_paragraph()
+        stamp = paragraph.add_run(f"{timecode}  ")
+        stamp.font.color.rgb = _TIMECODE_COLOR
+        body = paragraph.add_run(xml_safe(f"{prefix}{review}{segment.text}"))
+        if right_to_left:
+            _set_right_to_left(paragraph)
+            body.font.rtl = True
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
