@@ -6,8 +6,10 @@ into file-global time. Timestamps that would run before the start or past the
 end of the audio are clamped so SRT output is always valid.
 """
 
+from dataclasses import replace
 from difflib import SequenceMatcher
 
+from sokhan.core.persian import normalize_persian
 from sokhan.core.transcribe import Segment
 
 SIMILARITY_THRESHOLD = 0.8
@@ -52,6 +54,26 @@ def _drop_boundary_duplicate(
     first = incoming[0]
     if not (window_start <= first.start < boundary):
         return incoming
+    # Whisper may segment the same seam differently: the last two or more
+    # words of one window reappear at the beginning of the next, followed by
+    # NEW speech. Comparing the whole strings either repeats the phrase or
+    # (for a high similarity score) throws away its continuation.
+    right_words = first.text.split()
+    if len(right_words) >= 3 and first.end - boundary >= MIN_SEGMENT_SECONDS:
+
+        def key(word: str) -> str:
+            return normalize_persian(word.strip('،؛؟.!?,;:"«»'))
+
+        left_keys = [key(word) for word in merged[-1].text.split()[-32:]]
+        right_keys = [key(word) for word in right_words[:32]]
+        # Only trim a proper prefix. Leave whole-segment repetitions to the
+        # confidence comparison below, including text like "بیا بیا بیا".
+        if left_keys != right_keys:
+            longest = min(len(left_keys), len(right_keys), len(right_words) - 1)
+            for size in range(longest, 1, -1):
+                if all(right_keys[:size]) and left_keys[-size:] == right_keys[:size]:
+                    suffix = replace(first, start=boundary, text=" ".join(right_words[size:]))
+                    return [suffix, *incoming[1:]]
     if not _texts_similar(merged[-1].text, first.text):
         return incoming
     if first.avg_logprob > merged[-1].avg_logprob:
