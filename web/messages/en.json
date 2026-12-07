@@ -154,7 +154,8 @@
     "retryPending": "Re-queueing…",
     "retryError": "Couldn't queue the job again. Please try later.",
     "retryGone": "The audio for this job is no longer stored on the server. Please upload it again.",
-    "audioPurged": "The audio of this job was removed by the server's retention policy, so it cannot be retried; the transcript is kept."
+    "audioPurged": "The audio of this job was removed by the server's retention policy, so it cannot be retried; the transcript is kept.",
+    "summaryOutdated": "The summary was generated from the original transcript and is hidden while corrections exist."
   },
   "errors": {
     "invalidCredentials": "The email or password is incorrect.",
@@ -196,5 +197,22 @@
     "deleteButton": "Delete my account",
     "deletePending": "Deleting…",
     "deleteWrongPassword": "The password is incorrect."
+  },
+  "review": {
+    "edited": "Corrected",
+    "edit": "Edit",
+    "editCue": "Edit segment {position}",
+    "label": "Text of segment {position}",
+    "save": "Save correction",
+    "restore": "Restore model text",
+    "cancel": "Cancel",
+    "original": "Original: {text}",
+    "latest": "Currently saved: {text}",
+    "conflict": "Another edit was saved. Your draft is still here; compare it before saving.",
+    "compare": "Compare with latest",
+    "invalid": "Enter a nonempty cue of up to 5,000 characters without control characters.",
+    "saveError": "Could not save. Your draft has been kept.",
+    "loadError": "Could not load the current text. Try again.",
+    "provenance": "Corrections are not redactions. The original is retained for undo and your private account export."
   }
 }

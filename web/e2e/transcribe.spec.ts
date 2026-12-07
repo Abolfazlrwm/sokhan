@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /** A mono 16-bit PCM WAV with a 440 Hz tone - enough for the fake engine. */
@@ -50,12 +51,43 @@ test("a user signs up, transcribes a recording, exports and deletes the account"
   await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("سلام بر تو").first()).toBeVisible();
 
+  // Two real tabs start at the same revision. Saving in one must not
+  // silently overwrite the other tab's work or discard its draft.
+  const jobUrl = page.url();
+  const secondTab = await page.context().newPage();
+  await secondTab.goto(jobUrl);
+  await secondTab.getByRole("button", { name: "Edit segment 1", exact: true }).click();
+  const otherDraft = "پیش‌نویس من";
+  await secondTab.getByLabel("Text of segment 1", { exact: true }).fill(otherDraft);
+
+  const corrected = "سلام سارا، خوش آمدی.";
+  await page.getByRole("button", { name: "Edit segment 1", exact: true }).click();
+  await page.getByLabel("Text of segment 1", { exact: true }).fill(corrected);
+  await page.getByRole("button", { name: "Save correction" }).click();
+  await expect(page.getByText(corrected, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(corrected, { exact: true })).toBeVisible();
+
+  await secondTab.getByRole("button", { name: "Save correction" }).click();
+  await secondTab.getByRole("button", { name: "Compare with latest" }).click();
+  await expect(secondTab.getByText(`Currently saved: ${corrected}`, { exact: true })).toBeVisible();
+  await expect(secondTab.getByLabel("Text of segment 1", { exact: true })).toHaveValue(otherDraft);
+  await secondTab.getByRole("button", { name: "Cancel", exact: true }).click();
+  await secondTab.close();
+
   // Subtitles download through the authenticated proxy.
   const [srt] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Subtitles (SRT)" }).click(),
   ]);
   expect(srt.suggestedFilename()).toBe("salam.srt");
+  const srtPath = await srt.path();
+  expect(await readFile(srtPath!, "utf8")).toContain(corrected);
+
+  // The original is still available for an explicit restore.
+  await page.getByRole("button", { name: "Edit segment 1", exact: true }).click();
+  await page.getByRole("button", { name: "Restore model text" }).click();
+  await expect(page.getByText("سلام بر تو").first()).toBeVisible();
 
   // The archive lists the job and its search finds the Persian text.
   await page.goto("/en/jobs");

@@ -17,6 +17,7 @@ import {
 import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
+import { SegmentEditor } from "@/components/segment-editor";
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -348,6 +349,12 @@ export default function JobDetailPage() {
             </div>
           ) : null}
 
+          {job.summary_outdated && (
+            <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-800">
+              {t("summaryOutdated")}
+            </p>
+          )}
+
           {job.status === "completed" && job.summary ? (
             <div className="rounded-xl border border-teal-200 bg-teal-50 p-5 sm:p-6">
               <h2 className="font-bold text-teal-900">{t("summaryTitle")}</h2>
@@ -403,12 +410,16 @@ export default function JobDetailPage() {
                           {t("lowConfidence")}
                         </span>
                       ) : null}
-                      <p
-                        dir="auto"
-                        className="min-w-0 flex-1 text-[15px] leading-8 text-stone-800"
-                      >
-                        {segment.text}
-                      </p>
+                      <SegmentEditor
+                        jobId={job.id}
+                        segment={segment}
+                        revision={job.transcript_revision}
+                        onUpdated={(updated) => setJob((current) =>
+                          current?.id === updated.id &&
+                          (updated.transcript_revision ?? 0) >= (current.transcript_revision ?? 0)
+                            ? updated : current
+                        )}
+                      />
                     </li>
                   ))}
                 </ol>
