@@ -9,14 +9,12 @@ A request authenticates in one of two ways:
   matching X-CSRF-Token header (see `sokhan.auth.csrf_token_for`).
 """
 
-import secrets
-
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from sokhan.auth import csrf_token_for, token_hash
+from sokhan.auth import csrf_token_for, secrets_equal, token_hash
 from sokhan.config import get_settings
 from sokhan.db import get_db
 from sokhan.models import User
@@ -44,7 +42,7 @@ def get_request_token(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
     if request.method not in _SAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
-        if not secrets.compare_digest(sent, csrf_token_for(token)):
+        if not secrets_equal(sent, csrf_token_for(token)):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "missing or invalid CSRF token")
     return token
 
@@ -72,7 +70,7 @@ def require_admin(x_admin_key: str | None = Header(default=None)) -> None:
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "admin API disabled: set ADMIN_API_KEY to enable it",
         )
-    if x_admin_key is None or not secrets.compare_digest(x_admin_key, settings.admin_api_key):
+    if x_admin_key is None or not secrets_equal(x_admin_key, settings.admin_api_key):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "invalid admin key")
 
 
@@ -83,5 +81,5 @@ def require_bot(x_bot_secret: str | None = Header(default=None)) -> None:
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "telegram login disabled: set BOT_API_SECRET on the API and the bot",
         )
-    if x_bot_secret is None or not secrets.compare_digest(x_bot_secret, settings.bot_api_secret):
+    if x_bot_secret is None or not secrets_equal(x_bot_secret, settings.bot_api_secret):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "invalid bot secret")

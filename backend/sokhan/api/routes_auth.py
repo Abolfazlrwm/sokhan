@@ -46,6 +46,7 @@ from sokhan.auth import (
     csrf_token_for,
     generate_token,
     hash_password,
+    secrets_equal,
     token_hash,
     verify_password,
 )
@@ -108,7 +109,7 @@ def _trusted_device(request: Request, user: User | None) -> str | None:
     nonce, _, proof = request.cookies.get(DEVICE_COOKIE, "").partition(".")
     if not _NONCE.match(nonce) or not proof:
         return None
-    if not secrets.compare_digest(proof, _device_proof(user.id, nonce)):
+    if not secrets_equal(proof, _device_proof(user.id, nonce)):
         return None
     return nonce
 

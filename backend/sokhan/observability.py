@@ -25,7 +25,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import secrets
 import time
 import uuid
 from collections.abc import Iterator
@@ -46,6 +45,8 @@ from prometheus_client import (
 from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily
 from prometheus_client.registry import Collector
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from sokhan.auth import secrets_equal
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
@@ -272,7 +273,7 @@ def metrics_router(metrics: Metrics, token: str) -> APIRouter:
     def scrape(request: Request, authorization: str | None = Header(default=None)) -> Response:
         if token:
             expected = f"Bearer {token}"
-            if authorization is None or not secrets.compare_digest(authorization, expected):
+            if authorization is None or not secrets_equal(authorization, expected):
                 raise HTTPException(401, "metrics token required")
         return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
 
