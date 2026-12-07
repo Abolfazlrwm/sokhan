@@ -231,3 +231,27 @@ next worker start (ADR 0006).
 | Static analysis | ruff check/format, mypy (backend, bot, MCP): clean |
 | Web | ESLint, tsc, catalogue parity (199 keys), `next build` |
 | Dependencies | `pip-audit`: no known vulnerabilities; `npm audit`: 0 |
+
+## Phase 4 — second review round (1.10.0, observed)
+
+Review of `main @ fda19c8` (v1.9.1) on branch
+`fix/quota-race-and-api-hardening` (PR #64). Same rule as Phase 3: each
+finding was reproduced first, and each fix ships with a regression test.
+
+| ID | Sev | Finding | Files | Status |
+|---|---|---|---|---|
+| SEC-16 | High | Concurrent `POST /v1/audio/transcriptions` requests all passed the allowance check because usage was recorded only on success; reproduced: two concurrent 50 s requests on a 1-minute allowance both returned 200 (1.67 of 1 minutes used) | `api/routes_openai.py`, `core/quota.py` | Fixed (41d8b39) — charge under the lock, refund on failure |
+| OPS-10 | Medium | Inline transcriptions run in the request thread pool every synchronous route shares; unbounded concurrency could starve the whole API | `api/routes_openai.py`, `config.py` | Fixed (41d8b39) — `INLINE_MAX_CONCURRENCY`, 429 + `Retry-After` |
+| SEC-17 | Medium | No API response carried `Cache-Control` or `nosniff`: the sign-in token, transcripts and the account export were cacheable (reproduced on `/auth/login`, `/quota`, `/account/export`) | `api/security_headers.py`, `main.py` | Fixed (d013285) |
+| COR-14 | Medium | The job list had no paging: jobs beyond the newest 100 (dashboard) or 200 (API) were unreachable except through search | `api/routes_jobs.py`, `api/pagination.py`, dashboard, MCP | Fixed (f33c234, 1534aa5, 013a4f7) — keyset cursor, E2E with 31 jobs |
+| BOT-06 | Medium | The notifier retried a chat that blocked the bot every 5 s for six hours with a traceback each time, ignored `retry_after`, re-sent already delivered chunks after a partial failure, and flooded chats with a dozen messages for long transcripts | `bot/sokhan_bot/notify.py`, `store.py` | Fixed (70283d1) |
+| OPS-11 | Medium | The image installed open dependency ranges at build time: two builds of one commit could ship different FastAPI/Starlette/SQLAlchemy versions, and nothing verified artifact hashes | `backend/Dockerfile`, `backend/requirements.txt`, CI | Fixed (1193af8) — hash-pinned lock, `pip check`; verified in the CI compose job |
+
+| Check | Result |
+|---|---|
+| Python suite (backend + bot + MCP + training, SQLite) | 505 passed, 4 skipped, 1 deselected (`gpu_optional`); branch coverage 86.47 % |
+| Playwright E2E (production build, Edge) | 5 passed |
+| Static analysis | ruff check/format, mypy (backend, bot, MCP): clean |
+| Web | ESLint, tsc, catalogue parity (202 keys), `next build` |
+| Dependencies | `pip-audit` (environment and the image lock): no known vulnerabilities; `npm audit`: 0 |
+| Image | CI compose job: hash-verified install, `pip check` clean, stack ready |
