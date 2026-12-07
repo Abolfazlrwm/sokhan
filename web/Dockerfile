@@ -21,6 +21,13 @@ ENV MAX_UPLOAD_MB=$MAX_UPLOAD_MB
 RUN npm run build
 
 FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+# The server only runs `node server.js`. npm, npx, corepack and yarn come
+# with the base image and bundle their own dependency trees (tar,
+# cross-spawn, brace-expansion, ...) that image scanners report as
+# vulnerable; nothing uses them at runtime, so they are removed.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 # HOSTNAME: Docker sets it to the container id, and the standalone server
 # binds to it - pin 0.0.0.0 so the port (and the health check) answer on
