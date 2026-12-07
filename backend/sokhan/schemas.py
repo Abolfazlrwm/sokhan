@@ -123,8 +123,10 @@ class JobDetailOut(JobOut):
 class JobListResponse(BaseModel):
     items: list[JobOut]
     total: int
-    # Pass as ``before`` to fetch the next (older) page; null on the last page.
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(
+        default=None,
+        description="Pass as `before` to fetch the next (older) page; null on the last page.",
+    )
 
 
 class QuotaResponse(BaseModel):
