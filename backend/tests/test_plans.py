@@ -95,23 +95,42 @@ def test_jobs_reject_file_over_free_cap(client, seeded_user, monkeypatch, wav_by
         assert session.query(Job).count() == 0
 
 
-def test_jobs_accept_long_file_for_pro(client, seeded_user, monkeypatch, wav_bytes, fake_engine):
+def test_jobs_accept_long_file_for_pro(
+    client, seeded_user, auth, monkeypatch, wav_bytes, fake_engine
+):
+    from sokhan.worker.pipeline import process_job
+
     _set_plan(seeded_user["id"], "pro", utcnow() + timedelta(days=30))
     monkeypatch.setattr("sokhan.api.routes_jobs.probe_duration_seconds", lambda path: 700.0)
+    # Hold dispatch until the admission assertions are complete. Otherwise the
+    # inline worker can replace the probe estimate before the first GET.
+    published = []
+    monkeypatch.setattr("sokhan.api.routes_jobs.enqueue_job", published.append)
 
     response = client.post(
         "/jobs",
         files={"file": ("long.wav", wav_bytes, "audio/wav")},
         data={"language": "fa"},
-        headers={"Authorization": f"Bearer {seeded_user['token']}"},
+        headers=auth,
     )
 
     assert response.status_code == 201
     job_id = response.json()["id"]
-    detail = client.get(
-        f"/jobs/{job_id}", headers={"Authorization": f"Bearer {seeded_user['token']}"}
-    ).json()
+    assert published == [job_id]
+    detail = client.get(f"/jobs/{job_id}", headers=auth).json()
+    assert detail["status"] == "queued"
     assert detail["duration_seconds"] == pytest.approx(700.0)
+    pending = client.get("/quota", headers=auth).json()
+    assert pending["reserved_minutes"] == round(700 / 60, 2)
+    assert pending["used_minutes"] == 0
+
+    # The WAV actually contains two seconds: charge decoded audio, not metadata.
+    assert process_job(job_id) == "completed"
+    done = client.get(f"/jobs/{job_id}", headers=auth).json()
+    assert done["duration_seconds"] == pytest.approx(2.0)
+    settled = client.get("/quota", headers=auth).json()
+    assert settled["reserved_minutes"] == 0
+    assert settled["used_minutes"] == round(2 / 60, 2)
 
 
 def test_jobs_reject_file_over_pro_cap(client, seeded_user, monkeypatch, wav_bytes):
