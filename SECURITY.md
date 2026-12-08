@@ -83,7 +83,8 @@ alerts are dismissed with a reference to this section.
 
 Every GitHub release from 1.12.0 on carries the tagged source as
 `sokhan-<tag>-source.tar.gz`, its SHA-256, and a Sigstore-signed SLSA
-build-provenance bundle produced by the release workflow. Verify that an
+build-provenance bundle produced by the release workflow (also as a bare
+in-toto envelope, `sokhan-<tag>-source.intoto.jsonl`). Verify that an
 archive was built from this repository by that workflow with:
 
 ```bash
