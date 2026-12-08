@@ -314,6 +314,21 @@ export async function tokenLogin(apiToken: string): Promise<AuthResponse> {
   });
 }
 
+/**
+ * Change the password of a signed-in web account. The server rotates the
+ * session too (other browsers and scripts are signed out); this browser
+ * continues with the returned session and its new CSRF token.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const result = await requestJson<AuthResponse>("/auth/password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    authenticated: true,
+  });
+  startSession(result);
+}
+
 export async function getQuota(): Promise<QuotaInfo> {
   return requestJson("/quota", { authenticated: true });
 }
@@ -388,7 +403,7 @@ export async function deleteAccount(confirm: string, password: string | null): P
   } catch {
     throw new ApiError(0, "network error");
   }
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) throw new ApiError(response.status, undefined, null, null, retryAfter(response));
   setSession(SIGNED_OUT);
 }
 

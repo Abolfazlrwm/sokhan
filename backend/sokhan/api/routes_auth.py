@@ -9,6 +9,7 @@ Deliberately lightweight for v1:
   to link their browser session
 - POST /auth/logout revokes the caller's token
 - GET /auth/session tells the dashboard who is signed in
+- POST /auth/password changes the password of a signed-in web account
 
 Sign-in through the web flows (register, login, token-login) also sets the
 token as an httpOnly session cookie, so the dashboard never has to keep it
@@ -147,6 +148,11 @@ class TelegramLogin(BaseModel):
 
 class TokenLogin(BaseModel):
     api_token: WellFormedText
+
+
+class PasswordChange(BaseModel):
+    current_password: WellFormedText
+    new_password: WellFormedText
 
 
 def _validate_credentials(email: str, password: str) -> str:
@@ -294,6 +300,68 @@ def login(
     user.token_hash = token_hash(token)
     session.commit()
     _remember_device(request, response, user)
+    return _start_session(request, response, user, token)
+
+
+def check_account_password(user: User, password: str | None) -> None:
+    """Re-authentication for sensitive account actions, throttled.
+
+    Changing the password and deleting the account ask for the current
+    password. Without a throttle, a stolen session cookie would turn these
+    endpoints into an unlimited password-guessing oracle (the password may
+    be reused elsewhere), so wrong answers count against a per-account
+    bucket with the login limits. A wrong password is 403, not 401: the
+    session itself is valid, and 401 makes the dashboard sign the user out.
+    """
+    throttle = get_login_throttle()
+    key = ("reauth", user.id)
+    wait_seconds = throttle.retry_after(key)
+    if wait_seconds:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many wrong passwords, try again later",
+            headers={"Retry-After": str(wait_seconds)},
+        )
+    if not (password and verify_password(password, user.password_hash)):
+        throttle.record_failure(key)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={"code": "wrong_password", "message": "wrong password"},
+        )
+    throttle.reset(key)
+
+
+@router.post("/password", response_model=AuthResponse)
+def change_password(
+    payload: PasswordChange,
+    request: Request,
+    response: Response,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> AuthResponse:
+    """Set a new password after confirming the current one.
+
+    The API token is rotated too, so every other browser, script and copied
+    connect code that held the old session stops working - the point of
+    changing a password after a suspected leak. This browser stays signed
+    in with the new token. Telegram accounts have no password to change.
+    """
+    if user.telegram_id is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={"code": "telegram_account", "message": "Telegram accounts have no password"},
+        )
+    check_account_password(user, payload.current_password)
+    if len(payload.new_password) < _MIN_PASSWORD_LENGTH:
+        raise HTTPException(422, f"password too short (minimum {_MIN_PASSWORD_LENGTH} characters)")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            422, detail={"code": "same_password", "message": "choose a different password"}
+        )
+    token = generate_token()
+    user.password_hash = hash_password(payload.new_password)
+    user.token_hash = token_hash(token)
+    session.commit()
     return _start_session(request, response, user, token)
 
 
