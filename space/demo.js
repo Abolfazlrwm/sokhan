@@ -41,8 +41,12 @@ const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
 // serves the repo, so an unpublished export can never break the picker. Once
 // available it is offered alongside the measured Persian CPU default.
 const FINETUNED_MODEL = "Abol0pati/whisper-small-fa-sokhan-web";
+// Ask the Hub's model index, not the repo itself: a missing repo answers
+// /resolve/... with 401, which every visitor's console shows as a red error,
+// while the index answers 200 with an empty list. `search` is a substring
+// match, so the exact id is checked below.
 const FINETUNED_PROBE =
-  "https://huggingface.co/" + FINETUNED_MODEL + "/resolve/main/config.json";
+  "https://huggingface.co/api/models?author=Abol0pati&search=whisper-small-fa-sokhan-web";
 const MODEL_STORE_KEY = "sokhan-model";
 
 const SAMPLE_RATE = 16000;
@@ -310,8 +314,10 @@ async function gpuAvailable() {
 
 async function finetunedOnHub() {
   try {
-    const res = await fetch(FINETUNED_PROBE, { method: "HEAD", cache: "no-store" });
-    return res.ok;
+    const res = await fetch(FINETUNED_PROBE, { cache: "no-store" });
+    if (!res.ok) return false;
+    const models = await res.json();
+    return Array.isArray(models) && models.some((m) => m && m.id === FINETUNED_MODEL);
   } catch {
     return false;
   }

@@ -125,12 +125,16 @@ assert.ok(lines[2].includes("معلومه"), "polished text included");
 assert.ok(srt.trimEnd().includes("2\\n00:00:02,500 --> 00:00:04,000"), "second block");
 
 // ---- 4. model auto-pick (incl. fine-tuned injection) ----
+const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
+function hubReply(body) {
+  return { ok: true, json: async () => body };
+}
 async function pick(storedPick, hasGpu, hubHasFinetuned) {
   globalThis.__stored = storedPick;
   globalThis.__navStub = {
     gpu: hasGpu ? { requestAdapter: async () => ({}) } : undefined,
   };
-  globalThis.__fetchReply = { ok: !!hubHasFinetuned };
+  globalThis.__fetchReply = hubReply(hubHasFinetuned ? [{ id: FINETUNED }] : []);
   globalThis.__fetchCalls = [];
   // The module captured modelSel/modelHint at load time, so mutate THOSE
   // elements instead of replacing them.
@@ -159,7 +163,7 @@ assert.strictEqual(r.el.options[1].value, "Abol0pati/whisper-small-fa-sokhan-web
   "injected at the second slot (after turbo)");
 assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "optional model does not change CPU default");
 
-// Hub repo present, WebGPU -> turbo still wins (40.0% vs 68.8% WER)
+// Hub repo present, WebGPU -> turbo still wins (36.5% WER on 37 clips)
 r = await pick(null, true, true);
 assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
   "gpu + published fine-tune -> turbo default");
@@ -192,8 +196,31 @@ globalThis.__fetchReply = { ok: false };
 r = await pick(null, false, false);
 assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "probe failure keeps CPU default");
 
+// the probe asks the Hub's model index (always 200), never /resolve/ on a
+// repo that may not exist (401 -> a red console error for every visitor)
+assert.ok(globalThis.__fetchCalls.length >= 1, "probe ran");
+for (const call of globalThis.__fetchCalls) {
+  assert.ok(call.url.startsWith("https://huggingface.co/api/models?"), "probe uses the model index");
+  assert.ok(!call.url.includes("/resolve/"), "probe never requests a repo file");
+}
+
+// the index search is a substring match: a sibling repo must not count
+async function probeWith(reply) {
+  const el = globalThis.__els["model"];
+  el.options = [{ value: "onnx-community/whisper-large-v3-turbo" }, { value: "armantee/whisper-base-persian-onnx" }];
+  globalThis.__fetchReply = reply;
+  return ensureFinetunedOption();
+}
+assert.strictEqual(await probeWith(hubReply([{ id: "Abol0pati/whisper-small-fa-sokhan" }])), false,
+  "a similarly named repo is not the browser build");
+assert.strictEqual(await probeWith(hubReply({ error: "rate limited" })), false,
+  "a non-list body is treated as absent");
+assert.strictEqual(await probeWith({ ok: true, json: async () => { throw new Error("bad json"); } }), false,
+  "an unreadable body is treated as absent");
+assert.strictEqual(await probeWith(hubReply([{ id: FINETUNED }])), true,
+  "the exact id is found");
+
 // ---- 3b. the worker profile + the change listener ----
-const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
 assert.ok(WORKER_SOURCE.includes('"' + FINETUNED + '"'),
   "worker.js carries the fine-tuned load profile");
 assert.ok(!INDEX_HTML.includes('value="' + FINETUNED + '"'),
