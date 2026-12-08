@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser demo no longer offers to copy or download its “no text detected”
+  message as a transcript. SRT timestamps now carry rounded milliseconds into
+  the next second, minute or hour instead of emitting an invalid `,1000` field.
+
 ## [1.12.1] - 2026-12-08
 
 A public API reference with the full error contract, and releases that

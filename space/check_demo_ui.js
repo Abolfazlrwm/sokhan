@@ -114,6 +114,9 @@ assert.ok(SAMPLE_BASE.endsWith("clips/"), "sample base points at the fixture cli
 assert.strictEqual(srtTime(0), "00:00:00,000", "zero timecode");
 assert.strictEqual(srtTime(3661.5), "01:01:01,500", "hour/min/sec/ms");
 assert.strictEqual(srtTime(-3), "00:00:00,000", "negative clamps to zero");
+assert.strictEqual(srtTime(1.9996), "00:00:02,000", "carry rounded milliseconds");
+assert.strictEqual(srtTime(59.9996), "00:01:00,000", "carry into next minute");
+assert.strictEqual(srtTime(3599.9996), "01:00:00,000", "carry into next hour");
 const srt = buildSrt([
   { start: 0, end: 2.5, text: "معلومه حسابی قاطی کردی" },
   { start: 2.5, end: 4, text: "خیلی خوب" },
@@ -237,6 +240,29 @@ assert.strictEqual(globalThis.__els["model-hint"].textContent, "",
   "hint cleared on change");
 
 // ---- 5. download plumbing ----
+const result = { elapsed: 0.1, device: "wasm", windows: 1 };
+startWork("test");
+finish({ ...result, text: "سلام", segments: [{ start: 0, end: 1, text: "سلام" }] });
+assert.strictEqual(dlTxtBtn.style.display, "inline-block");
+assert.strictEqual(dlSrtBtn.style.display, "inline-block");
+assert.strictEqual(copyBtn.style.display, "inline-block");
+startWork("test");
+sampleRef = REF0;
+finish({ ...result, text: "", segments: [] });
+assert.ok(transcriptEl.textContent.includes("متنی تشخیص داده نشد"));
+assert.ok(refEl.innerHTML.includes(faDigits(100)), "still score all deletions");
+for (const button of [dlTxtBtn, dlSrtBtn, copyBtn]) {
+  assert.strictEqual(button.style.display, "none", "nothing to export after an empty run");
+}
+let copied = false;
+globalThis.__navStub.clipboard = { writeText: async () => { copied = true; } };
+globalThis.__lastAnchor = null;
+await copyBtn.onclick();
+dlTxtBtn.onclick();
+dlSrtBtn.onclick();
+assert.strictEqual(copied, false, "never copy placeholder text");
+assert.strictEqual(globalThis.__lastAnchor, null, "never download placeholder text or cues");
+
 globalThis.__lastAnchor = null;
 download("sokhan.srt", "1\\n00:00:00,000 --> 00:00:02,500\\nمتن\\n");
 assert.ok(globalThis.__lastAnchor, "anchor created");

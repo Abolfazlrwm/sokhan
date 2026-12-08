@@ -417,11 +417,11 @@ function sampleWer(hypText, refText) {
 
 function srtTime(t) {
   // SubRip timecode: HH:MM:SS,mmm
-  const s = Math.max(0, t);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = Math.floor(s % 60);
-  const ms = Math.round((s - Math.floor(s)) * 1000);
+  const totalMs = Math.round(Math.max(0, t) * 1000);
+  const h = Math.floor(totalMs / 3600000);
+  const m = Math.floor(totalMs / 60000) % 60;
+  const sec = Math.floor(totalMs / 1000) % 60;
+  const ms = totalMs % 1000;
   const pad = (n, w) => String(n).padStart(w, "0");
   return `${pad(h, 2)}:${pad(m, 2)}:${pad(sec, 2)},${pad(ms, 3)}`;
 }
@@ -607,7 +607,7 @@ function fail(message) {
 }
 
 function finish(payload) {
-  lastResult = { text: payload.text || "", segments: payload.segments || [] };
+  lastResult = { text: (payload.text || "").trim(), segments: payload.segments || [] };
   endRun();
   setStage(4);
   setStatus("تمام شد — می‌توانید کلیپ دیگری امتحان کنید.");
@@ -635,6 +635,12 @@ function finish(payload) {
         `<br>خطای واژه‌ای این اجرا روی همان کلیپ: <b style="color:${cls}">` +
         `${faDigits(wer)}٪</b> (کمتر بهتر — یک کلیپ، تقریبی)`;
     }
+  }
+  // Keep the empty-state message and its score visible, but never export the
+  // message as if it were recognized speech. startWork already hid the actions.
+  if (!lastResult.text) {
+    lastResult = null;
+    return;
   }
   copyBtn.style.display = "inline-block";
   if (lastResult.segments.length > 0) {
