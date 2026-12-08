@@ -9,15 +9,18 @@ naming the failing dependency. Error details go to the log, not the client.
 
 import logging
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from sokhan import __version__
 from sokhan.api.deps import get_current_user
 from sokhan.api.limits import resolve_plan
+from sokhan.api.responses import errors
 from sokhan.api.serializers import job_to_out
 from sokhan.config import get_settings
 from sokhan.core.plans import active_plans
@@ -66,7 +69,18 @@ def _check_broker() -> str:
     return "ok"
 
 
-@router.get("/readyz", responses={503: {"description": "a dependency is unavailable"}})
+class ReadinessOut(BaseModel):
+    """Readiness of each dependency: `ok` or `unavailable`."""
+
+    status: Literal["ready", "not_ready"]
+    checks: dict[str, str]
+
+
+@router.get(
+    "/readyz",
+    response_model=ReadinessOut,
+    responses={503: {"model": ReadinessOut, "description": "a dependency is unavailable"}},
+)
 def readyz() -> JSONResponse:
     checks = {"database": _check_database, "storage": _check_storage}
     if get_settings().celery_enabled:
@@ -104,7 +118,7 @@ def plans() -> PlanListResponse:
     )
 
 
-@router.get("/quota", response_model=QuotaResponse)
+@router.get("/quota", response_model=QuotaResponse, responses=errors(401))
 def quota(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
@@ -123,7 +137,7 @@ def quota(
     )
 
 
-@router.get("/search", response_model=JobListResponse)
+@router.get("/search", response_model=JobListResponse, responses=errors(401))
 def search(
     q: str = Query("", max_length=200),
     user: User = Depends(get_current_user),

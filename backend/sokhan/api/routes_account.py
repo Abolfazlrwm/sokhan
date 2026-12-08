@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from sokhan import __version__
 from sokhan.api.deps import SESSION_COOKIE, get_current_user
+from sokhan.api.responses import errors
 from sokhan.api.routes_auth import check_account_password
 from sokhan.core.audio import delete_audio
 from sokhan.db import get_db
@@ -36,7 +37,7 @@ def _iso(moment):
     return moment.isoformat()
 
 
-@router.get("/export")
+@router.get("/export", responses=errors(401))
 def export_account(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
@@ -118,7 +119,7 @@ class DeleteAccount(BaseModel):
     password: WellFormedText | None = None
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT, responses=errors(401, 403, 429))
 def delete_account(
     payload: DeleteAccount,
     request: Request,

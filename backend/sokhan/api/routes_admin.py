@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import require_admin
+from sokhan.api.responses import errors
 from sokhan.core.plans import PLAN_CODES, PRO, as_aware
 from sokhan.db import get_db
 from sokhan.models import User, utcnow
@@ -33,13 +34,15 @@ def _get_user_by_email(session: Session, email: str) -> User:
     return user
 
 
-@router.get("/users/{email}", response_model=PlanAssignmentOut)
+@router.get("/users/{email}", response_model=PlanAssignmentOut, responses=errors(403, 404, 503))
 def get_user_plan(email: str, session: Session = Depends(get_db)) -> PlanAssignmentOut:
     user = _get_user_by_email(session, email)
     return PlanAssignmentOut(email=user.email, plan=user.plan, plan_expires_at=user.plan_expires_at)
 
 
-@router.post("/users/{email}/plan", response_model=PlanAssignmentOut)
+@router.post(
+    "/users/{email}/plan", response_model=PlanAssignmentOut, responses=errors(403, 404, 503)
+)
 def assign_plan(
     email: str,
     payload: PlanGrantRequest,

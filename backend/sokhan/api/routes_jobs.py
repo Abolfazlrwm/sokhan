@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sokhan.api.deps import get_current_user
 from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
 from sokhan.api.pagination import decode_cursor, encode_cursor
+from sokhan.api.responses import errors
 from sokhan.api.serializers import job_to_detail, job_to_out
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
@@ -45,7 +46,12 @@ def _get_owned_job(session: Session, job_id: str, user: User) -> Job:
     return job
 
 
-@router.post("", response_model=JobCreated, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=JobCreated,
+    status_code=status.HTTP_201_CREATED,
+    responses=errors(401, 402, 403, 413, 503),
+)
 def create_job(
     file: UploadFile = File(...),
     language: str = Form("fa"),
@@ -139,7 +145,7 @@ def create_job(
     return JobCreated(id=job_id, status=JobStatus.queued.value)
 
 
-@router.get("", response_model=JobListResponse)
+@router.get("", response_model=JobListResponse, responses=errors(401))
 def list_jobs(
     limit: int = Query(100, ge=1, le=200),
     before: str | None = Query(
@@ -170,7 +176,7 @@ def list_jobs(
     )
 
 
-@router.get("/{job_id}", response_model=JobDetailOut)
+@router.get("/{job_id}", response_model=JobDetailOut, responses=errors(401, 404))
 def get_job(
     job_id: str,
     user: User = Depends(get_current_user),
@@ -179,7 +185,11 @@ def get_job(
     return job_to_detail(_get_owned_job(session, job_id, user))
 
 
-@router.patch("/{job_id}/segments/{position}", response_model=JobDetailOut)
+@router.patch(
+    "/{job_id}/segments/{position}",
+    response_model=JobDetailOut,
+    responses=errors(401, 403, 404, 409),
+)
 def correct_segment(
     job_id: str,
     position: int,
@@ -230,7 +240,7 @@ def correct_segment(
     return response
 
 
-@router.get("/{job_id}/summary")
+@router.get("/{job_id}/summary", responses=errors(401, 404, 409))
 def get_job_summary(
     job_id: str,
     user: User = Depends(get_current_user),
@@ -244,7 +254,7 @@ def get_job_summary(
     return {"summary": job.summary}
 
 
-@router.get("/{job_id}/transcript")
+@router.get("/{job_id}/transcript", responses=errors(401, 404, 409))
 def get_job_transcript(
     job_id: str,
     format: str = "txt",
@@ -307,7 +317,12 @@ def get_job_transcript(
     )
 
 
-@router.post("/{job_id}/retry", response_model=JobCreated, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/{job_id}/retry",
+    response_model=JobCreated,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=errors(401, 402, 403, 404, 409, 410, 503),
+)
 def retry_job(
     job_id: str,
     user: User = Depends(get_current_user),
@@ -359,7 +374,7 @@ def retry_job(
     return JobCreated(id=job.id, status=JobStatus.queued.value)
 
 
-@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT, responses=errors(401, 403, 404))
 def delete_job(
     job_id: str,
     user: User = Depends(get_current_user),

@@ -44,6 +44,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import SESSION_COOKIE, get_current_user, get_request_token, require_bot
+from sokhan.api.responses import errors
 from sokhan.auth import (
     csrf_token_for,
     generate_token,
@@ -218,7 +219,7 @@ def _end_session(request: Request, response: Response) -> None:
     )
 
 
-@router.post("/register", response_model=AuthResponse)
+@router.post("/register", response_model=AuthResponse, responses=errors(409))
 def register(
     payload: Credentials,
     request: Request,
@@ -266,7 +267,7 @@ def reset_login_throttle() -> None:
     _device_key_cache = None
 
 
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", response_model=AuthResponse, responses=errors(401, 429))
 def login(
     payload: Credentials,
     request: Request,
@@ -331,7 +332,7 @@ def check_account_password(user: User, password: str | None) -> None:
     throttle.reset(key)
 
 
-@router.post("/password", response_model=AuthResponse)
+@router.post("/password", response_model=AuthResponse, responses=errors(401, 403, 409, 429))
 def change_password(
     payload: PasswordChange,
     request: Request,
@@ -365,7 +366,7 @@ def change_password(
     return _start_session(request, response, user, token)
 
 
-@router.post("/token-login", response_model=AuthResponse)
+@router.post("/token-login", response_model=AuthResponse, responses=errors(401))
 def token_login(
     payload: TokenLogin,
     request: Request,
@@ -385,7 +386,7 @@ def token_login(
     return _start_session(request, response, user, token)
 
 
-@router.get("/session", response_model=SessionOut)
+@router.get("/session", response_model=SessionOut, responses=errors(401))
 def current_session(
     user: User = Depends(get_current_user), token: str = Depends(get_request_token)
 ) -> SessionOut:
@@ -397,7 +398,7 @@ def current_session(
     return SessionOut(id=user.id, email=user.email, csrf_token=csrf_token_for(token))
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=errors(401, 403))
 def logout(
     request: Request,
     user: User = Depends(get_current_user),
@@ -417,7 +418,12 @@ def logout(
     return response
 
 
-@router.post("/telegram", response_model=AuthResponse, dependencies=[Depends(require_bot)])
+@router.post(
+    "/telegram",
+    response_model=AuthResponse,
+    dependencies=[Depends(require_bot)],
+    responses=errors(403, 409, 503),
+)
 def telegram_login(payload: TelegramLogin, session: Session = Depends(get_db)) -> AuthResponse:
     """Register-or-login used by the Telegram bot.
 
