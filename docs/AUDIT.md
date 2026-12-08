@@ -333,3 +333,22 @@ Fuzzing measured on the fixed code (WSL, 3 minutes per target): filenames
 webhooks 2.35 M, no failures; CI on PR #78 ran all six for 2 minutes each,
 green.
 
+## Phase 8 — browser review of the public surfaces (1.11.2–1.12.0, observed)
+
+Both public sites and every sign-in flow were exercised in Edge with
+Playwright (16 checks: sign-up validation, session cookie, sign-out,
+guarded pages, wrong password, duplicate email, connect codes, lockout,
+RTL, phone width).
+
+| ID | Severity | Finding | Where | Status |
+|---|---|---|---|---|
+| SEC-22 | Medium | Account deletion verified the password with no throttle: a stolen session cookie could guess the password indefinitely | `api/routes_account.py` | Fixed (#85) — shared throttled re-check; test fails on the old code |
+| WEB-07 | Medium | A locked-out user saw only "Something went wrong", inviting more attempts | `login/page.tsx` | Fixed (#82, #84) — explains the pause and its length in the locale's digits; `Retry-After` exposed via CORS |
+| WEB-08 | Low | The live demo logged two 401 errors per visit while probing for an unpublished model | `space/demo.js` | Fixed (#81) — probes the Hub model index; live console empty |
+| WEB-09 | Low | No way to change a password | API, account page | Added (#85) |
+| OPS-18 | Low | Releases carried no verifiable assets (Scorecard Signed-Releases: no data) | `release.yml` | Fixed (#87) — source archive + Sigstore provenance |
+| OPS-19 | Low | Local E2E runs were flaky (two workers, one SQLite file) | `playwright.config.ts` | Fixed (#85) — one worker; 20/20 with `--repeat-each 2` |
+
+Measured: backend 477 passed, 4 skipped; Playwright 10 tests, 20/20 runs;
+OpenSSF Scorecard 7.6 before the ruleset and signed releases.
+
