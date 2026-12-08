@@ -79,6 +79,17 @@ compatibility is not, on purpose:
 current. OpenSSF Scorecard reports the deliberately unpinned installs; those
 alerts are dismissed with a reference to this section.
 
+## Verifying a release
+
+Every GitHub release from 1.12.0 on carries the tagged source as
+`sokhan-<tag>-source.tar.gz`, its SHA-256, and a Sigstore-signed SLSA
+build-provenance bundle produced by the release workflow. Verify that an
+archive was built from this repository by that workflow with:
+
+```bash
+gh attestation verify sokhan-v1.12.0-source.tar.gz -R Abolfazlrwm/sokhan
+```
+
 ## Container images
 
 Images are scanned with Trivy on every publish. The API image applies
