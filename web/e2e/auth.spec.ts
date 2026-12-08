@@ -66,3 +66,32 @@ test("a locked-out user is told to wait, not shown a generic error", async ({ pa
   await expect(page.getByText(/try again in about \d+ min/)).toBeVisible();
   await expect(page.getByText("Something went wrong. Please try again.")).toHaveCount(0);
 });
+
+test("a user changes the password from the account page", async ({ page }) => {
+  const email = `e2e-pass-${Date.now()}@example.com`;
+  const newPassword = "nieuw-wachtwoord-9";
+  await apiRegister(email);
+  await signIn(page, email, PASSWORD);
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+
+  await page.goto("/en/account");
+  await page.getByLabel("Current password").fill("not-my-password");
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("The current password is incorrect.")).toBeVisible();
+
+  await page.getByLabel("Current password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed. Other sessions have been signed out.")).toBeVisible();
+  // this browser stays signed in, with a working CSRF token for the next write
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await signIn(page, email, PASSWORD);
+  await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(newPassword);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+});
