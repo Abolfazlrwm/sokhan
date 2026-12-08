@@ -41,9 +41,10 @@ def test_load_baseline_reads_the_committed_file():
     path = os.path.join(BENCHMARKS_DIR, "results", "baseline.json")
     baseline = regression.load_baseline(path)
     # v3 stack (no prompt, VAD on, drift guard; fa_polish on both sides),
-    # per-utterance aggregation since 1.7; the numbers must match
-    # benchmarks/results/baseline.json - regenerate that file via
-    # benchmarks/benchmark_wer.py whenever the stack changes.
-    assert abs(baseline["small"] - 0.725) < 1e-9
-    assert abs(baseline["medium"] - 0.5) < 1e-9
-    assert abs(baseline["large-v3-turbo"] - 0.4) < 1e-9
+    # per-utterance aggregation since 1.7, 37-clip fixture since 2026-12-08;
+    # the numbers must match benchmarks/results/baseline.json - regenerate
+    # that file via benchmarks/benchmark_wer.py whenever the stack or the
+    # fixture changes.
+    assert abs(baseline["small"] - 0.6692) < 1e-9
+    assert abs(baseline["medium"] - 0.4981) < 1e-9
+    assert abs(baseline["large-v3-turbo"] - 0.365) < 1e-9

@@ -87,5 +87,5 @@ cell runs. Two fixes, in order:
   The GPU-scale run (`whisper-small`, hours of data) is the experiment that
   can actually move the number; when it finishes, run
   `python benchmarks/benchmark_wer.py --models <dir-or-repo-id>` on the
-  same 12-clip Common Voice fixture and add the measured row next to the
+  same Common Voice fixture and add the measured row next to the
   baseline — measured numbers only, never promised ones.

@@ -19,4 +19,4 @@ logs`); quote the `X-Request-ID` of a failing response to find its log lines.
 | Dashboard cannot reach a separately hosted API | CSP `connect-src` and CORS only allow the configured origins | build the web image with `NEXT_PUBLIC_API_BASE` set and list the dashboard in `SOKHAN_CORS_ORIGINS` |
 | Retry answers **410** | the recording was removed (deleted job or `AUDIO_RETENTION_DAYS`) | upload the file again |
 | `/metrics` answers **404** / **401** | metrics are off by default / a token is set | `METRICS_ENABLED=true`; send `Authorization: Bearer $METRICS_TOKEN` |
-| WER differs between two benchmark runs | the fixture is 12 clips; small differences are noise | compare with `benchmarks/stats.py --compare`; an interval containing 0 is inconclusive |
+| WER differs between two benchmark runs | the fixture is 37 short clips; differences of a few points are still noise | compare with `benchmarks/stats.py --compare`; an interval containing 0 is inconclusive |

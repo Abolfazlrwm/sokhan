@@ -109,11 +109,13 @@ plus the highest-value experiments:
   incentive: under the v3 decode stack the fine-tune runs 3.7 WER points
   ahead of the untuned small the demo falls back to (68.8% vs 72.5%,
   benchmarks/README.md). In the meantime the demo already auto-selects
-  `large-v3-turbo` on WebGPU browsers — the best-measured engine (40.0%
-  WER) — so the accuracy jump shipped without the fine-tune
-- [ ] Extend the benchmark fixture beyond 12 clips (issue #29, target:
-  200 clips stratified by age/gender and accent bands) so WER deltas
-  stop being noise-limited. `benchmarks/extend_fixture.py` now
+  `large-v3-turbo` on WebGPU browsers — the best-measured engine (36.5%
+  WER on the 37-clip fixture, significantly ahead of medium) — so the
+  accuracy jump shipped without the fine-tune
+- [x] Fixture extended from 12 to 37 verified clips (issue #29,
+  2026-12-08): intervals halved, medium → turbo now significant
+- [ ] Grow the fixture toward ~200 clips stratified by age/gender and
+  accent bands so even small decode changes become measurable. `benchmarks/extend_fixture.py` now
   automates everything except the listening step: held-out-split
   sampling, two-engine agreement under the v3 protocol, candidate CSV
   with a human-verify column — promotion into `manifest.csv` stays a

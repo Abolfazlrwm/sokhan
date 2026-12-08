@@ -51,7 +51,7 @@ It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
 and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
-measured WER 40.0% on the Persian fixture — the same engine the
+measured WER 36.5% (95% CI 30.3–43.2) on the 37-clip Persian fixture — the same engine the
 self-hosted backend runs by default. The **fine-tuned** browser build
 (`Abol0pati/whisper-small-fa-sokhan-web`, WER 68.8% vs 72.5% untuned small
 under the v3 decode stack) is wired in but never shown until it exists:
