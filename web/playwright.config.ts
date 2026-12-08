@@ -15,6 +15,10 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   retries: local ? 0 : 1,
+  // One API process with one SQLite file serves every test: parallel
+  // workers made concurrent writes collide (a flaky 500 on upload), so the
+  // suite runs serially everywhere, as it already does on 2-core CI.
+  workers: 1,
   reporter: local ? "list" : [["github"], ["html", { open: "never" }]],
   use: {
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
