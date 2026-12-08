@@ -4,7 +4,7 @@
 
 **گفتار فارسی را روی دستگاه خودت به متن تبدیل کن.** یک پیام صوتی را در مرورگر امتحان کن، بدون اینکه ضبط به سرور فرستاده شود. اگر آرشیو قابل جست‌وجو، زیرنویس و API می‌خواهی، سخن را روی سرور خودت اجرا کن.
 
-**[امتحان در مرورگر](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)** · [نصب روی سرور](#install) · [نتایج و محدودیت‌های دقت](benchmarks/README.md)
+**[امتحان در مرورگر](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)** · [نصب روی سرور](#install) · [نتایج و محدودیت‌های دقت](benchmarks/README.md) · [مرجع API](https://abolfazlrwm.github.io/sokhan/api.html)
 
 [![CI](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/sokhan?display_name=tag)](https://github.com/Abolfazlrwm/sokhan/releases)

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sokhan API reference</title>
+  <meta name="description" content="HTTP API reference for Sokhan, the self-hosted Persian speech-to-text service: jobs, transcripts, exports, search, accounts and the OpenAI-compatible transcription endpoint.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+  <style>
+    body { margin: 0; }
+    .topbar { display: flex; gap: 16px; align-items: center; padding: 12px 20px; background: #0b1220; color: #e2e8f0; font: 14px system-ui, sans-serif; }
+    .topbar a { color: #5eead4; text-decoration: none; }
+    .topbar strong { font-size: 16px; }
+    .topbar .spacer { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <strong>Sokhan API</strong>
+    <span>Generated from the code on every deploy</span>
+    <span class="spacer"></span>
+    <a href="openapi.json" download>openapi.json</a>
+    <a href="./">Project site</a>
+    <a href="https://github.com/Abolfazlrwm/sokhan">GitHub</a>
+  </div>
+  <div id="redoc"></div>
+  <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
+          integrity="sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5" crossorigin="anonymous"></script>
+  <script>
+    Redoc.init("openapi.json", {
+      hideDownloadButton: true,
+      expandResponses: "200,201,202",
+      theme: { colors: { primary: { main: "#0f766e" } } }
+    }, document.getElementById("redoc"));
+  </script>
+</body>
+</html>

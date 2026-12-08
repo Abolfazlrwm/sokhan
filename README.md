@@ -4,7 +4,7 @@
 
 **Turn Persian speech into text on your own device.** Try a voice message in the browser without sending the recording to a server, or self-host a searchable archive with subtitles and an API.
 
-**[Try the live demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)** · [Self-host Sokhan](#quickstart-self-hosting) · [See the accuracy measurements](benchmarks/README.md)
+**[Try the live demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)** · [Self-host Sokhan](#quickstart-self-hosting) · [See the accuracy measurements](benchmarks/README.md) · [API reference](https://abolfazlrwm.github.io/sokhan/api.html)
 
 [![CI](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/sokhan/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Abolfazlrwm/sokhan?display_name=tag)](https://github.com/Abolfazlrwm/sokhan/releases)
