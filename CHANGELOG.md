@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-08
+
+A public API reference with the full error contract, and releases that
+verify themselves. No code path of the service changes behaviour.
+
+### Added
+
+- **API reference** at https://abolfazlrwm.github.io/sokhan/api.html,
+  generated from the application on every site deploy, so it cannot drift
+  from the code.
+- **Documented errors.** Every endpoint declares the errors it can return
+  (401, 402, 403, 404, 409, 410, 413, 429, 503) with one shared error
+  body; `/readyz` documents its readiness body for 200 and 503. A contract
+  test fails when a signed-in endpoint forgets its 401 or a cookie-capable
+  write its CSRF 403.
+- **Self-verifying releases.** The release workflow downloads its own
+  assets and verifies the checksum and the Sigstore provenance against
+  this repository and workflow; a new *Verify release* workflow repeats the
+  check for any tag on demand (1.12.0: verified). The provenance is also
+  published as `sokhan-<tag>-source.intoto.jsonl`.
+
 ## [1.12.0] - 2026-12-08
 
 Account self-service and release verification. No database migration.
