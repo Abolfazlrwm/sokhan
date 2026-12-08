@@ -13,6 +13,8 @@
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
 [![WER 36.5% on 37 Persian clips](https://img.shields.io/badge/WER-36.5%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
 
+**نتیجهٔ دموی عمومی در مرورگر:** روی ۳۷ کلیپ کوتاه فارسی، مدل پیش‌فرض فارسی در ۲۶۵ واژهٔ مرجع ۵۲ خطا داشت (**۱۹٫۶٪ خطای واژه‌ای**). مدل چندزبانهٔ `small` روی همان دستگاه ۱۹۷ خطا داشت (**۷۴٫۳٪**). عدد **۳۶٫۵٪** در نشان بالای صفحه مربوط به آزمون جداگانهٔ **نسخهٔ سرور** است. [متن مرجع و خروجی هر دو مدل را برای هر کلیپ ببین](benchmarks/results/browser-live-37.json).
+
 ### صدا را بشنو، متن را مقایسه کن
 
 [این کلیپ ۳٫۵ ثانیه‌ای Common Voice را بشنو](https://raw.githubusercontent.com/Abolfazlrwm/sokhan/v1.8.0/benchmarks/data/clips/cv_fa_00001501_39aee6016733.wav) یا نمونهٔ اول را در دمو اجرا کن.
