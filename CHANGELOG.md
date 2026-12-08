@@ -5,6 +5,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-08
+
+Account self-service and release verification. No database migration.
+
+### Added
+
+- **Change password** (`POST /auth/password`, account page, English and
+  Persian). The current password is confirmed; the new one must have 8+
+  characters and differ from it. The API token is rotated, so every other
+  browser, script and copied connect code is signed out, while the browser
+  that made the change stays signed in. Telegram accounts, which have no
+  password, get a clear 409.
+- **Verifiable releases.** Each GitHub release attaches the tagged source
+  (`sokhan-<tag>-source.tar.gz`), its SHA-256 and a Sigstore-signed SLSA
+  build-provenance bundle; `gh attestation verify` checks it (SECURITY.md).
+- README badges for the live OpenSSF Scorecard score, the tested Python
+  versions and the measured WER.
+
+### Security
+
+- Account deletion checked the password without any limit, so a stolen
+  session cookie was an unlimited oracle for guessing the account
+  password. Deletion and the password change now share a throttled
+  re-check (the login limits per account; 429 with `Retry-After`; 403 for
+  a wrong password so the dashboard does not sign the user out).
+- `main` is protected by a repository ruleset (pull request, the ten
+  required checks on an up-to-date branch, resolved conversations, no
+  force-push or deletion) alongside the classic protection.
+
+### Tests
+
+- E2E: changing the password end to end; the suite runs on one worker,
+  because parallel workers sharing the E2E API's SQLite file produced a
+  flaky upload error locally.
+
 ## [1.11.2] - 2026-12-08
 
 A 3× larger, listening-verified benchmark fixture, plus two fixes found by
