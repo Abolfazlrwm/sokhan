@@ -1,0 +1,68 @@
+import { expect, request, test, type Page } from "@playwright/test";
+
+// Sign-in regressions found by manual testing (1.11.x): every way in and
+// out of an account, and what a locked-out user is told.
+
+const PASSWORD = "parool-1234";
+
+async function apiRegister(email: string) {
+  // A separate request context: registering signs that context in.
+  const api = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  const response = await api.post("/api/auth/register", { data: { email, password: PASSWORD } });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  await api.dispose();
+  return body.api_token as string;
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto("/en/login");
+  await page.getByRole("tab", { name: "Sign in" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+test("wrong password, sign-in, reload and sign-out behave", async ({ page }) => {
+  const email = `e2e-auth-${Date.now()}@example.com`;
+  await apiRegister(email);
+
+  await signIn(page, email, "wrong-password-1");
+  await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
+
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("tab", { name: "Sign in" })).toBeVisible();
+  await page.goto("/en/jobs");
+  await expect(page).toHaveURL(/\/en\/login/);
+});
+
+test("a connect code pasted with spaces and in upper case signs in", async ({ page }) => {
+  const token = await apiRegister(`e2e-code-${Date.now()}@example.com`);
+  await page.goto("/en/login");
+  await page.getByRole("tab", { name: "Connect code" }).click();
+  await page.getByRole("textbox", { name: "Connect code" }).fill(`  ${token.toUpperCase()} \n`);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+});
+
+test("a locked-out user is told to wait, not shown a generic error", async ({ page }) => {
+  const email = `e2e-lock-${Date.now()}@example.com`;
+  await apiRegister(email);
+  const attacker = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    await attacker.post("/api/auth/login", { data: { email, password: `guess-${attempt}-xx` } });
+  }
+  await attacker.dispose();
+
+  await signIn(page, email, PASSWORD);
+  await expect(page.getByText(/Too many unsuccessful sign-in attempts/)).toBeVisible();
+  await expect(page.getByText(/try again in about \d+ min/)).toBeVisible();
+  await expect(page.getByText("Something went wrong. Please try again.")).toHaveCount(0);
+});

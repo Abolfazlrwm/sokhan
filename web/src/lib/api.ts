@@ -105,19 +105,30 @@ export class ApiError extends Error {
   readonly code: string | null;
   /** The full structured detail object when the API sent one. */
   readonly detail: Record<string, unknown> | null;
+  /** Seconds from a `Retry-After` header (429 lockouts, 503), if any. */
+  readonly retryAfterSeconds: number | null;
 
   constructor(
     status: number,
     message?: string,
     code: string | null = null,
     detail: Record<string, unknown> | null = null,
+    retryAfterSeconds: number | null = null,
   ) {
     super(message ?? `API request failed with status ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.detail = detail;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** `Retry-After` in seconds (the API sends delta-seconds), or null. */
+export function retryAfter(response: Response): number | null {
+  const raw = response.headers.get("Retry-After");
+  if (!raw || !/^\d+$/.test(raw.trim())) return null;
+  return Number.parseInt(raw.trim(), 10);
 }
 
 const UNKNOWN_SESSION: SessionState = { status: "unknown", email: null, csrfToken: null };
@@ -273,7 +284,7 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
     } catch {
       // Body was not JSON; fall back to the generic status message.
     }
-    throw new ApiError(response.status, message, code, detail);
+    throw new ApiError(response.status, message, code, detail, retryAfter(response));
   }
 
   return (await response.json()) as T;
