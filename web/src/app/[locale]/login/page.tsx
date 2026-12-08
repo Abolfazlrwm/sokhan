@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, login, register, startSession, tokenLogin } from "@/lib/api";
@@ -14,6 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function LoginPage() {
   const t = useTranslations("login");
   const te = useTranslations("errors");
+  const locale = useLocale();
   const router = useRouter();
   const { ready, signedIn } = useSession();
 
@@ -91,7 +92,7 @@ export default function LoginPage() {
           // Brute-force lockout: say so and say how long, instead of a
           // generic error that invites more attempts.
           const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 900) / 60));
-          setFormError(te("tooManyAttempts", { minutes }));
+          setFormError(te("tooManyAttempts", { minutes: new Intl.NumberFormat(locale).format(minutes) }));
         } else if (error.status === 409) {
           setFormError(te("emailTaken"));
         } else if (error.status === 422) {
