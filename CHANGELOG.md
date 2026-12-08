@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Changed
+
+- **Benchmark fixture 12 → 37 clips** (issue #29): 25 clips from the
+  Common Voice mirror's held-out `test` split, each reference verified by
+  listening, measured with the v3 protocol (session archived,
+  `baseline.json` regenerated for the weekly gate). small 66.9%, medium
+  49.8%, large-v3-turbo **36.5%** WER (95% CI 30.3–43.2, half as wide as on
+  12 clips). The default-engine choice is now backed by a significant
+  paired difference: medium → turbo −13.3 points (95% CI −19.5 to −7.0),
+  inconclusive on 12 clips. The project site and docs show the new table
+  instead of the outdated v2-era numbers.
+
 ## [1.11.1] - 2026-12-07
 
 Continuous fuzzing of every parser of untrusted input, and the first bug it

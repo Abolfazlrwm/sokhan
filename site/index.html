@@ -71,8 +71,8 @@
   <section class="stats">
     <div class="container stats-grid">
       <div class="stat">
-        <div class="stat-num">79.3٪</div>
-        <div class="stat-label">WER مدل فاین‌تیون‌شده <small>(پایه: 80.5٪)</small></div>
+        <div class="stat-num">36.5٪</div>
+        <div class="stat-label">WER موتور پیش‌فرض <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 66.9٪)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">4.1×</div>
@@ -161,8 +161,8 @@
       <p class="sec-en" dir="ltr">Benchmark</p>
       <h2>عددها اندازه‌گیری‌شده‌اند، نه ادعایی</h2>
       <p class="lead">
-        ۱۲ کلیپ واقعی Common Voice (فارسی) — ۶۱.۱ ثانیه صدا با مرجعِ تأییدشدهٔ
-        انسانی، همگی در یک نشست و با همان نسخه‌های کتابخانه اندازه‌گیری شده‌اند؛
+        ۳۷ کلیپ واقعی Common Voice (فارسی) — ۱۶۹.۴ ثانیه صدا با مرجعِ تأییدشده با
+        گوش دادن، همگی در یک نشست و با همان نسخه‌های کتابخانه اندازه‌گیری شده‌اند؛
         کلیپ‌ها و مرجع‌ها داخل ریپازیتوری هستند و هر کسی می‌تواند دقیقاً همان
         ارزیابی را دوباره اجرا کند.
       </p>
@@ -172,18 +172,16 @@
             <tr><th>مدل</th><th>پارامتر</th><th>WER</th><th>CER</th></tr>
           </thead>
           <tbody>
-            <tr><td>tiny</td><td>39M</td><td>92.7٪</td><td>44.3٪</td></tr>
-            <tr><td>base</td><td>74M</td><td>90.2٪</td><td>37.6٪</td></tr>
-            <tr><td>small (پایه)</td><td>244M</td><td>80.5٪</td><td>26.7٪</td></tr>
-            <tr><td>whisper-tiny-fa-sokhan (CPU)</td><td>39M</td><td>103.7٪</td><td>47.4٪</td></tr>
-            <tr class="best"><td><strong>whisper-small-fa-sokhan (GPU)</strong></td><td>244M</td><td><strong>79.3٪</strong></td><td><strong>24.9٪</strong></td></tr>
+            <tr><td>small</td><td>244M</td><td>66.9٪</td><td>23.5٪</td></tr>
+            <tr><td>medium</td><td>769M</td><td>49.8٪</td><td>14.7٪</td></tr>
+            <tr class="best"><td><strong>large-v3-turbo (پیش‌فرض)</strong></td><td>809M</td><td><strong>36.5٪</strong></td><td><strong>10.3٪</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p class="fineprint">
-        صادقانه: فیکسچر ۱۲تایی اختلافِ حدود ۱ واحد WER را نزدیک کفِ نویز
-        می‌گذارد؛ جهتِ بهبود با ارزیابی درون‌آموزشی هم‌خوان است اما بزرگیِ آن را
-        شاخص ببینید، نه دقیق. روش کامل و خروجیِ هر کلیپ در
+        صادقانه: بازهٔ اطمینان ۹۵٪ موتور پیش‌فرض 30.3 تا 43.2 است؛ اختلاف هر
+        مرحله (small ← medium ← large-v3-turbo) روی همین ۳۷ کلیپ معنادار است،
+        ولی اختلاف‌های چندواحدی هنوز در محدودهٔ نویز است. روش کامل و خروجیِ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
       </p>
     </div>

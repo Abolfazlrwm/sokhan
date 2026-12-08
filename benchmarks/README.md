@@ -1,7 +1,7 @@
 # WER benchmark
 
 A small, reproducible word-error-rate benchmark for the transcription engine
-on **real Persian speech**: 12 clips from **Mozilla Common Voice (fa)** — real
+on **real Persian speech**: 37 clips from **Mozilla Common Voice (fa)** — real
 human recordings with human-verified transcripts, released under CC-0. The
 clips and their references ship in this directory (`data/`), so anyone can
 re-run the exact same evaluation.
@@ -15,7 +15,41 @@ re-run the exact same evaluation.
   Arabic/Persian look-alike characters and digit forms cannot create
   artificial errors
 
-## Latest results (v3 stack, measured 2026-11-27)
+## Latest results (v3 stack, 37 clips, measured 2026-12-08)
+
+Total audio: 169.4 s across 37 clips (3.0–7.2 s each): the 12 original
+clips plus 25 from the mirror's held-out `test` split, each reference
+verified by listening (issue #29, [extend_fixture.py](extend_fixture.py)).
+Same v3 decode stack as below, faster-whisper 1.2.1, CPU int8. Session
+archived as `results/archive/20261208-094341-small-medium-large-v3-turbo.json`;
+`results/baseline.json` now gates against these numbers.
+
+| Model | Params | WER (v3) | 95% CI | CER (v3) |
+| --- | --- | --- | --- | --- |
+| small | 244 M | 66.9% | 59.9–75.3 | 23.5% |
+| medium | 769 M | 49.8% | 42.6–57.1 | 14.7% |
+| **large-v3-turbo (default)** | 809 M | **36.5%** | 30.3–43.2 | **10.3%** |
+
+What the larger fixture changes:
+
+- **Intervals roughly halved.** The default engine's 95 % interval went
+  from 25.2 points wide (29.5–54.7) to 12.9 (30.3–43.2).
+- **Every step is now real.** Paired on the same 37 clips: `small` →
+  `medium` −17.1 points (95 % CI −23.1 to −11.7), `medium` →
+  `large-v3-turbo` **−13.3 (−19.5 to −7.0)**, `small` → turbo −30.4
+  (−37.7 to −23.1). On 12 clips medium → turbo was inconclusive
+  (−24.7 to +3.5); the default-engine choice is now backed by a
+  significant difference, not a point estimate.
+- **Consistent with the 12-clip session.** On the original 12 clips this
+  session measures small 71.2%, medium 50.0%, turbo 38.8% (11-27: 72.5%,
+  50.0%, 40.0%); the 25 new clips alone give 65.0%, 49.7% and 35.5%.
+  Wall times are omitted: the machine was under unrelated load, so they
+  are not comparable to earlier rows.
+
+The tiny class and the fine-tuned checkpoints have not been re-measured on
+the 37 clips yet; their rows stay in the 12-clip section below.
+
+## 12-clip results (v3 stack, measured 2026-11-27)
 
 Total audio: 61.1 s across 12 clips (3.5–6.9 s each), faster-whisper 1.2.1,
 CTranslate2 4.9.1, CPU int8. The v3 decode stack mirrors the product engine
@@ -78,7 +112,7 @@ numbers above were recomputed exactly from the stored per-clip records —
 no re-run needed — and every result file keeps the legacy figure as
 `wer_joined` for continuity.
 
-**Uncertainty.** Twelve clips (61 s) give wide intervals. `benchmark_wer.py`
+**Uncertainty.** Short fixtures give wide intervals (12 clips: ±12 points on turbo; 37 clips: ±6.5). `benchmark_wer.py`
 now stores a 95 % percentile-bootstrap interval with every run
 (`wer_ci95`, 2 000 resamples, fixed seed), and `stats.py` compares two
 runs on the clips they share:
@@ -91,9 +125,9 @@ python benchmarks/stats.py benchmarks/results/results.json \
 ```
 
 A difference whose interval contains zero is reported as inconclusive. On
-this fixture only the jumps from `small` to the larger engines clear that
-bar; extending the fixture (`extend_fixture.py`) is the way to resolve the
-rest.
+the 12-clip fixture only the jumps from `small` to the larger engines
+cleared that bar; on the 37-clip fixture every step small → medium →
+large-v3-turbo does.
 
 **Provenance.** Each results file records the SHA-256 of the manifest plus
 every clip, the versions of faster-whisper, CTranslate2, jiwer, PyAV and
@@ -146,8 +180,9 @@ change.
 
 ## Extending the fixture (issue #29)
 
-Twelve clips put a ~1 WER-point difference near the noise floor; issue #29
-wants 30+ verified clips so deltas become solid. The fixture's whole value
+The fixture grew from 12 to 37 verified clips this way on 2026-12-08
+(issue #29: 25 candidates, all kept after listening); the roadmap target
+is ~200 clips stratified by speaker and accent. The fixture's whole value
 is that its references are **human-verified** — listening cannot be
 automated, so [extend_fixture.py](extend_fixture.py) automates everything
 around it and keeps the promotion a human step:
@@ -350,7 +385,9 @@ of a size name, which is how the fine-tuned rows above are produced.
   the public mirror `pymmdrza/Common-Voice-Speech-26.0-Persian-Clean`
   (Common Voice release 26.0). 12 clips sampled with a fixed seed
   (`random.seed(7)`) from the 96 test rows whose audio shipped in that
-  mirror.
+  mirror; 25 more (`clips/cv_fa_test_*.wav`, named by audio SHA-256)
+  sampled from the held-out `test` split by `extend_fixture.py --seed 42`
+  and verified by listening on 2026-12-08.
 
 ## Browser CPU accuracy (separate from the faster-whisper benchmark)
 
