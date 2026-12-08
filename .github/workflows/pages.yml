@@ -3,7 +3,8 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    # backend/sokhan: the API reference (site/api.html) is generated from it
+    paths: [site/**, backend/sokhan/**, scripts/export_openapi.py, .github/workflows/pages.yml]
   workflow_dispatch:
 
 # Least privilege: read-only by default, write scopes only on the job.
@@ -45,6 +46,17 @@ jobs:
             gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" && \
               echo "deleted stale artifact $id"
           done
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      # The API reference is generated from the application itself on every
+      # deploy, so it cannot drift from the code (hash-pinned image deps).
+      - name: Generate the OpenAPI document for site/api.html
+        run: |
+          pip install --require-hashes -r backend/requirements.txt
+          python scripts/export_openapi.py site/openapi.json
       - name: Upload artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
