@@ -109,7 +109,7 @@ test("a user signs up, transcribes a recording, exports and deletes the account"
   const deleteButton = page.getByRole("button", { name: "Delete my account" });
   await expect(deleteButton).toBeDisabled();
   await page.getByLabel(/to confirm/).fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await deleteButton.click();
   await page.waitForURL(/\/en\/?$/);
 

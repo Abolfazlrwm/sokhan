@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from sokhan import __version__
 from sokhan.api.deps import SESSION_COOKIE, get_current_user
-from sokhan.auth import verify_password
+from sokhan.api.routes_auth import check_account_password
 from sokhan.core.audio import delete_audio
 from sokhan.db import get_db
 from sokhan.models import Job, Segment, Usage, User, utcnow
@@ -131,10 +131,9 @@ def delete_account(
     else:
         if payload.confirm.strip().lower() != user.email.lower():
             raise HTTPException(422, "type the account email to confirm")
-        if not (payload.password and verify_password(payload.password, user.password_hash)):
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "password required to delete the account"
-            )
+        # Throttled like the password change: a stolen session must not
+        # become an unlimited password-guessing oracle.
+        check_account_password(user, payload.password)
 
     jobs = session.scalars(select(Job).where(Job.user_id == user.id)).all()
     for job in jobs:

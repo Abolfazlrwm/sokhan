@@ -2,9 +2,16 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Download, ShieldAlert, UserRound } from "lucide-react";
+import { Download, KeyRound, ShieldAlert, UserRound } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
-import { ApiError, deleteAccount, exportAccount, getQuota, type QuotaInfo } from "@/lib/api";
+import {
+  ApiError,
+  changePassword,
+  deleteAccount,
+  exportAccount,
+  getQuota,
+  type QuotaInfo,
+} from "@/lib/api";
 import { useRequireSignIn, useSession } from "@/lib/session";
 
 const TELEGRAM_CONFIRMATION = "DELETE";
@@ -26,6 +33,12 @@ export default function AccountPage() {
   const [password, setPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changing, setChanging] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
 
   useRequireSignIn();
 
@@ -63,6 +76,39 @@ export default function AccountPage() {
     }
   }
 
+  function lockoutMessage(error: ApiError): string {
+    const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 900) / 60));
+    return te("tooManyAttempts", { minutes: nf.format(minutes) });
+  }
+
+  async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setPasswordMessage({ ok: false, text: te("passwordTooShort") });
+      return;
+    }
+    setChanging(true);
+    setPasswordMessage(null);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setPasswordMessage({ ok: true, text: t("passwordChanged") });
+    } catch (error) {
+      let text = te("generic");
+      if (error instanceof ApiError) {
+        if (error.status === 403) text = t("passwordWrongCurrent");
+        else if (error.status === 429) text = lockoutMessage(error);
+        else if (error.status === 422 && error.code === "same_password") text = t("passwordSame");
+        else if (error.status === 422) text = te("passwordTooShort");
+        else if (error.status === 0) text = te("network");
+      }
+      setPasswordMessage({ ok: false, text });
+    } finally {
+      setChanging(false);
+    }
+  }
+
   async function handleDelete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!confirmed) return;
@@ -74,6 +120,7 @@ export default function AccountPage() {
     } catch (error) {
       setDeleting(false);
       if (error instanceof ApiError && error.status === 403) setDeleteError(t("deleteWrongPassword"));
+      else if (error instanceof ApiError && error.status === 429) setDeleteError(lockoutMessage(error));
       else if (error instanceof ApiError && error.status === 0) setDeleteError(te("network"));
       else setDeleteError(te("generic"));
     }
@@ -149,6 +196,58 @@ export default function AccountPage() {
           </p>
         ) : null}
       </section>
+
+      {isTelegramAccount ? null : (
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="flex items-center gap-2 font-bold text-stone-900">
+            <KeyRound className="h-5 w-5 text-teal-700" aria-hidden="true" />
+            {t("passwordTitle")}
+          </h2>
+          <p className="mt-1.5 text-sm leading-7 text-stone-600">{t("passwordDesc")}</p>
+          <form onSubmit={handleChangePassword} className="mt-4 space-y-3" noValidate>
+            <label className="block">
+              <span className="text-xs font-bold text-stone-700">{t("passwordCurrentLabel")}</span>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
+                className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-bold text-stone-700">{t("passwordNewLabel")}</span>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                aria-describedby="new-password-hint"
+                className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+              />
+              <span id="new-password-hint" className="mt-1 block text-xs text-stone-500">
+                {t("passwordNewHint")}
+              </span>
+            </label>
+            <button
+              type="submit"
+              disabled={changing || currentPassword.length === 0 || newPassword.length === 0}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {changing ? t("passwordPending") : t("passwordButton")}
+            </button>
+            {passwordMessage ? (
+              <p
+                role={passwordMessage.ok ? "status" : "alert"}
+                className={passwordMessage.ok ? "text-sm text-teal-800" : "text-sm text-red-700"}
+              >
+                {passwordMessage.text}
+              </p>
+            ) : null}
+          </form>
+        </section>
+      )}
 
       <section className="rounded-xl border border-red-200 bg-red-50/60 p-5 sm:p-6">
         <h2 className="flex items-center gap-2 font-bold text-red-900">
