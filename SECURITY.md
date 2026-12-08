@@ -87,8 +87,14 @@ build-provenance bundle produced by the release workflow. Verify that an
 archive was built from this repository by that workflow with:
 
 ```bash
-gh attestation verify sokhan-v1.12.0-source.tar.gz -R Abolfazlrwm/sokhan
+gh attestation verify sokhan-v1.12.0-source.tar.gz -R Abolfazlrwm/sokhan \
+  --signer-workflow Abolfazlrwm/sokhan/.github/workflows/release.yml
 ```
+
+The release workflow runs exactly this check on the published assets
+before it finishes, and the **Verify release** workflow (Actions, run on
+demand with a tag) repeats it for any release - useful where the Sigstore
+trust root cannot be fetched locally.
 
 ## Container images
 

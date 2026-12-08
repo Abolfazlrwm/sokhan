@@ -85,3 +85,14 @@ jobs:
             "sokhan-${TAG}-source.tar.gz" \
             "sokhan-${TAG}-source.tar.gz.sha256" \
             "sokhan-${TAG}-source.tar.gz.sigstore.json"
+
+      - name: Verify the published assets like a user would
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir verify && cd verify
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+          sha256sum --check "sokhan-${TAG}-source.tar.gz.sha256"
+          gh attestation verify "sokhan-${TAG}-source.tar.gz" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
