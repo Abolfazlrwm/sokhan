@@ -5,6 +5,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-08
+
+A 3× larger, listening-verified benchmark fixture, plus two fixes found by
+testing every sign-in flow and both public sites in a real browser. No
+database migration and no API change.
+
+### Fixed
+
+- **Sign-in lockout explained.** After `LOGIN_MAX_FAILURES` wrong
+  passwords the dashboard said only "Something went wrong. Please try
+  again.", inviting more attempts. It now says sign-in is paused for the
+  account's protection and for about how many minutes (from the API's
+  `Retry-After`), in English and Persian. The API exposes `Retry-After`
+  through CORS for dashboards on another origin.
+- **Demo console errors.** The browser demo probed the not-yet-published
+  fine-tuned web model by requesting a file on a missing repo, so every
+  visitor's console showed two 401 errors. It now asks the Hub's model
+  index (always 200) and matches the exact id; the live Space loads with
+  an empty console.
+
+### Tests
+
+- `e2e/auth.spec.ts`: wrong password, sign-in, reload, sign-out and the
+  guarded archive; a connect code pasted with spaces in upper case; the
+  lockout message. `tests/test_cors.py`: allowed and unknown origins,
+  exposed headers.
+
 ### Changed
 
 - **Benchmark fixture 12 → 37 clips** (issue #29): 25 clips from the
