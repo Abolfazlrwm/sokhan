@@ -1,0 +1,35 @@
+name: Verify release
+
+# Re-checks a published release the way a user would: download its assets,
+# compare the SHA-256 and verify the Sigstore-signed build provenance
+# against this repository and the release workflow. New releases verify
+# themselves in release.yml (a release made with GITHUB_TOKEN triggers no
+# other workflow); this one re-checks any tag on demand
+# (Actions > Verify release > Run workflow).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify, e.g. v1.12.0"
+        required: true
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+          ls -l
+          sha256sum --check "sokhan-${TAG}-source.tar.gz.sha256"
+          gh attestation verify "sokhan-${TAG}-source.tar.gz" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          echo "### ${TAG}: checksum and Sigstore provenance verified" >> "$GITHUB_STEP_SUMMARY"
