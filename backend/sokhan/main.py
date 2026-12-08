@@ -139,7 +139,9 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Request-ID"],
+        # Retry-After lets a cross-origin dashboard say how long a login
+        # lockout (429) or an unavailable queue (503) lasts.
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     # Caching and sniffing protection on every response, errors included.
     app.add_middleware(SecurityHeadersMiddleware)

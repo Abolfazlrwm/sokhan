@@ -164,6 +164,7 @@
     "invalidCredentials": "The email or password is incorrect.",
     "emailTaken": "An account with this email already exists.",
     "invalidCode": "The connect code is not valid.",
+    "tooManyAttempts": "Too many unsuccessful sign-in attempts. To protect your account, sign-in is paused — try again in about {minutes} min.",
     "emailRequired": "Please enter your email.",
     "emailInvalid": "The entered email is not valid.",
     "passwordRequired": "Please enter your password.",

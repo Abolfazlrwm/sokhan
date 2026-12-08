@@ -87,6 +87,11 @@ export default function LoginPage() {
       if (error instanceof ApiError) {
         if (error.status === 401) {
           setFormError(mode === "code" ? te("invalidCode") : te("invalidCredentials"));
+        } else if (error.status === 429) {
+          // Brute-force lockout: say so and say how long, instead of a
+          // generic error that invites more attempts.
+          const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 900) / 60));
+          setFormError(te("tooManyAttempts", { minutes }));
         } else if (error.status === 409) {
           setFormError(te("emailTaken"));
         } else if (error.status === 422) {
