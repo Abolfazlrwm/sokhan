@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
 from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
+from sokhan.api.responses import errors
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
 from sokhan.core.audio import SAMPLE_RATE, decode_to_mono_16k, delete_audio
@@ -103,7 +104,7 @@ def _normalize_language(language: str) -> str:
     return code
 
 
-@router.post("/audio/transcriptions")
+@router.post("/audio/transcriptions", responses=errors(401, 402, 403, 413, 429))
 def transcribe_audio(
     file: UploadFile = File(...),
     model: str = Form("sokhan"),
