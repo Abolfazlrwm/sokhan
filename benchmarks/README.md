@@ -391,7 +391,29 @@ of a size name, which is how the fine-tuned rows above are produced.
 
 ## Browser CPU accuracy (separate from the faster-whisper benchmark)
 
-On the same 12 Persian clips, the old multilingual small model made 68 word
+### Live Space: 37 clips (2026-12-08)
+
+Both models ran on the public demo in headless Chromium 159 on CPU/WASM,
+with the same 37 short recordings, 265 reference words and browser scoring rules.
+The runner captured the displayed transcript after each real worker reply.
+
+| Browser checkpoint | Word edits | Corpus WER (95% bootstrap CI) | Clips with no word edits |
+| --- | ---: | ---: | ---: |
+| Multilingual small | 197 | 74.3% (66.3–83.2) | 0/37 |
+| Persian-tuned base (CPU default) | 52 | 19.6% (13.8–25.9) | 13/37 |
+
+The Persian default made fewer edits on 36 clips and more on one.
+Neither model returned an empty transcript. These are normalized **word**
+errors, not punctuation scores or a measure of accuracy on noisy meetings.
+Upstream training overlap is unknown. The server table uses a different
+decoder and normalization; this is not a head-to-head comparison with it.
+
+[All references and both model outputs](results/browser-live-37.json) ·
+[GitHub Actions run](https://github.com/Abolfazlrwm/sokhan/actions/runs/48157323078).
+
+### Earlier 12-clip comparison
+
+On the original 12 Persian clips, the old multilingual small model made 68 word
 edits in 81 reference words (84.0% WER). The Persian-tuned base checkpoint
 with the short-clip text fallback made 33 (40.7%). Both runs used the same
 Edge version and CPU/WASM on one machine. The first run used the public HF

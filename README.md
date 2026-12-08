@@ -13,6 +13,8 @@
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
 [![WER 36.5% on 37 Persian clips](https://img.shields.io/badge/WER-36.5%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
 
+**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. The **36.5%** badge is the separate **server** benchmark. [Compare every browser transcript with its reference](benchmarks/results/browser-live-37.json).
+
 ### Hear the input, read the result
 
 [Listen to the 3.5-second Common Voice clip](https://raw.githubusercontent.com/Abolfazlrwm/sokhan/v1.8.0/benchmarks/data/clips/cv_fa_00001501_39aee6016733.wav), or choose the first sample in the demo.

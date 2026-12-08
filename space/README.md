@@ -50,9 +50,12 @@ via [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persia
 It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
 and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
-fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU and
-measured WER 36.5% (95% CI 30.3–43.2) on the 37-clip Persian fixture — the same engine the
-self-hosted backend runs by default. The **fine-tuned** browser build
+fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU.
+The 36.5% WER belongs to the self-hosted **faster-whisper** turbo run, not
+to the WebGPU export. On the same 37 clips in the **live CPU browser demo**,
+the Persian default measured 19.6% WER versus 74.3% for multilingual small.
+[Inspect both browser transcripts for every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
+The **fine-tuned** browser build
 (`Abol0pati/whisper-small-fa-sokhan-web`, WER 68.8% vs 72.5% untuned small
 under the v3 decode stack) is wired in but never shown until it exists:
 on every visit the page probes the Hub for that repo's `config.json`, and

@@ -1,0 +1,626 @@
+{
+  "run_url": "https://github.com/Abolfazlrwm/sokhan/actions/runs/48157323078",
+  "date_utc": "2026-12-08",
+  "benchmark_commit": "b172332b1345c75f6083dfaa16b7e8df35159242",
+  "target": "live",
+  "results": [
+    {
+      "url": "https://abol0pati-sokhan-fa-demo.static.hf.space/index.html",
+      "model": "Xenova/whisper-small",
+      "device": "wasm",
+      "browser": "159.0.8154.6",
+      "fixture_sha256": "374174f1f440ad4a755d0c61e4269c5497e1a4e7082c0ec939423278cb7e8886",
+      "normalization": "NFKC, Arabic yeh/kaf folding, remove ZWNJ/harakat/tatweel, punctuation as word boundaries",
+      "errors": 197,
+      "ref_words": 265,
+      "wer": 0.7433962264150943,
+      "per_clip": [
+        {
+          "audio": "clips/cv_fa_00007121_a8da49db59cb.wav",
+          "reference": "بسیار خوب، این عالیه.",
+          "hypothesis": "و سیار خوبین آلیر.",
+          "errors": 4,
+          "ref_words": 4,
+          "elapsed": 12.204
+        },
+        {
+          "audio": "clips/cv_fa_00003825_86d2cc17a454.wav",
+          "reference": "بابام برام یک پیراهن آورد میگه بپوش ببین اندازت هست",
+          "hypothesis": "با برامی پیراهن آورت می‌گی بپوش ببین اندازت هست.",
+          "errors": 5,
+          "ref_words": 10,
+          "elapsed": 12.318899999999994
+        },
+        {
+          "audio": "clips/cv_fa_00007969_95940e721b24.wav",
+          "reference": "پلیس حق و حساب بگیر",
+          "hypothesis": "پولیسه هکل هست آبگی.",
+          "errors": 5,
+          "ref_words": 5,
+          "elapsed": 11.333300000000003
+        },
+        {
+          "audio": "clips/cv_fa_00016707_bff9237eba8a.wav",
+          "reference": "تو من رو ممنوع میکنی ؟",
+          "hypothesis": "تو مان رو مامنو می‌کنی؟",
+          "errors": 2,
+          "ref_words": 5,
+          "elapsed": 11.355399999999994
+        },
+        {
+          "audio": "clips/cv_fa_00001387_ba84495d158f.wav",
+          "reference": "تو از دشتای دور و جاده های پر غبار",
+          "hypothesis": "تو از دشتای دور و جادههای پارغبار.",
+          "errors": 4,
+          "ref_words": 9,
+          "elapsed": 11.943399999999993
+        },
+        {
+          "audio": "clips/cv_fa_00001721_0b33935f80c9.wav",
+          "reference": "نمردیمو معنی عدالتم فهمیدیم",
+          "hypothesis": "نمی‌رو دیم و مهنی از جالت هم فهمی دیم.",
+          "errors": 9,
+          "ref_words": 4,
+          "elapsed": 12.215399999999994
+        },
+        {
+          "audio": "clips/cv_fa_00012223_8556160f538d.wav",
+          "reference": "پروانههای کپی لفت را به وجود آورد",
+          "hypothesis": "پر وانهای کوپی لفت را به وجودا ورد.",
+          "errors": 5,
+          "ref_words": 7,
+          "elapsed": 11.796399999999995
+        },
+        {
+          "audio": "clips/cv_fa_00001895_8f5a5a9f0759.wav",
+          "reference": "گر یک نفست ز زندگانی گذرد مگذار که جز به شادمانی گذرد",
+          "hypothesis": "گره ایک نفصت زندگانی گزرد مگزار تیجوز بشادمانی گزرد.",
+          "errors": 11,
+          "ref_words": 12,
+          "elapsed": 12.715800000000018
+        },
+        {
+          "audio": "clips/cv_fa_00007356_1d4e57125c6c.wav",
+          "reference": "در هر حال اینکارو کردی",
+          "hypothesis": "ار هر هر انکار که اردی.",
+          "errors": 5,
+          "ref_words": 5,
+          "elapsed": 11.410899999999994
+        },
+        {
+          "audio": "clips/cv_fa_00013597_38f0a9579a81.wav",
+          "reference": "شما نگران زن و بچه این نباش.",
+          "hypothesis": "شوانه گرانه زنوه وچه این نا باشه.",
+          "errors": 7,
+          "ref_words": 7,
+          "elapsed": 11.928799999999988
+        },
+        {
+          "audio": "clips/cv_fa_00001501_39aee6016733.wav",
+          "reference": "معلومه حسابی قاطی کردی",
+          "hypothesis": "محضوم هصابی قاتی کرده.",
+          "errors": 4,
+          "ref_words": 4,
+          "elapsed": 11.391899999999994
+        },
+        {
+          "audio": "clips/cv_fa_00011690_2f37cb3fc74b.wav",
+          "reference": "او همیشه طرفدار پر وپا قرص فرانسه بوده است.",
+          "hypothesis": "و همیشه طرف دور پر و پا پورس فرامسه بود است.",
+          "errors": 8,
+          "ref_words": 9,
+          "elapsed": 12.109600000000006
+        },
+        {
+          "audio": "clips/cv_fa_test_4e6acb1495bf.wav",
+          "reference": "با اتومبیل نمیتوان به قلعهی الموت رفت.",
+          "hypothesis": "و اتوموبیلنمی تبانب قلعیه علم و ترافت.",
+          "errors": 7,
+          "ref_words": 7,
+          "elapsed": 12.0315
+        },
+        {
+          "audio": "clips/cv_fa_test_988d2bcce75e.wav",
+          "reference": "برای زبانهای بومی رتبهی کمتری قائل بودند تا زبان لاتین.",
+          "hypothesis": "برای زبانهای بومی رو تبی کمتر قایل بودن تا زبان الاتین.",
+          "errors": 6,
+          "ref_words": 10,
+          "elapsed": 12.6595
+        },
+        {
+          "audio": "clips/cv_fa_test_2514a67ddf80.wav",
+          "reference": "این کار را کردم که برای او درسی باشد.",
+          "hypothesis": "این کارا کردم که برای او درستی باشت.",
+          "errors": 4,
+          "ref_words": 9,
+          "elapsed": 11.813400000000023
+        },
+        {
+          "audio": "clips/cv_fa_test_b99197770fe3.wav",
+          "reference": "اصلن بفرمایین خونه ما.",
+          "hypothesis": "اصلا به فرمه ادخونه یه ما.",
+          "errors": 5,
+          "ref_words": 4,
+          "elapsed": 11.454100000000034
+        },
+        {
+          "audio": "clips/cv_fa_test_04e17954f1f7.wav",
+          "reference": "ما بنزین تمام کرده ایم.",
+          "hypothesis": "موپنزن تومم چهر دین.",
+          "errors": 5,
+          "ref_words": 5,
+          "elapsed": 11.15
+        },
+        {
+          "audio": "clips/cv_fa_test_ad8bc5b4e4d5.wav",
+          "reference": "چیزی که میخواهم شما را در آن یاری دهم",
+          "hypothesis": "چیزی که می‌خوام شماره درانی آری دهم.",
+          "errors": 6,
+          "ref_words": 9,
+          "elapsed": 11.714199999999954
+        },
+        {
+          "audio": "clips/cv_fa_test_88db61daaf1b.wav",
+          "reference": "ایمان در برابر وسوسه سپر شما خواهد شد.",
+          "hypothesis": "ایمون در برور بسفسی است پر شما خواهت شو.",
+          "errors": 7,
+          "ref_words": 8,
+          "elapsed": 11.930600000000036
+        },
+        {
+          "audio": "clips/cv_fa_test_edd6a8b60455.wav",
+          "reference": "کسب و کار خودم را دارم.",
+          "hypothesis": "کس با کاره خودم داره.",
+          "errors": 5,
+          "ref_words": 6,
+          "elapsed": 11.229799999999988
+        },
+        {
+          "audio": "clips/cv_fa_test_78ea027c128a.wav",
+          "reference": "شاید واقعن اون چیزی که مهمه تغییر رویکرد جدی در درمانه.",
+          "hypothesis": "شاز بغن و اون چیزی که محمد تغیر رویکر جدی در درمانه.",
+          "errors": 6,
+          "ref_words": 11,
+          "elapsed": 12.411100000000035
+        },
+        {
+          "audio": "clips/cv_fa_test_816443cd1f49.wav",
+          "reference": "این گونه بیماری اغلب به مرگ منجر میشود.",
+          "hypothesis": "این گنه بیماری اغلب به مهرگ منوجهر می‌شهد.",
+          "errors": 4,
+          "ref_words": 8,
+          "elapsed": 11.865700000000011
+        },
+        {
+          "audio": "clips/cv_fa_test_1241f8f44f60.wav",
+          "reference": "آنها به مقدار زیاد ماهیگیری میکردند.",
+          "hypothesis": "انها بمقدار زیاد ماهی گیری می‌کردند.",
+          "errors": 5,
+          "ref_words": 6,
+          "elapsed": 11.488
+        },
+        {
+          "audio": "clips/cv_fa_test_a672596fa6fa.wav",
+          "reference": "ما میخواهیم این ایدهها را در مقیاس وسیعتر عملی کنیم",
+          "hypothesis": "مامی خاهمی می‌ده هارا در مغیاس و اتیتا راملی کنی.",
+          "errors": 10,
+          "ref_words": 10,
+          "elapsed": 12.241900000000022
+        },
+        {
+          "audio": "clips/cv_fa_test_b86e36c6078c.wav",
+          "reference": "او به حرف دوستانش عمل میکند.",
+          "hypothesis": "و به حرف دستانش امالیم کند.",
+          "errors": 4,
+          "ref_words": 6,
+          "elapsed": 11.395700000000012
+        },
+        {
+          "audio": "clips/cv_fa_test_a201f65d76d5.wav",
+          "reference": "سخت افتاد به درس خواندن.",
+          "hypothesis": "سخت افتاد بی درس خندن.",
+          "errors": 2,
+          "ref_words": 5,
+          "elapsed": 11.197800000000047
+        },
+        {
+          "audio": "clips/cv_fa_test_c13610fbff05.wav",
+          "reference": "شیوهی نگارش سهراب",
+          "hypothesis": "شیدین نگارش سوراب.",
+          "errors": 2,
+          "ref_words": 3,
+          "elapsed": 11.031400000000023
+        },
+        {
+          "audio": "clips/cv_fa_test_c5fdb620cdfa.wav",
+          "reference": "راهرو پر از دیدارگرانی بود که برای عرض تسلیت آمده بودند.",
+          "hypothesis": "راح رو پرز دیدار گرانی بود که برای احرز تستیهت آمده بودند.",
+          "errors": 7,
+          "ref_words": 11,
+          "elapsed": 12.657899999999966
+        },
+        {
+          "audio": "clips/cv_fa_test_08146094561a.wav",
+          "reference": "بوی گل ها هم حس خوبی بهم داد",
+          "hypothesis": "بویه گولها هم هست خوب بهمداد.",
+          "errors": 7,
+          "ref_words": 8,
+          "elapsed": 11.460799999999988
+        },
+        {
+          "audio": "clips/cv_fa_test_a8a3a0db86c8.wav",
+          "reference": "حلقهی ایفلند که بالاترین جایزهی تئاتر آلمان است",
+          "hypothesis": "حلقه افلند که بالا‌ترین جائزه تا استر آلمان است.",
+          "errors": 5,
+          "ref_words": 8,
+          "elapsed": 12.161799999999989
+        },
+        {
+          "audio": "clips/cv_fa_test_55f172344f27.wav",
+          "reference": "اشتباه کار انسان است و بخشش کار خدا",
+          "hypothesis": "اشتباه کار انسان از تو بخشش کار خوده.",
+          "errors": 3,
+          "ref_words": 8,
+          "elapsed": 11.833700000000011
+        },
+        {
+          "audio": "clips/cv_fa_test_7475868e6416.wav",
+          "reference": "ودیعه آن اجاره یک ماه است.",
+          "hypothesis": "بدی ای اون اجاری ایک ماهست.",
+          "errors": 6,
+          "ref_words": 6,
+          "elapsed": 11.417299999999988
+        },
+        {
+          "audio": "clips/cv_fa_test_17ef7ac24d2d.wav",
+          "reference": "چشمانش از شدت وحشت بهت زده شده بود.",
+          "hypothesis": "چشمانه شه از شدت وحشت بوه سده شده بود.",
+          "errors": 4,
+          "ref_words": 8,
+          "elapsed": 12.219799999999989
+        },
+        {
+          "audio": "clips/cv_fa_test_034f87d6a03e.wav",
+          "reference": "شیر طعمهی خود را از هم درید.",
+          "hypothesis": "شیر تو اومه خودرا از هم دارید.",
+          "errors": 4,
+          "ref_words": 7,
+          "elapsed": 11.409699999999953
+        },
+        {
+          "audio": "clips/cv_fa_test_175075961d9f.wav",
+          "reference": "صدای قرچ قرچ پای سربازان در ساحل شنی",
+          "hypothesis": "۳ دای خرچ خرش بای سبازان و ساهل شنی.",
+          "errors": 8,
+          "ref_words": 8,
+          "elapsed": 11.7695
+        },
+        {
+          "audio": "clips/cv_fa_test_afb30d91f366.wav",
+          "reference": "دیوید رفته است تمرین فوتبال.",
+          "hypothesis": "دیوید رفتز تمبرین فوتبال.",
+          "errors": 3,
+          "ref_words": 5,
+          "elapsed": 11.387100000000036
+        },
+        {
+          "audio": "clips/cv_fa_test_40af0da0163d.wav",
+          "reference": "برای تحقق تغییر، باید بخشی از تغییر باشیم",
+          "hypothesis": "برای تحقق تحقیر باید بخشی از تحقیر باشی.",
+          "errors": 3,
+          "ref_words": 8,
+          "elapsed": 12.120100000000035
+        }
+      ]
+    },
+    {
+      "url": "https://abol0pati-sokhan-fa-demo.static.hf.space/index.html",
+      "model": "armantee/whisper-base-persian-onnx",
+      "device": "wasm",
+      "browser": "159.0.8154.6",
+      "fixture_sha256": "374174f1f440ad4a755d0c61e4269c5497e1a4e7082c0ec939423278cb7e8886",
+      "normalization": "NFKC, Arabic yeh/kaf folding, remove ZWNJ/harakat/tatweel, punctuation as word boundaries",
+      "errors": 52,
+      "ref_words": 265,
+      "wer": 0.19622641509433963,
+      "per_clip": [
+        {
+          "audio": "clips/cv_fa_00007121_a8da49db59cb.wav",
+          "reference": "بسیار خوب، این عالیه.",
+          "hypothesis": "بسیار خوب این عالیه.",
+          "errors": 0,
+          "ref_words": 4,
+          "elapsed": 3.2115
+        },
+        {
+          "audio": "clips/cv_fa_00003825_86d2cc17a454.wav",
+          "reference": "بابام برام یک پیراهن آورد میگه بپوش ببین اندازت هست",
+          "hypothesis": "بابام برام یه پیراهن آورد می‌گه بپوش ببین اندازه ت هست.",
+          "errors": 3,
+          "ref_words": 10,
+          "elapsed": 3.3985
+        },
+        {
+          "audio": "clips/cv_fa_00007969_95940e721b24.wav",
+          "reference": "پلیس حق و حساب بگیر",
+          "hypothesis": "پلیس حق اعصاب بگیر.",
+          "errors": 2,
+          "ref_words": 5,
+          "elapsed": 3.0415999999999768
+        },
+        {
+          "audio": "clips/cv_fa_00016707_bff9237eba8a.wav",
+          "reference": "تو من رو ممنوع میکنی ؟",
+          "hypothesis": "تو من رو ممنوع می‌کنی.",
+          "errors": 0,
+          "ref_words": 5,
+          "elapsed": 3.0045
+        },
+        {
+          "audio": "clips/cv_fa_00001387_ba84495d158f.wav",
+          "reference": "تو از دشتای دور و جاده های پر غبار",
+          "hypothesis": "تو از دشت‌های دور و جاده‌های پرغبار.",
+          "errors": 5,
+          "ref_words": 9,
+          "elapsed": 3.278400000000023
+        },
+        {
+          "audio": "clips/cv_fa_00001721_0b33935f80c9.wav",
+          "reference": "نمردیمو معنی عدالتم فهمیدیم",
+          "hypothesis": "نه مردی ما معنی داریم فهمیدیم.",
+          "errors": 4,
+          "ref_words": 4,
+          "elapsed": 3.189
+        },
+        {
+          "audio": "clips/cv_fa_00012223_8556160f538d.wav",
+          "reference": "پروانههای کپی لفت را به وجود آورد",
+          "hypothesis": "پروانه‌های کپی لفت را به وجود آورد.",
+          "errors": 0,
+          "ref_words": 7,
+          "elapsed": 3.138900000000023
+        },
+        {
+          "audio": "clips/cv_fa_00001895_8f5a5a9f0759.wav",
+          "reference": "گر یک نفست ز زندگانی گذرد مگذار که جز به شادمانی گذرد",
+          "hypothesis": "گر یک نفس عدس زندگانی گذرد مگذارید که جز به شادمانی گذرد.",
+          "errors": 3,
+          "ref_words": 12,
+          "elapsed": 3.4015
+        },
+        {
+          "audio": "clips/cv_fa_00007356_1d4e57125c6c.wav",
+          "reference": "در هر حال اینکارو کردی",
+          "hypothesis": "در هر حال این کارو کردی.",
+          "errors": 2,
+          "ref_words": 5,
+          "elapsed": 3.048899999999907
+        },
+        {
+          "audio": "clips/cv_fa_00013597_38f0a9579a81.wav",
+          "reference": "شما نگران زن و بچه این نباش.",
+          "hypothesis": "شما نگران زن و بچه این نباش.",
+          "errors": 0,
+          "ref_words": 7,
+          "elapsed": 3.0944000000000234
+        },
+        {
+          "audio": "clips/cv_fa_00001501_39aee6016733.wav",
+          "reference": "معلومه حسابی قاطی کردی",
+          "hypothesis": "معلومه حسابی قاطی کردی.",
+          "errors": 0,
+          "ref_words": 4,
+          "elapsed": 3.0513000000000465
+        },
+        {
+          "audio": "clips/cv_fa_00011690_2f37cb3fc74b.wav",
+          "reference": "او همیشه طرفدار پر وپا قرص فرانسه بوده است.",
+          "hypothesis": "او همیشه طرفدار پر و پاپرس فرامسه بوده است.",
+          "errors": 3,
+          "ref_words": 9,
+          "elapsed": 3.3166999999999534
+        },
+        {
+          "audio": "clips/cv_fa_test_4e6acb1495bf.wav",
+          "reference": "با اتومبیل نمیتوان به قلعهی الموت رفت.",
+          "hypothesis": "با اتومبیل نمی‌توان به قلعه ی الموت رفت.",
+          "errors": 2,
+          "ref_words": 7,
+          "elapsed": 3.2373000000000465
+        },
+        {
+          "audio": "clips/cv_fa_test_988d2bcce75e.wav",
+          "reference": "برای زبانهای بومی رتبهی کمتری قائل بودند تا زبان لاتین.",
+          "hypothesis": "برای زبان‌های بومی رتبه کمتر قائل بودند تا زبان لاتین.",
+          "errors": 2,
+          "ref_words": 10,
+          "elapsed": 3.3928000000000464
+        },
+        {
+          "audio": "clips/cv_fa_test_2514a67ddf80.wav",
+          "reference": "این کار را کردم که برای او درسی باشد.",
+          "hypothesis": "این کارا کردم که برای او درسی باشد.",
+          "errors": 2,
+          "ref_words": 9,
+          "elapsed": 3.1824000000000234
+        },
+        {
+          "audio": "clips/cv_fa_test_b99197770fe3.wav",
+          "reference": "اصلن بفرمایین خونه ما.",
+          "hypothesis": "اصلا بفرمایید خونه ما.",
+          "errors": 2,
+          "ref_words": 4,
+          "elapsed": 3.0315
+        },
+        {
+          "audio": "clips/cv_fa_test_04e17954f1f7.wav",
+          "reference": "ما بنزین تمام کرده ایم.",
+          "hypothesis": "ما بنزین تمام کرده ایم.",
+          "errors": 0,
+          "ref_words": 5,
+          "elapsed": 3.0335
+        },
+        {
+          "audio": "clips/cv_fa_test_ad8bc5b4e4d5.wav",
+          "reference": "چیزی که میخواهم شما را در آن یاری دهم",
+          "hypothesis": "چیزی که می‌خواهم شما را در آن یاری دهم.",
+          "errors": 0,
+          "ref_words": 9,
+          "elapsed": 3.253099999999977
+        },
+        {
+          "audio": "clips/cv_fa_test_88db61daaf1b.wav",
+          "reference": "ایمان در برابر وسوسه سپر شما خواهد شد.",
+          "hypothesis": "ایمان در برابر وسوسه سپر شما خواهد شد.",
+          "errors": 0,
+          "ref_words": 8,
+          "elapsed": 3.2583000000000464
+        },
+        {
+          "audio": "clips/cv_fa_test_edd6a8b60455.wav",
+          "reference": "کسب و کار خودم را دارم.",
+          "hypothesis": "پس با کار خودم را دارم.",
+          "errors": 2,
+          "ref_words": 6,
+          "elapsed": 3.07229999999993
+        },
+        {
+          "audio": "clips/cv_fa_test_78ea027c128a.wav",
+          "reference": "شاید واقعن اون چیزی که مهمه تغییر رویکرد جدی در درمانه.",
+          "hypothesis": "شاید واقعا اون چیزی که مهمه تغییر رویکرد جدی در درمانه.",
+          "errors": 1,
+          "ref_words": 11,
+          "elapsed": 3.5291999999999533
+        },
+        {
+          "audio": "clips/cv_fa_test_816443cd1f49.wav",
+          "reference": "این گونه بیماری اغلب به مرگ منجر میشود.",
+          "hypothesis": "این گونه بیماری اغلب به مرگ مماجر می‌شود.",
+          "errors": 1,
+          "ref_words": 8,
+          "elapsed": 3.23920000000007
+        },
+        {
+          "audio": "clips/cv_fa_test_1241f8f44f60.wav",
+          "reference": "آنها به مقدار زیاد ماهیگیری میکردند.",
+          "hypothesis": "آنها به مقدار زیاد ماهی گیری می‌کردند.",
+          "errors": 2,
+          "ref_words": 6,
+          "elapsed": 3.1379000000000232
+        },
+        {
+          "audio": "clips/cv_fa_test_a672596fa6fa.wav",
+          "reference": "ما میخواهیم این ایدهها را در مقیاس وسیعتر عملی کنیم",
+          "hypothesis": "ما می‌خواهیم این ایده‌ها را در مقیاس وسیع‌تر عملی کنیم.",
+          "errors": 0,
+          "ref_words": 10,
+          "elapsed": 3.35529999999993
+        },
+        {
+          "audio": "clips/cv_fa_test_b86e36c6078c.wav",
+          "reference": "او به حرف دوستانش عمل میکند.",
+          "hypothesis": "او به حرف دوستانش عمل می‌کند.",
+          "errors": 0,
+          "ref_words": 6,
+          "elapsed": 3.0149000000000235
+        },
+        {
+          "audio": "clips/cv_fa_test_a201f65d76d5.wav",
+          "reference": "سخت افتاد به درس خواندن.",
+          "hypothesis": "سخت افتاد به درس خواندن.",
+          "errors": 0,
+          "ref_words": 5,
+          "elapsed": 2.9934000000000234
+        },
+        {
+          "audio": "clips/cv_fa_test_c13610fbff05.wav",
+          "reference": "شیوهی نگارش سهراب",
+          "hypothesis": "شیوه نگارش سهراب.",
+          "errors": 1,
+          "ref_words": 3,
+          "elapsed": 2.976900000000023
+        },
+        {
+          "audio": "clips/cv_fa_test_c5fdb620cdfa.wav",
+          "reference": "راهرو پر از دیدارگرانی بود که برای عرض تسلیت آمده بودند.",
+          "hypothesis": "راهرو پر از دیدارگرانی بود که برای عرض تسلیت آمده بودند.",
+          "errors": 0,
+          "ref_words": 11,
+          "elapsed": 3.399400000000023
+        },
+        {
+          "audio": "clips/cv_fa_test_08146094561a.wav",
+          "reference": "بوی گل ها هم حس خوبی بهم داد",
+          "hypothesis": "بوی گل‌ها هم حس خوبی بهم داد.",
+          "errors": 2,
+          "ref_words": 8,
+          "elapsed": 3.05929999999993
+        },
+        {
+          "audio": "clips/cv_fa_test_a8a3a0db86c8.wav",
+          "reference": "حلقهی ایفلند که بالاترین جایزهی تئاتر آلمان است",
+          "hypothesis": "حلقه ایفلند که بالاترین جایزه تیاتر آلمان است.",
+          "errors": 3,
+          "ref_words": 8,
+          "elapsed": 3.2543000000000464
+        },
+        {
+          "audio": "clips/cv_fa_test_55f172344f27.wav",
+          "reference": "اشتباه کار انسان است و بخشش کار خدا",
+          "hypothesis": "اشتباه کار انسان است و بخشش کار خدا.",
+          "errors": 0,
+          "ref_words": 8,
+          "elapsed": 3.1449000000000233
+        },
+        {
+          "audio": "clips/cv_fa_test_7475868e6416.wav",
+          "reference": "ودیعه آن اجاره یک ماه است.",
+          "hypothesis": "بدیعه آن اجاره یک ماه است.",
+          "errors": 1,
+          "ref_words": 6,
+          "elapsed": 3.0901999999999537
+        },
+        {
+          "audio": "clips/cv_fa_test_17ef7ac24d2d.wav",
+          "reference": "چشمانش از شدت وحشت بهت زده شده بود.",
+          "hypothesis": "چشمانش از شدت وحشت فرصت شده بود.",
+          "errors": 2,
+          "ref_words": 8,
+          "elapsed": 3.2221999999999533
+        },
+        {
+          "audio": "clips/cv_fa_test_034f87d6a03e.wav",
+          "reference": "شیر طعمهی خود را از هم درید.",
+          "hypothesis": "شیر طعمه خود را از هم درید.",
+          "errors": 1,
+          "ref_words": 7,
+          "elapsed": 3.1224000000000234
+        },
+        {
+          "audio": "clips/cv_fa_test_175075961d9f.wav",
+          "reference": "صدای قرچ قرچ پای سربازان در ساحل شنی",
+          "hypothesis": "صدای قرار چه پای سر بازان ساحل شنی.",
+          "errors": 4,
+          "ref_words": 8,
+          "elapsed": 3.1843000000000465
+        },
+        {
+          "audio": "clips/cv_fa_test_afb30d91f366.wav",
+          "reference": "دیوید رفته است تمرین فوتبال.",
+          "hypothesis": "دیوید رفته از تمرین فوتبال.",
+          "errors": 1,
+          "ref_words": 5,
+          "elapsed": 3.1173000000000464
+        },
+        {
+          "audio": "clips/cv_fa_test_40af0da0163d.wav",
+          "reference": "برای تحقق تغییر، باید بخشی از تغییر باشیم",
+          "hypothesis": "برای تحقق تغییر باید بخشی از تغییر باشی.",
+          "errors": 1,
+          "ref_words": 8,
+          "elapsed": 3.335
+        }
+      ]
+    }
+  ]
+}
