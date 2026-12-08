@@ -81,10 +81,14 @@ jobs:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" "sokhan-${TAG}-source.tar.gz.sigstore.json"
+          # The same signed SLSA provenance as a bare DSSE envelope, the
+          # .intoto.jsonl form slsa-verifier and Scorecard look for.
+          jq -c .dsseEnvelope "$BUNDLE" > "sokhan-${TAG}-source.intoto.jsonl"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             "sokhan-${TAG}-source.tar.gz" \
             "sokhan-${TAG}-source.tar.gz.sha256" \
-            "sokhan-${TAG}-source.tar.gz.sigstore.json"
+            "sokhan-${TAG}-source.tar.gz.sigstore.json" \
+            "sokhan-${TAG}-source.intoto.jsonl"
 
       - name: Verify the published assets like a user would
         env:
