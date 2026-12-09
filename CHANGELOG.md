@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- A Persian listening gallery for the live browser benchmark: play all 37 public clips,
+  compare both recorded transcripts with the reference, filter for errors or counterexamples,
+  and share a link to a specific recording. It can also be built for an offline presentation.
+
 ### Fixed
 
 - The browser demo no longer offers to copy or download its “no text detected”

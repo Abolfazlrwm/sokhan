@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>صدا را بشنو، مدل‌ها را مقایسه کن | سخن</title>
+  <meta name="description" content="مقایسهٔ شنیداری دو مدل مرورگر سخن روی کلیپ‌های فارسی Common Voice، با متن مرجع و شمار خطاهای هر اجرا.">
+  <style>
+    :root { color-scheme: dark; font: 17px/1.85 Tahoma, sans-serif; color: #e2e8f0; background: #0b1220; }
+    * { box-sizing: border-box; }
+    body { max-width: 64rem; margin: auto; padding: 1.2rem clamp(1rem, 4vw, 3rem) 4rem; }
+    h1 { font-size: clamp(1.65rem, 4vw, 2.65rem); line-height: 1.45; }
+    h2, h3, p { margin: .4rem 0; }
+    h2 { font-size: 1.25rem; } h3 { font-size: 1rem; color: #a5f3fc; }
+    a { color: #5eead4; } small, .muted { color: #b5c5d9; }
+    article, .summary { margin: 1rem 0; padding: 1.15rem; border: 1px solid #394967; border-radius: .85rem; background: #131d30; }
+    article:target { border-color: #5eead4; }
+    article header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .pair div { background: #1c2941; border-radius: .6rem; padding: .8rem 1rem; overflow-wrap: anywhere; }
+    select { color: inherit; background: #18243a; font: inherit; padding: .2rem; max-width: 100%; }
+    audio { width: min(100%, 25rem); display: block; margin: .8rem 0; }
+    :focus-visible { outline: 3px solid #5eead4; outline-offset: 3px; }
+    @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="https://abolfazlrwm.github.io/sokhan/">سخن</a> / مقایسهٔ شنیداری</p>
+  <h1>صدا را بشنو، مدل‌ها را مقایسه کن</h1>
+  <p>هر کلیپ را پخش کن و آنچه شنیدی را با مرجع انسانی و دو خروجی ثبت‌شده مقایسه کن. این صفحه خودِ مدل را اجرا نمی‌کند؛ برای آزمودن صدای خودت <a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo">دموی زنده</a> را باز کن.</p>
+  <div class="summary"><strong>$count کلیپ کوتاه · $words واژهٔ مرجع · مرورگر روی CPU</strong>
+    <p>نرخ خطای واژه‌ای مدل فارسی: $persian_wer٪؛ مدل چندزبانه: $small_wer٪. هر واژهٔ حذف، اضافه یا جایگزین‌شده یک خطاست. امتیاز کل از جمع خطاها به دست می‌آید، نه میانگین درصد کلیپ‌ها.</p>
+    <small>صداها: Mozilla Common Voice فارسی (CC0). این آزمون با آزمون سرور یکی نیست و دقت روی جلسات طولانی یا همهٔ لهجه‌ها را تعیین نمی‌کند. <a href="$run_url">اجرای ثبت‌شده</a> · <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md">روش سنجش</a></small>
+  </div>
+  <div id="filters" hidden>
+    <label for="filter">نمایش نمونه‌ها:</label>
+    <select id="filter">
+      <option value="all">همهٔ کلیپ‌ها</option>
+      <option value="errors">مدل فارسی خطا داشت</option>
+      <option value="exact">مدل فارسی بدون خطای واژه‌ای بود</option>
+      <option value="small-wins">مدل چندزبانه بهتر بود</option>
+    </select>
+    <p id="matches" role="status"></p>
+  </div>
+  $cards
+</main>
+<script>
+  const clips = [...document.querySelectorAll('article[data-tags]')];
+  const filter = document.querySelector('#filter');
+  function update() {
+    let visible = 0;
+    for (const clip of clips) {
+      clip.hidden = filter.value !== 'all' && !clip.dataset.tags.split(' ').includes(filter.value);
+      if (clip.hidden) clip.querySelector('audio').pause();
+      else visible++;
+    }
+    document.querySelector('#matches').textContent = visible ? visible.toLocaleString('fa-IR') + ' کلیپ در این نما' : 'کلیپی با این شرط پیدا نشد.';
+  }
+  filter.addEventListener('change', update);
+  document.addEventListener('play', event => {
+    if (event.target.tagName !== 'AUDIO') return;
+    for (const audio of document.querySelectorAll('audio')) {
+      if (audio !== event.target && !audio.paused) audio.pause();
+    }
+  }, true);
+  document.querySelector('#filters').hidden = false;
+  update();
+</script>
+</body>
+</html>

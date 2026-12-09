@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # backend/sokhan: the API reference (site/api.html) is generated from it
-    paths: [site/**, backend/sokhan/**, scripts/export_openapi.py, .github/workflows/pages.yml]
+    paths: [site/**, backend/sokhan/**, scripts/export_openapi.py, benchmarks/listening_report.py, benchmarks/listening.template.html, benchmarks/results/browser-live-37.json, benchmarks/data/manifest.csv, benchmarks/data/clips/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 # Least privilege: read-only by default, write scopes only on the job.
@@ -57,6 +57,11 @@ jobs:
         run: |
           pip install --require-hashes -r backend/requirements.txt
           python scripts/export_openapi.py site/openapi.json
+      - name: Build the listening gallery and publish its public recordings
+        run: |
+          python benchmarks/listening_report.py site/listen/index.html
+          mkdir -p site/listen/data
+          cp -r benchmarks/data/clips site/listen/data/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

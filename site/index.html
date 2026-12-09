@@ -45,8 +45,8 @@
       <p class="hero-fa">
         سخن یک کیت کامل تبدیل گفتار به متن است: سرویس FastAPI با موتور
         faster-whisper، صف پردازش Celery، داشبورد وب فارسی‌محور (راست‌به‌چپ)
-        و ربات تلگرام. صدای فارسی بدهید، متن و خلاصه بگیرید — بدون هیچ
-        سرویس ابری و بدون قیمتِ هر دقیقه.
+        و ربات تلگرام. رونویسی روی سرور خودتان انجام می‌شود. خلاصه‌سازی اختیاری است؛
+        اگر آن را فعال کنید، متن به سرویس مدل زبانی‌ای که تنظیم کرده‌اید فرستاده می‌شود.
       </p>
       <p class="hero-en" dir="ltr">
         Persian-first speech-to-text toolkit — self-hosted, measured, free for noncommercial use.
@@ -73,7 +73,7 @@
     <div class="container stats-grid">
       <div class="stat">
         <div class="stat-num">36.5٪</div>
-        <div class="stat-label">WER موتور پیش‌فرض <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 66.9٪)</small></div>
+        <div class="stat-label">خطای واژه‌ای موتور پیش‌فرض سرور <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 66.9٪)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">4.1×</div>
@@ -134,10 +134,9 @@
       <p class="sec-en" dir="ltr">Live demo</p>
       <h2>اول در مرورگر، بعد روی سرور خودتان</h2>
       <p class="lead">
-        دموی عمومی Whisper را کاملاً در مرورگر اجرا می‌کند (transformers.js،
-        ONNX Q8 — انتخاب پایه/کوچک). همان‌طور که تستِ خودکار سرِ URL ثبت کرده،
-        یک کلیپ واقعی ۳.۵ ثانیه‌ای در ۵.۰ ثانیه روی دستگاه رونویسی شد.
-        چک‌پوینت فاین‌تیون‌شده هم به‌صورت اپ Gradio قابل سلف‌هاست است.
+        دموی عمومی صدا را روی دستگاه خودتان به متن تبدیل می‌کند. روی CPU، مدل فارسی
+        پیش‌فرض است. برای دیدن تفاوت آن با مدل چندزبانه لازم نیست وزن مدل را دانلود
+        کنید: در مقایسهٔ شنیداری، صدای هر کلیپ را کنار مرجع انسانی و خروجی واقعی هر دو مدل ببینید.
       </p>
       <div class="shots">
         <figure>
@@ -151,6 +150,7 @@
       </div>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">باز کردن دموی زنده ↗</a>
+        <a class="btn btn-ghost" href="./listen/">شنیدن و مقایسهٔ خروجی دو مدل</a>
         <a class="btn btn-ghost" href="https://huggingface.co/Abol0pati/whisper-small-fa-sokhan" rel="noopener">مدل فاین‌تیون‌شده روی HF ↗</a>
       </div>
     </div>
@@ -160,7 +160,7 @@
   <section id="benchmark" class="section">
     <div class="container">
       <p class="sec-en" dir="ltr">Benchmark</p>
-      <h2>عددها اندازه‌گیری‌شده‌اند، نه ادعایی</h2>
+      <h2>نتایج موتور سرور؛ جدا از آزمون مرورگر</h2>
       <p class="lead">
         ۳۷ کلیپ واقعی Common Voice (فارسی) — ۱۶۹.۴ ثانیه صدا با مرجعِ تأییدشده با
         گوش دادن، همگی در یک نشست و با همان نسخه‌های کتابخانه اندازه‌گیری شده‌اند؛
@@ -192,15 +192,18 @@
   <section id="quickstart" class="section alt">
     <div class="container">
       <p class="sec-en" dir="ltr">Quickstart</p>
-      <h2>سه دستور تا یک نصبِ کامل</h2>
+      <h2>راه‌اندازی روی سرور خودتان</h2>
       <div class="code" dir="ltr">
 <pre><span class="c"># clone + run (API, worker, redis, postgres, dashboard)</span>
 git clone https://github.com/Abolfazlrwm/sokhan.git
 cd sokhan
+cp .env.example deploy/.env
+<span class="c"># Set POSTGRES_PASSWORD in deploy/.env to a long random password before starting.</span>
 docker compose -f deploy/docker-compose.yml up -d --build
 
-<span class="c"># or skip the build entirely — prebuilt images on GHCR</span>
-docker pull ghcr.io/abolfazlrwm/sokhan-api:latest</pre>
+<span class="c"># alternative after configuring deploy/.env: use the published images</span>
+docker compose -f deploy/docker-compose.yml pull
+docker compose -f deploy/docker-compose.yml up -d --no-build</pre>
       </div>
       <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستنداتِ تعاملی: <code dir="ltr">localhost:8000/docs</code> — Whisper روی CPU اجرا می‌شود؛ GPU لازم نیست.</p>
 
