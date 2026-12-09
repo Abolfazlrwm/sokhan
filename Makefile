@@ -59,6 +59,7 @@ lock: ## re-pin the hash-locked dependency sets (needs uv)
 	$(LOCK) backend/requirements-test.in --constraint backend/requirements.txt -o backend/requirements-test.txt
 	$(LOCK) deploy/requirements-sync.in -o deploy/requirements-sync.txt
 	$(LOCK) backend/fuzz/requirements.in -o backend/fuzz/requirements.txt
+	$(LOCK) --index-strategy unsafe-best-match --emit-index-url training/requirements-convert.in -o training/requirements-convert.txt
 
 up: ## start the compose stack (needs deploy/.env)
 	docker compose -f deploy/docker-compose.yml up -d --build

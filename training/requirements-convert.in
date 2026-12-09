@@ -1,0 +1,10 @@
+# training/convert_ct2.py and .github/workflows/publish-engine.yml: convert a
+# transformers Whisper checkpoint to CTranslate2 and publish it. CPU-only torch
+# (the conversion never touches a GPU); re-pin with `make lock`.
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch==2.15.0
+transformers==5.27.0
+# Same converter/runtime major as the served engine (faster-whisper 1.2.x).
+ctranslate2==4.9.2
+huggingface_hub>=2.6.0,<3.0
