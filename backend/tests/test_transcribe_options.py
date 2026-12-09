@@ -225,3 +225,17 @@ def test_revision_of_the_configured_model_is_not_inherited_by_another(monkeypatc
     )
     assert model == "small"
     assert "revision" not in kwargs
+
+
+def test_the_default_engine_is_pinned_by_commit(monkeypatch):
+    from sokhan.config import Settings
+    from sokhan.core import transcribe
+
+    monkeypatch.delenv("WHISPER_MODEL_SIZE", raising=False)
+    monkeypatch.delenv("WHISPER_MODEL_REVISION", raising=False)
+    assert Settings(_env_file=None).whisper_model_size == transcribe.DEFAULT_ENGINE
+    pinned = transcribe.PINNED_MODEL_REVISIONS[transcribe.DEFAULT_ENGINE]
+    assert len(pinned) == 40 and all(char in "0123456789abcdef" for char in pinned)
+    model, kwargs = _loaded_with(monkeypatch, {})
+    assert model == transcribe.DEFAULT_ENGINE
+    assert kwargs["revision"] == pinned

@@ -25,17 +25,17 @@ class Settings(BaseSettings):
     auto_migrate: bool = True
 
     # Whisper
-    # Accuracy-first default: `large-v3-turbo` measured 31.6% WER on the
-    # 37-clip Persian fixture vs 44.9% for `medium` and 65.0% for `small`
-    # (CPU int8, beam 5, VAD on, no prompt, punctuation not scored;
-    # benchmarks/README.md) at the same memory class as medium. Note that `large-v3` measured even
-    # better in the past but needs >3.4 GB RAM just to load, which rules
-    # out small VPS boxes; turbo stays the default.
-    # Speed profiles: WHISPER_MODEL_SIZE=medium (balanced) or
-    # Abol0pati/whisper-small-fa-sokhan (fast; the LoRA fine-tune measures
-    # 68.8% WER vs 72.5% untuned small, within the fixture's noise; see
-    # benchmarks/README.md).
-    whisper_model_size: str = "large-v3-turbo"
+    # Default: a Persian fine-tune of large-v3-turbo (givia v5, CC-BY-4.0)
+    # converted to CTranslate2 int8 and pinned by commit (ADR 0009). On the
+    # 14 fixture clips held out from its training data it measured 22.0%
+    # WER vs 37.0% for `large-v3-turbo`, 48.0% for `medium` and 68.0% for
+    # `small` (CPU int8, beam 5, VAD on, punctuation not scored;
+    # benchmarks/README.md), at turbo's size and speed: ~820 MB download,
+    # the memory class of medium. `large-v3` needs >3.4 GB RAM just to
+    # load, which rules out small VPS boxes.
+    # Other profiles: WHISPER_MODEL_SIZE=large-v3-turbo (the multilingual
+    # original), medium (balanced) or small (fast).
+    whisper_model_size: str = "Abol0pati/whisper-large-v3-turbo-persian-ct2"
     # Hub commit (or tag) WHISPER_MODEL_SIZE is loaded at. Pin third-party
     # repositories: an upstream push can then never change the weights a
     # deployment serves. Empty: the commit in PINNED_MODEL_REVISIONS for a
@@ -48,9 +48,9 @@ class Settings(BaseSettings):
     # transcription, and an optional hotword list (faster-whisper
     # `hotwords`) for names, brands and jargon the acoustic model mangles.
     # The initial prompt is deliberately EMPTY by default: it is
-    # model-dependent — it helped small (-1.3 WER) but measurably HURT the
-    # default turbo engine (+3.8 points, benchmarks sweep 2026-11-27). Set
-    # it when running small/medium, or with your own domain lexicon.
+    # model-dependent — it helped small (-1.3 WER) but measurably HURT
+    # large-v3-turbo (+3.8 points, benchmarks sweep 2026-11-27). Set it
+    # when running small/medium, or with your own domain lexicon.
     whisper_beam_size: int = 5
     whisper_initial_prompt: str = ""
     whisper_hotwords: str = ""

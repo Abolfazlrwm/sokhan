@@ -90,10 +90,18 @@ class Segment:
 # Called with the fraction (0..1) of the current chunk decoded so far.
 ProgressCallback = Callable[[float], None]
 
-# Hub commits that recommended third-party engines are pinned to, so a push
-# to their repository cannot change what a deployment serves.
+# The default engine: givia/whisper-large-v3-turbo-persian (v5, CC-BY-4.0)
+# converted to CTranslate2 int8 by training/convert_ct2.py in the "Publish
+# engine" workflow; conversion.json in the repository lists the source
+# commit and every file's SHA-256 (ADR 0009, benchmarks/README.md).
+DEFAULT_ENGINE = "Abol0pati/whisper-large-v3-turbo-persian-ct2"
+
+# Hub commits that recommended engines are pinned to, so a push to their
+# repository cannot change what a deployment serves.
 # WHISPER_MODEL_REVISION overrides; unlisted repositories load main.
-PINNED_MODEL_REVISIONS: dict[str, str] = {}
+PINNED_MODEL_REVISIONS: dict[str, str] = {
+    DEFAULT_ENGINE: "88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe",
+}
 
 
 def model_revision(model_size: str, configured: str = "") -> str | None:
