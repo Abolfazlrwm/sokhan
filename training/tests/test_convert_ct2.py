@@ -89,3 +89,13 @@ def test_quantization_choices_match_ctranslate2_names():
         "bfloat16",
         "float32",
     }
+
+
+def test_json_outputs_get_lf_line_endings_on_every_platform(tmp_path):
+    (tmp_path / "config.json").write_bytes(b'{\r\n  "a": 1\r\n}')
+    (tmp_path / "tokenizer.json").write_bytes(b'{"already": "lf"}\n')
+    (tmp_path / "model.bin").write_bytes(b"\r\n binary is never touched")
+    assert convert_ct2.normalize_line_endings(tmp_path) == ["config.json"]
+    assert (tmp_path / "config.json").read_bytes() == b'{\n  "a": 1\n}'
+    assert (tmp_path / "tokenizer.json").read_bytes() == b'{"already": "lf"}\n'
+    assert (tmp_path / "model.bin").read_bytes() == b"\r\n binary is never touched"

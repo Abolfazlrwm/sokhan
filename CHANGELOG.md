@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Changed
 
+- **The default server engine is now a Persian fine-tune of
+  `large-v3-turbo`** (ADR 0009): `givia/whisper-large-v3-turbo-persian` v5
+  (CC-BY-4.0), converted to CTranslate2 int8 by this project and published
+  as `Abol0pati/whisper-large-v3-turbo-persian-ct2`, pinned to commit
+  `88ba02d3`. On the 14 benchmark clips held out from its training data it
+  measured **22.0% WER against 37.0%** for `large-v3-turbo` (paired −15.0
+  points, 95 % CI −25.6 to −5.9) at the same size and speed, with
+  sentence-level timestamps and its own punctuation. The download shrinks
+  from about 1.6 GB to 820 MB. **Upgrading:** a deployment that sets
+  `WHISPER_MODEL_SIZE` keeps its engine; one that relied on the default
+  downloads the new model on its first job. English-first deployments
+  should set `WHISPER_MODEL_SIZE=large-v3-turbo`. The weekly benchmark gate
+  now decodes the pinned engine too.
 - **Benchmark scoring v3: punctuation is no longer a word error.** Up to v2
   `هست؟` against a reference `هست` counted as a substituted word: 13 of
   turbo's 96 word edits on the 37-clip session were punctuation only, a
@@ -40,8 +53,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   transformers Whisper checkpoint to CTranslate2, with `conversion.json`
   (source commit, SHA-256 of every input and output file, library
   versions) and an optional model card; two conversions of the same
-  checkpoint produced byte-identical weights. The conversion toolchain is
-  hash-locked in `training/requirements-convert.txt`.
+  checkpoint produced byte-identical weights, on Windows and in CI on
+  Linux; JSON outputs are written with LF so every file matches. The
+  conversion toolchain is hash-locked in `training/requirements-convert.txt`.
+- **Pinned model weights.** `WHISPER_MODEL_REVISION` fixes the Hub commit
+  the worker loads (the default engine is pinned in code), and the manual
+  *Publish engine* workflow converts a pinned checkpoint and publishes it
+  with its model card and `conversion.json`.
 - Benchmark runs accept `org/name@<commit>` to pin third-party weights,
   record the commit each run loaded, and save the session after every
   model so a crash in a slow model keeps the finished runs.

@@ -145,15 +145,30 @@ def test_rescoring_separates_punctuation_from_word_errors():
     assert turbo["wer_with_punctuation"] == pytest.approx(0.365, abs=1e-4)
 
 
-def test_results_json_is_the_rescored_archived_session():
-    """results.json carries the 2026-12-08 transcripts under the current scoring."""
+def test_results_json_is_made_of_archived_sessions():
+    """results.json: the 2026-12-08 transcripts re-scored, plus the pinned default engine."""
     archived = RESULTS_DIR / "archive" / "20261208-094341-small-medium-large-v3-turbo.json"
     rescored = rescore.rescore_document(
         json.loads(archived.read_text(encoding="utf-8")), rescore.load_references()
     )
     current = json.loads((RESULTS_DIR / "results.json").read_text(encoding="utf-8"))
     assert current["normalization"] == scoring.NORMALIZATION
-    assert current["runs"] == rescored["runs"]
+    assert current["runs"][:3] == rescored["runs"]
+    session_file = current["sessions"][current["runs"][3]["model"]].removeprefix("archive/")
+    engine = json.loads((RESULTS_DIR / "archive" / session_file).read_text(encoding="utf-8"))
+    assert current["runs"][3] == engine["runs"][0]
+
+
+def test_the_default_engine_is_benchmarked_at_its_pinned_commit():
+    from sokhan.core.transcribe import DEFAULT_ENGINE, PINNED_MODEL_REVISIONS
+
+    spec = f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}"
+    baseline = json.loads((RESULTS_DIR / "baseline.json").read_text(encoding="utf-8"))
+    assert spec in baseline["models"]
+    workflow = (BENCHMARKS_DIR.parent / ".github" / "workflows" / "benchmark.yml").read_text(
+        encoding="utf-8"
+    )
+    assert spec in workflow
 
 
 def test_rescoring_is_a_fixed_point():

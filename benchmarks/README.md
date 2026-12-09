@@ -40,14 +40,15 @@ Decoded on 2026-12-08 with the v3 decode stack described below
 (faster-whisper 1.2.1, CTranslate2 4.9.2, CPU int8) and scored with
 normalization v3 by `rescore.py`: the transcripts are the archived ones
 (`results/archive/20261208-094341-small-medium-large-v3-turbo.json`), only
-the scoring changed. `results/results.json` holds this session and
-`results/baseline.json` gates against it.
+the scoring changed. `results/results.json` holds this session plus the
+pinned default engine's run, and `results/baseline.json` gates against
+both.
 
 | Model | Params | WER | 95% CI | CER | WER with punctuation (v2) |
 | --- | --- | --- | --- | --- | --- |
 | small | 244 M | 65.0% | 57.7–73.3 | 22.6% | 66.9% |
 | medium | 769 M | 44.9% | 37.4–52.7 | 13.3% | 49.8% |
-| **large-v3-turbo (default)** | 809 M | **31.6%** | 25.3–38.3 | **8.8%** | 36.5% |
+| **large-v3-turbo** (default until 1.13) | 809 M | **31.6%** | 25.3–38.3 | **8.8%** | 36.5% |
 
 Every step is real: paired on the same 37 clips, `small` → `medium`
 −20.2 points (95 % CI −25.7 to −14.8), `medium` → `large-v3-turbo`
@@ -107,11 +108,11 @@ On the 14 clips whose sentences neither release trained on:
 
 | Model | WER | 95% CI | CER | Clips with no word edits | Paired vs turbo |
 | --- | --- | --- | --- | --- | --- |
-| large-v3-turbo (current default) | 37.0% | 27.7–49.4 | 10.3% | 0/14 | — |
+| large-v3-turbo (default until 1.13) | 37.0% | 27.7–49.4 | 10.3% | 0/14 | — |
 | givia v3 (MohammadBeigi int8) | 28.0% | 17.9–39.5 | 6.5% | 3/14 | −9.0 (−19.1 to +1.0) |
-| **givia v5 (Sokhan int8 conversion)** | **22.0%** | 13.2–31.5 | **5.5%** | 4/14 | **−15.0 (−25.6 to −5.9)** |
+| **givia v5 (Sokhan int8 conversion, the default since 1.13)** | **22.0%** | 13.2–31.5 | **5.5%** | 4/14 | **−15.0 (−25.6 to −5.9)** |
 
-- **v5 is better than the current default, and the gap is real**: the
+- **v5 is better than the previous default, and the gap is real**: the
   paired interval excludes zero. v5 also beats v3 on the same clips,
   −6.0 points (−12.8 to −1.0). v3's gain is inconclusive on these 14
   clips; on the 19 its own training split did not contain it measures
@@ -129,6 +130,18 @@ On the 14 clips whose sentences neither release trained on:
   chunking and merge, v5 produced sentence-level segments (1.5–6.4 s); the
   v3 card documents that v3 lost timestamp prediction.
 
+**Other languages (a smoke check, not a benchmark).** Three English
+sentences synthesized with the Windows SAPI voice, decoded through the same
+harness options: with the language set to `en`, the Persian engine got
+every word of all three right, but in lower case for one, upper case for
+another and without punctuation (turbo: exact, punctuated). With automatic
+detection it labelled one sentence Persian (probability 0.87) and wrote it
+in Persian script («پلیز سند می ده میتیگ نوتس…»); turbo detected all three
+as English at 0.999. On two Persian fixture clips it detected Persian at
+1.00, where turbo gave 0.99 and 0.23. Hence: send English recordings with
+language `en`, and use `WHISPER_MODEL_SIZE=large-v3-turbo` for
+English-first deployments.
+
 Reproduce (the conversion needs `pip install -r training/requirements-convert.txt`):
 
     python training/convert_ct2.py \
@@ -141,8 +154,18 @@ Reproduce (the conversion needs `pip install -r training/requirements-convert.tx
         --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
         --trained-on train validation
 
-Sessions: `results/archive/20261209-211700-givia_whisper-large-v3-turbo-persian@3cec3f6a8776-ct2-int8.json`
-and `results/archive/20261209-215400-MohammadBeigi_faster-whisper-large-v3-turbo-persian-int8@a965a9c36c1d.json`.
+**Published and made the default (1.13).** The *Publish engine* workflow
+converted the same commit on Linux and published it as
+[`Abol0pati/whisper-large-v3-turbo-persian-ct2`](https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2)
+(commit `88ba02d3`, [run](https://github.com/Abolfazlrwm/sokhan/actions/runs/48419711122)):
+its `model.bin` is byte-identical to the local conversion measured above,
+and decoding the published repository at that commit reproduced every one
+of the 37 transcripts. The backend pins that commit (ADR 0009) and the
+weekly gate decodes it.
+
+Sessions: `results/archive/20261209-224000-Abol0pati_whisper-large-v3-turbo-persian-ct2@88ba02d39520.json`
+(the published engine), `results/archive/20261209-211700-givia_whisper-large-v3-turbo-persian@3cec3f6a8776-ct2-int8.json`
+(the local conversion) and `results/archive/20261209-215400-MohammadBeigi_faster-whisper-large-v3-turbo-persian-int8@a965a9c36c1d.json`.
 14 clips and 100 words are still a small sample: the intervals are wide,
 and no claim about long interviews or noisy meetings follows from them.
 
@@ -166,7 +189,7 @@ VAD forced on) and the more-Persian result wins.
 | small | 244 M | 72.5% | 55.7–91.2 | 25.7% | 24.7 s |
 | Abol0pati/whisper-small-fa-sokhan (fine-tuned) | 244 M | 68.8% | 50.6–89.5 | 23.6% | 23.0 s |
 | medium | 769 M | 50.0% | 33.3–68.0 | 15.8% | 68.2 s |
-| **large-v3-turbo (default)** | 809 M | **40.0%** | 29.5–54.7 | **10.2%** | 84.5 s |
+| **large-v3-turbo** (then the default) | 809 M | **40.0%** | 29.5–54.7 | **10.2%** | 84.5 s |
 
 Rates are per-utterance corpus rates with 95 % bootstrap intervals (see
 [Aggregation and uncertainty](#aggregation-and-uncertainty-since-17)); WER
@@ -389,8 +412,11 @@ in [results/results.json](results/results.json).
 ## Regression baseline (v3)
 
 [results/baseline.json](results/baseline.json) records the numbers for
-`small`, `medium` and `large-v3-turbo` under normalization v3; the weekly
-benchmark workflow runs all three against it with a +2.0-point tolerance.
+`small`, `medium`, `large-v3-turbo` and the default engine at its pinned
+commit under normalization v3; the weekly benchmark workflow runs all four
+against it with a +2.0-point tolerance. The default engine's full-fixture
+figure (9.9%) is inflated by training overlap; in the gate it is only
+compared with itself.
 If you change the decode stack or the polish module, regenerate the
 baseline with the same command so the gate compares apples to apples
 (a change of the scoring alone only needs `rescore.py`):

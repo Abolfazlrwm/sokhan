@@ -49,3 +49,9 @@ def test_load_baseline_reads_the_committed_file():
     assert abs(baseline["small"] - 0.6502) < 1e-9
     assert abs(baseline["medium"] - 0.4487) < 1e-9
     assert abs(baseline["large-v3-turbo"] - 0.3156) < 1e-9
+    # The pinned default engine: inflated by training overlap, so it only
+    # guards regressions (its held-out WER is 22.0%, benchmarks/README.md).
+    default_engine = (
+        "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe"
+    )
+    assert abs(baseline[default_engine] - 0.0989) < 1e-9

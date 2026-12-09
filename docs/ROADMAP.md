@@ -104,13 +104,16 @@ plus the highest-value experiments:
   Common Voice training splits, far ahead of the small fine-tune (68.8%
   on 12 clips). If the `-web` export is ever published, the demo offers
   it as an option without changing the default
-- [ ] **A Persian-tuned server engine.** On the 14 held-out clips the
-  CTranslate2 int8 conversion of `givia/whisper-large-v3-turbo-persian`
-  (v5) measured 22.0% WER against 37.0% for `large-v3-turbo`, a paired
-  −15.0 points (95 % CI −25.6 to −5.9) at the same size and speed
-  (benchmarks/README.md). Next: publish the conversion with
-  `training/convert_ct2.py` and its provenance, pin it, make it the
-  default
+- [x] **A Persian-tuned server engine** (shipped in 1.13.0, ADR 0009). On
+  the 14 held-out clips the CTranslate2 int8 conversion of
+  `givia/whisper-large-v3-turbo-persian` (v5) measured 22.0% WER against
+  37.0% for `large-v3-turbo`, a paired −15.0 points (95 % CI −25.6 to
+  −5.9) at the same size and speed. Published with its provenance by the
+  *Publish engine* workflow, pinned by commit, gated weekly
+- [ ] **A larger held-out evaluation.** 14 clips (100 words) give wide
+  intervals. Next: more Common Voice clips whose sentences appear in no
+  public training split (`benchmarks/overlap.py` checks it), plus the
+  consented recordings of issue #61 for long-form and noisy speech
 - [x] Fixture extended from 12 to 37 verified clips (issue #29,
   2026-12-08): intervals halved, medium → turbo now significant
 - [ ] Grow the fixture toward ~200 clips stratified by age/gender and

@@ -72,8 +72,8 @@
   <section class="stats">
     <div class="container stats-grid">
       <div class="stat">
-        <div class="stat-num">31.6٪</div>
-        <div class="stat-label">خطای واژه‌ای موتور پیش‌فرض سرور <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 65.0٪)</small></div>
+        <div class="stat-num">22.0٪</div>
+        <div class="stat-label">خطای واژه‌ای موتور فارسی پیش‌فرض سرور <small>(۱۴ کلیپ کنارگذاشته؛ large-v3-turbo: 37.0٪)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">4.1×</div>
@@ -170,19 +170,22 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>مدل</th><th>پارامتر</th><th>WER</th><th>CER</th></tr>
+            <tr><th>مدل</th><th>پارامتر</th><th>WER روی ۳۷ کلیپ</th><th>WER روی ۱۴ کلیپ کنارگذاشته</th></tr>
           </thead>
           <tbody>
-            <tr><td>small</td><td>244M</td><td>65.0٪</td><td>22.6٪</td></tr>
-            <tr><td>medium</td><td>769M</td><td>44.9٪</td><td>13.3٪</td></tr>
-            <tr class="best"><td><strong>large-v3-turbo (پیش‌فرض)</strong></td><td>809M</td><td><strong>31.6٪</strong></td><td><strong>8.8٪</strong></td></tr>
+            <tr><td>small</td><td>244M</td><td>65.0٪</td><td>68.0٪</td></tr>
+            <tr><td>medium</td><td>769M</td><td>44.9٪</td><td>48.0٪</td></tr>
+            <tr><td>large-v3-turbo</td><td>809M</td><td>31.6٪</td><td>37.0٪</td></tr>
+            <tr class="best"><td><strong>موتور فارسی (پیش‌فرض)</strong></td><td>809M</td><td>—*</td><td><strong>22.0٪</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p class="fineprint">
-        صادقانه: بازهٔ اطمینان ۹۵٪ موتور پیش‌فرض 25.3 تا 38.3 است؛ اختلاف هر
-        مرحله (small ← medium ← large-v3-turbo) روی همین ۳۷ کلیپ معنادار است،
-        ولی اختلاف‌های چندواحدی هنوز در محدودهٔ نویز است. روش کامل و خروجیِ هر کلیپ در
+        صادقانه: * موتور فارسی (ریزتنظیم givia روی large-v3-turbo، مجوز CC-BY-4.0)
+        روی ۲۳ جملهٔ این مجموعه آموزش دیده است، پس عدد ۳۷ کلیپی‌اش (9.9٪) حفظ‌کردن است
+        نه دقت؛ فقط ۱۴ کلیپی که هرگز ندیده معتبرند. روی همین ۱۴ کلیپ اختلافش با
+        large-v3-turbo برابر −15.0 واحد با بازهٔ اطمینان ۹۵٪ از −25.6 تا −5.9 است، یعنی
+        معنادار؛ ولی ۱۴ کلیپ (۱۰۰ واژه) نمونهٔ کوچکی است. روش کامل و خروجیِ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
       </p>
     </div>
