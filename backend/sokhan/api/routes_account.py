@@ -10,7 +10,7 @@
 """
 
 import json
-from datetime import timezone
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
@@ -23,18 +23,15 @@ from sokhan.api.responses import errors
 from sokhan.api.routes_auth import check_account_password
 from sokhan.core.audio import delete_audio
 from sokhan.db import get_db
-from sokhan.models import Job, Segment, Usage, User, utcnow
+from sokhan.models import Job, Segment, Usage, User, as_aware, utcnow
 from sokhan.schemas import WellFormedText
 
 router = APIRouter(prefix="/account", tags=["account"])
 
 
-def _iso(moment):
-    if moment is None:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.isoformat()
+def _iso(moment: datetime | None) -> str | None:
+    aware = as_aware(moment)
+    return aware.isoformat() if aware is not None else None
 
 
 @router.get("/export", responses=errors(401))

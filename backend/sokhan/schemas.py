@@ -5,6 +5,8 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
+from sokhan.models import as_aware
+
 
 def _well_formed_text(value: str) -> str:
     """Reject strings that are not valid Unicode text.
@@ -23,6 +25,11 @@ def _well_formed_text(value: str) -> str:
 
 # Every free-text field of a JSON request body uses this type.
 WellFormedText = Annotated[str, AfterValidator(_well_formed_text)]
+
+# Every timestamp in a response uses this type: aware UTC, so it serializes
+# with its offset ("...Z") on SQLite as well as PostgreSQL. A browser reads
+# an ISO string without an offset as local time.
+UtcDateTime = Annotated[datetime, AfterValidator(as_aware)]
 
 
 class AuthResponse(BaseModel):
@@ -51,7 +58,7 @@ class JobOut(BaseModel):
     status: str
     progress: float
     duration_seconds: float
-    created_at: datetime
+    created_at: UtcDateTime
     has_summary: bool
 
 
@@ -109,7 +116,7 @@ class JobDetailOut(JobOut):
     # Echoed so callers can verify which endpoint will be called back; the
     # signing secret never leaves the server (see WEBHOOK_SIGNING_SECRET).
     callback_url: str | None = None
-    completed_at: datetime | None = None
+    completed_at: UtcDateTime | None = None
     error: str | None = None
     summary: str | None = None
     text: str | None = None
@@ -117,7 +124,7 @@ class JobDetailOut(JobOut):
     # False once the retention policy removed the recording (retry is then
     # impossible; the transcript stays).
     audio_available: bool = True
-    audio_deleted_at: datetime | None = None
+    audio_deleted_at: UtcDateTime | None = None
 
 
 class JobListResponse(BaseModel):
@@ -131,7 +138,7 @@ class JobListResponse(BaseModel):
 
 class QuotaResponse(BaseModel):
     plan: str
-    plan_expires_at: datetime | None = None
+    plan_expires_at: UtcDateTime | None = None
     max_file_minutes: int
     limit_minutes: int
     used_minutes: float
@@ -163,7 +170,7 @@ class PlanGrantRequest(BaseModel):
 class PlanAssignmentOut(BaseModel):
     email: str
     plan: str
-    plan_expires_at: datetime | None = None
+    plan_expires_at: UtcDateTime | None = None
 
 
 class HealthResponse(BaseModel):

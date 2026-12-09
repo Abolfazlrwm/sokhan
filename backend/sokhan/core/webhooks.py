@@ -35,6 +35,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sokhan.config import get_settings
+from sokhan.models import as_aware
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,7 @@ def build_payload(
     settings = get_settings()
     base = api_base_url if api_base_url is not None else settings.api_base_url
     text = job.text or ""
+    completed_at = as_aware(job.completed_at)
     return {
         # Unique per event and stable across retries: receivers dedupe on it
         # instead of (job_id, event), which a retried job repeats (SEC-11).
@@ -258,7 +260,7 @@ def build_payload(
         "text_truncated": len(text) > TEXT_EXCERPT_CHARS,
         "transcript_url": f"{base}/jobs/{job.id}/transcript",
         "error": error,
-        "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+        "completed_at": completed_at.isoformat() if completed_at else None,
         "callback_url": job.callback_url,
     }
 

@@ -18,6 +18,19 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def as_aware(moment: datetime | None) -> datetime | None:
+    """A stored timestamp as an aware UTC value.
+
+    PostgreSQL returns aware values; SQLite drops the zone and hands back
+    naive UTC. Serialized without an offset, a browser reads such a value as
+    *local* time, so every timestamp passes through here before it leaves
+    the API.
+    """
+    if moment is not None and moment.tzinfo is None:
+        return moment.replace(tzinfo=timezone.utc)
+    return moment
+
+
 def new_id() -> str:
     return str(uuid.uuid4())
 

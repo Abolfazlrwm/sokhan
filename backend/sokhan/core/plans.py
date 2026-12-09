@@ -15,21 +15,14 @@ expired subscribers can never keep uploading long files.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sokhan.config import Settings
-from sokhan.models import User
+from sokhan.models import User, as_aware
 
 FREE = "free"
 PRO = "pro"
 PLAN_CODES = (FREE, PRO)
-
-
-def as_aware(moment: datetime | None) -> datetime | None:
-    """SQLite (and some drivers) hand back naive datetimes; assume UTC."""
-    if moment is not None and moment.tzinfo is None:
-        return moment.replace(tzinfo=timezone.utc)
-    return moment
 
 
 @dataclass(frozen=True)
