@@ -11,9 +11,9 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2dd4bf)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Abolfazlrwm/sokhan/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Abolfazlrwm/sokhan)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
-[![WER 31.6% on 37 Persian clips](https://img.shields.io/badge/WER-31.6%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
+[![Server WER 22.0% on 14 held-out Persian clips](https://img.shields.io/badge/server%20WER-22.0%25%20on%2014%20held--out%20clips-0f766e)](benchmarks/README.md#persian-fine-tunes-on-held-out-clips-measured-2026-12-09)
 
-**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. Its training data is not published: on the 14 clips whose sentences appear in no public Common Voice training split we checked, it scores 27.7% against 81.2%. The **31.6%** badge is the separate **server** benchmark. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
+**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. Its training data is not published: on the 14 clips whose sentences appear in no public Common Voice training split we checked, it scores 27.7% against 81.2%. The **server** engine is measured separately: its default Persian engine scores **22.0%** on those 14 held-out clips, against 37.0% for the multilingual `large-v3-turbo` it replaced. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
 
 ### Hear the input, read the result
 
@@ -63,7 +63,9 @@ docker compose -f deploy/docker-compose.yml up -d --build
 - API and docs: http://localhost:8000/docs
 
 The worker downloads the configured Whisper model on first transcription
-(`WHISPER_MODEL_SIZE`, default `large-v3-turbo`) and caches it on the
+(`WHISPER_MODEL_SIZE`, default: a Persian fine-tune of `large-v3-turbo`,
+about 820 MB and pinned by commit; see [model credits](#model-credits)) and
+caches it on the
 `sokhan-data` volume (`HF_HOME=/data/huggingface`), so recreating the containers does not
 download it again. To enable summaries, set
 `SUMMARY_ENABLED=true` and your LLM variables in a `.env` file next to
@@ -158,6 +160,20 @@ Details, including the job lifecycle and its failure paths: [docs/architecture.m
 The browser demo downloads public assets and model weights; **it does not upload the audio**. On a self-hosted installation, recordings are stored under `DATA_DIR`, with transcripts and usage in the database. `AUDIO_RETENTION_DAYS` can remove recordings of finished jobs while keeping their transcripts. The Account page lets a user export data or delete the account. Optional integrations have their own data paths: for example, enabling LLM summaries sends transcript text to the endpoint you configure.
 
 For an accuracy check on **your** use case, evaluate representative recordings with the speakers' permission on a local instance. Keep both recordings and the raw report private: the benchmark output contains reference text and model transcripts. Share aggregate metrics, not people's voice messages.
+
+## Model credits
+
+- **Server engine (default):** [`givia/whisper-large-v3-turbo-persian`](https://huggingface.co/givia/whisper-large-v3-turbo-persian)
+  by givia, licensed [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/),
+  converted to CTranslate2 with int8 weights by this project and published as
+  [`Abol0pati/whisper-large-v3-turbo-persian-ct2`](https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2)
+  (changes: file format and weight precision only; provenance in its
+  `conversion.json`, decision in [ADR 0009](docs/adr/0009-persian-default-engine.md)).
+  It is tuned for Iranian Persian; set `WHISPER_MODEL_SIZE=large-v3-turbo`
+  for English-first deployments.
+- **Browser demo, Persian model:** [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
+  (Apache-2.0) through [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx).
+- **Benchmark audio:** Mozilla Common Voice (fa), CC-0 ([benchmarks](benchmarks/README.md#data-attribution)).
 
 ## License
 

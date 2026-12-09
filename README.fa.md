@@ -11,9 +11,9 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2dd4bf)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Abolfazlrwm/sokhan/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Abolfazlrwm/sokhan)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
-[![WER 31.6% on 37 Persian clips](https://img.shields.io/badge/WER-31.6%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
+[![Server WER 22.0% on 14 held-out Persian clips](https://img.shields.io/badge/server%20WER-22.0%25%20on%2014%20held--out%20clips-0f766e)](benchmarks/README.md#persian-fine-tunes-on-held-out-clips-measured-2026-12-09)
 
-**نتیجهٔ دموی عمومی در مرورگر:** روی ۳۷ کلیپ کوتاه فارسی، مدل پیش‌فرض فارسی در ۲۶۵ واژهٔ مرجع ۵۲ خطا داشت (**۱۹٫۶٪ خطای واژه‌ای**). مدل چندزبانهٔ `small` روی همان دستگاه ۱۹۷ خطا داشت (**۷۴٫۳٪**). دادهٔ آموزشی مدل فارسی منتشر نشده است؛ روی ۱۴ کلیپی که جمله‌شان در هیچ‌یک از بخش‌های آموزشی عمومی Common Voice که بررسی کردیم نیست، خطایش ۲۷٫۷٪ در برابر ۸۱٫۲٪ است. عدد **۳۱٫۶٪** در نشان بالای صفحه مربوط به آزمون جداگانهٔ **نسخهٔ سرور** است. [صدا را کنار مرجع و خروجی هر دو مدل مقایسه کن](https://abolfazlrwm.github.io/sokhan/listen/) یا [دادهٔ خام را ببین](benchmarks/results/browser-live-37.json).
+**نتیجهٔ دموی عمومی در مرورگر:** روی ۳۷ کلیپ کوتاه فارسی، مدل پیش‌فرض فارسی در ۲۶۵ واژهٔ مرجع ۵۲ خطا داشت (**۱۹٫۶٪ خطای واژه‌ای**). مدل چندزبانهٔ `small` روی همان دستگاه ۱۹۷ خطا داشت (**۷۴٫۳٪**). دادهٔ آموزشی مدل فارسی منتشر نشده است؛ روی ۱۴ کلیپی که جمله‌شان در هیچ‌یک از بخش‌های آموزشی عمومی Common Voice که بررسی کردیم نیست، خطایش ۲۷٫۷٪ در برابر ۸۱٫۲٪ است. موتور **سرور** جداگانه سنجیده می‌شود: موتور فارسی پیش‌فرض آن روی همین ۱۴ کلیپ کنارگذاشته **۲۲٫۰٪** خطا دارد، در برابر ۳۷٫۰٪ برای `large-v3-turbo` چندزبانه که جایش را گرفت. [صدا را کنار مرجع و خروجی هر دو مدل مقایسه کن](https://abolfazlrwm.github.io/sokhan/listen/) یا [دادهٔ خام را ببین](benchmarks/results/browser-live-37.json).
 
 ### صدا را بشنو، متن را مقایسه کن
 
@@ -65,7 +65,8 @@ docker compose -f deploy/docker-compose.yml up -d --build
 - API و مستندات: http://localhost:8000/docs
 
 ورکر مدل Whisper تنظیم‌شده را در اولین رونویسی دانلود می‌کند
-(`WHISPER_MODEL_SIZE`، پیش‌فرض `large-v3-turbo`) و آن را روی ولوم `sokhan-data`
+(`WHISPER_MODEL_SIZE`؛ پیش‌فرض: نسخهٔ ریزتنظیم‌شدهٔ فارسیِ `large-v3-turbo`، حدود ۸۲۰ مگابایت
+و قفل‌شده روی یک commit مشخص؛ [اعتبار مدل‌ها](#اعتبار-مدلها) را ببینید) و آن را روی ولوم `sokhan-data`
 (`HF_HOME=/data/huggingface`) نگه می‌دارد، پس ساخت دوبارهٔ کانتینرها مدل را
 دوباره دانلود نمی‌کند. برای فعال‌کردن خلاصه‌سازی،
 `SUMMARY_ENABLED=true` و متغیرهای LLM خود را در فایل `.env` کنار
@@ -159,6 +160,19 @@ flowchart LR
 دموی مرورگر فایل‌های عمومی و وزن مدل را دانلود می‌کند؛ **صدا را آپلود نمی‌کند**. در نسخهٔ سرور، صداها در `DATA_DIR` و متن‌ها و سابقهٔ مصرف در دیتابیس خودت ذخیره می‌شوند. با `AUDIO_RETENTION_DAYS` می‌توان ضبط پردازش‌های تمام‌شده را بعد از مدتی پاک کرد و متن را نگه داشت. کاربر از صفحهٔ حساب می‌تواند خروجی بگیرد یا حسابش را حذف کند. اتصال‌های اختیاری مسیر جدا دارند: مثلاً اگر خلاصه‌سازی را روشن کنی، متن رونویسی به سرویس مدل زبانی که تنظیم کرده‌ای فرستاده می‌شود.
 
 برای سنجش دقت در **کاربرد خودت**، ضبط‌های نماینده را با رضایت گوینده‌ها روی یک نمونهٔ محلی آزمایش کن. هم صداها و هم گزارش خام را خصوصی نگه دار: خروجی بنچمارک شامل متن مرجع و متن تشخیص‌داده‌شده است. آمار کلی را منتشر کن، نه پیام‌های صوتی افراد.
+
+## اعتبار مدل‌ها
+
+- **موتور سرور (پیش‌فرض):** [`givia/whisper-large-v3-turbo-persian`](https://huggingface.co/givia/whisper-large-v3-turbo-persian)
+  ساختهٔ givia با مجوز [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)؛ این پروژه آن را
+  به قالب CTranslate2 با وزن‌های int8 تبدیل و با نام
+  [`Abol0pati/whisper-large-v3-turbo-persian-ct2`](https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2)
+  منتشر کرده است (تغییرات: فقط قالب فایل و دقت وزن‌ها؛ شناسنامهٔ تبدیل در `conversion.json`
+  و دلیل تصمیم در [ADR 0009](docs/adr/0009-persian-default-engine.md)). این مدل برای فارسیِ ایران
+  تنظیم شده است؛ برای استقرارهایی که بیشتر انگلیسی دارند `WHISPER_MODEL_SIZE=large-v3-turbo` را بگذارید.
+- **مدل فارسی دموی مرورگر:** [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
+  (Apache-2.0) از طریق [خروجی ONNX ساختهٔ armantee](https://huggingface.co/armantee/whisper-base-persian-onnx).
+- **صدای بنچمارک:** Mozilla Common Voice فارسی، CC-0 ([بنچمارک](benchmarks/README.md#data-attribution)).
 
 ## لایسنس
 
