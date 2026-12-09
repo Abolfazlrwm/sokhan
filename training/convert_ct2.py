@@ -118,6 +118,23 @@ def convert(source: Path, output: Path, quantization: str) -> None:
     converter.convert(str(output), quantization=quantization, force=True)
 
 
+def normalize_line_endings(folder: Path) -> list[str]:
+    """Rewrite JSON outputs that use CRLF line endings with LF; returns their names.
+
+    The converter writes config.json and vocabulary.json in text mode, so a
+    conversion on Windows ends their lines with CRLF while one on Linux does
+    not. With LF everywhere the output is byte-identical across platforms;
+    model.bin already was.
+    """
+    rewritten = []
+    for path in sorted(folder.glob("*.json")):
+        data = path.read_bytes()
+        if b"\r\n" in data:
+            path.write_bytes(data.replace(b"\r\n", b"\n"))
+            rewritten.append(path.name)
+    return rewritten
+
+
 def push(output: Path, repo_id: str, message: str) -> str:
     """Upload `output` to a (public) Hub model repository; returns the commit."""
     from huggingface_hub import HfApi
@@ -156,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
 
     started = time.perf_counter()
     convert(source_dir, args.output, args.quantization)
+    normalize_line_endings(args.output)
     seconds = round(time.perf_counter() - started, 1)
 
     record = {
