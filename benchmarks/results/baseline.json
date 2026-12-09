@@ -1,59 +1,59 @@
 {
   "dataset": "Mozilla Common Voice (fa) — Sokhan 37-clip fixture (CC-0; 12 original + 25 held-out test-split clips verified by listening, issue #29)",
-  "measured": "v3 stack (no initial prompt, VAD filter on, language-drift guard, fa_polish on both sides), CPU int8 decoding, beam_size=5; benchmarks/benchmark_wer.py on 2026-12-08",
+  "measured": "v3 stack (no initial prompt, VAD filter on, language-drift guard), CPU int8 decoding, beam_size=5; benchmarks/benchmark_wer.py on 2026-12-08, scored with normalization v3 (fa_polish + normalize_persian on both sides, punctuation not scored) by benchmarks/rescore.py",
   "models": {
     "small": {
-      "wer": 0.6692,
+      "wer": 0.6502,
       "wer_ci95": [
-        0.5985,
-        0.7531
+        0.5769,
+        0.7333
       ],
-      "cer": 0.2351
+      "cer": 0.2256
     },
     "medium": {
-      "wer": 0.4981,
+      "wer": 0.4487,
       "wer_ci95": [
-        0.426,
-        0.5714
+        0.3741,
+        0.5267
       ],
-      "cer": 0.1474
+      "cer": 0.1331
     },
     "large-v3-turbo": {
-      "wer": 0.365,
+      "wer": 0.3156,
       "wer_ci95": [
-        0.3028,
-        0.4323
+        0.2529,
+        0.3828
       ],
-      "cer": 0.1028
+      "cer": 0.0877
     }
   },
   "aggregation": "per-utterance corpus rate (summed edits / total reference words); from the archived 2026-12-08 session",
   "previous": {
-    "fixture": "12 clips (2026-11-27)",
+    "normalization": "v2 (punctuation scored as part of the word), same 2026-12-08 session",
     "models": {
       "small": {
-        "wer": 0.725,
+        "wer": 0.6692,
         "wer_ci95": [
-          0.557,
-          0.9118
+          0.5985,
+          0.7531
         ],
-        "cer": 0.2574
+        "cer": 0.2351
       },
       "medium": {
-        "wer": 0.5,
+        "wer": 0.4981,
         "wer_ci95": [
-          0.3333,
-          0.6795
+          0.426,
+          0.5714
         ],
-        "cer": 0.1582
+        "cer": 0.1474
       },
       "large-v3-turbo": {
-        "wer": 0.4,
+        "wer": 0.365,
         "wer_ci95": [
-          0.2949,
-          0.5467
+          0.3028,
+          0.4323
         ],
-        "cer": 0.1019
+        "cer": 0.1028
       }
     }
   }
