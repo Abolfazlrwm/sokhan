@@ -3,8 +3,9 @@
 
 Runs faster-whisper over the fixed Common Voice fa fixture set under
 several decoding configurations (initial prompts, beam widths, VAD,
-condition_on_previous_text) and prints a WER/CER table. Everything is
-measured on the same public clips — no hand-written numbers.
+condition_on_previous_text) and prints a WER table. Everything is
+measured on the same public clips with the benchmark's own scoring rules
+(scoring.py, normalization v3) — no hand-written numbers.
 
 Usage (from the repository root):
     python benchmarks/tune_decode.py --models small medium
@@ -18,9 +19,8 @@ import time
 import wave
 from pathlib import Path
 
-import jiwer
 from faster_whisper import WhisperModel
-from sokhan.core.persian import normalize_persian
+from scoring import edit_counts, normalize_for_wer
 
 REPO = Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "benchmarks" / "data" / "manifest.csv"
@@ -38,10 +38,6 @@ PROMPTS = {
 }
 
 
-def norm(text: str) -> str:
-    return " ".join(normalize_persian(text).split())
-
-
 def load_clips() -> list[dict]:
     rows = []
     with MANIFEST.open(encoding="utf-8") as fh:
@@ -50,7 +46,7 @@ def load_clips() -> list[dict]:
                 rows.append(
                     {
                         "path": REPO / "benchmarks" / "data" / row["audio_file"],
-                        "ref": norm(row["reference"]),
+                        "ref": normalize_for_wer(row["reference"]),
                     }
                 )
     return rows
@@ -76,13 +72,9 @@ def evaluate(
         if prompt:
             kw["initial_prompt"] = prompt
         segs, _ = model.transcribe(str(clip["path"]), **kw)
-        hyp = norm(" ".join(s.text for s in segs))
-        ref_words = clip["ref"].split()
-        total_ref += len(ref_words)
-        if not hyp or not ref_words:
-            total_err += len(ref_words)  # empty hypothesis = all words wrong
-            continue
-        total_err += round(jiwer.wer(clip["ref"], hyp) * len(ref_words))
+        hyp = normalize_for_wer(" ".join(s.text for s in segs))
+        total_ref += len(clip["ref"].split())
+        total_err += edit_counts(clip["ref"], hyp)[0]  # empty output deletes every word
     secs = time.perf_counter() - wall
     return total_err / max(total_ref, 1), 0.0, secs
 

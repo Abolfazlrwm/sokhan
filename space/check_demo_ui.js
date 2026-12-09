@@ -166,7 +166,7 @@ assert.strictEqual(r.el.options[1].value, "Abol0pati/whisper-small-fa-sokhan-web
   "injected at the second slot (after turbo)");
 assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "optional model does not change CPU default");
 
-// Hub repo present, WebGPU -> turbo still wins (36.5% WER on 37 clips)
+// Hub repo present, WebGPU -> turbo still wins (31.6% WER on 37 clips)
 r = await pick(null, true, true);
 assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
   "gpu + published fine-tune -> turbo default");

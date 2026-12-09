@@ -90,6 +90,16 @@ class Segment:
 # Called with the fraction (0..1) of the current chunk decoded so far.
 ProgressCallback = Callable[[float], None]
 
+# Hub commits that recommended third-party engines are pinned to, so a push
+# to their repository cannot change what a deployment serves.
+# WHISPER_MODEL_REVISION overrides; unlisted repositories load main.
+PINNED_MODEL_REVISIONS: dict[str, str] = {}
+
+
+def model_revision(model_size: str, configured: str = "") -> str | None:
+    """The Hub revision to load `model_size` at; None means its main branch."""
+    return configured or PINNED_MODEL_REVISIONS.get(model_size)
+
 
 class Transcriber(Protocol):
     def transcribe(self, samples: np.ndarray, sample_rate: int, language: str) -> list[Segment]: ...
@@ -114,11 +124,22 @@ class FasterWhisperTranscriber:
         model_size: str | None = None,
         device: str | None = None,
         compute_type: str | None = None,
+        revision: str | None = None,
     ) -> None:
         settings = get_settings()
         self.model_size = model_size or settings.whisper_model_size
         self.device = device or settings.whisper_device
         self.compute_type = compute_type or settings.whisper_compute_type
+        if revision is None:
+            # WHISPER_MODEL_REVISION belongs to WHISPER_MODEL_SIZE: an engine
+            # built for another model must not inherit its commit.
+            configured = (
+                settings.whisper_model_revision
+                if self.model_size == settings.whisper_model_size
+                else ""
+            )
+            revision = model_revision(self.model_size, configured)
+        self.revision = revision or None
         self._model = None
 
     def _load(self):  # type: ignore[no-untyped-def]
@@ -126,14 +147,16 @@ class FasterWhisperTranscriber:
             from faster_whisper import WhisperModel
 
             logger.info(
-                "loading whisper model %s (%s/%s)",
+                "loading whisper model %s@%s (%s/%s)",
                 self.model_size,
+                self.revision or "main",
                 self.device,
                 self.compute_type,
             )
-            self._model = WhisperModel(
-                self.model_size, device=self.device, compute_type=self.compute_type
-            )
+            options: dict[str, object] = {"device": self.device, "compute_type": self.compute_type}
+            if self.revision:
+                options["revision"] = self.revision
+            self._model = WhisperModel(self.model_size, **options)
         return self._model
 
     def transcribe(

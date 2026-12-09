@@ -9,47 +9,148 @@ re-run the exact same evaluation.
 ## What is measured
 
 - Engine: faster-whisper, CPU, `int8`, `beam_size=5`, language hint `fa`
-- Metric: WER and CER computed with [jiwer](https://pypi.org/project/jiwer/)
-- Normalization: both the reference and the hypothesis go through the same
-  `sokhan.core.persian.normalize_persian` used by the product's search, so
-  Arabic/Persian look-alike characters and digit forms cannot create
-  artificial errors
+- Metric: WER and CER as unit-cost edit distances over words and characters
+  ([scoring.py](scoring.py); identical to the jiwer counts of every stored
+  session, which the tests replay)
+- Normalization v3 (since 1.13): both the reference and the hypothesis go
+  through the product's orthographic polish and
+  `sokhan.core.persian.normalize_persian`, so Arabic/Persian look-alike
+  characters, ZWNJ habits and digit forms cannot create artificial errors,
+  and **punctuation is not scored**: every Unicode punctuation mark becomes
+  a word boundary
 
-## Latest results (v3 stack, 37 clips, measured 2026-12-08)
+Why punctuation left the score: up to v2 `هست؟` against a reference `هست`
+counted as a substituted *word*. On the 2026-12-08 session 13 of turbo's 96
+word edits were punctuation only, so a model that punctuates was penalised
+wherever the crowd-sourced reference did not (22 of the 37 references carry
+some punctuation, inconsistently), and the server numbers could not be set
+beside the browser benchmark, which already ignored it. Sessions keep the
+old figure as `wer_with_punctuation`, and
+[rescore.py](rescore.py) re-scores any stored session exactly from its
+per-clip transcripts:
+
+    python benchmarks/rescore.py benchmarks/results/archive/20261208-094341-small-medium-large-v3-turbo.json
+
+## Latest results (v3 stack, 37 clips, normalization v3)
 
 Total audio: 169.4 s across 37 clips (3.0–7.2 s each): the 12 original
 clips plus 25 from the mirror's held-out `test` split, each reference
 verified by listening (issue #29, [extend_fixture.py](extend_fixture.py)).
-Same v3 decode stack as below, faster-whisper 1.2.1, CPU int8. Session
-archived as `results/archive/20261208-094341-small-medium-large-v3-turbo.json`;
-`results/baseline.json` now gates against these numbers.
+Decoded on 2026-12-08 with the v3 decode stack described below
+(faster-whisper 1.2.1, CTranslate2 4.9.2, CPU int8) and scored with
+normalization v3 by `rescore.py`: the transcripts are the archived ones
+(`results/archive/20261208-094341-small-medium-large-v3-turbo.json`), only
+the scoring changed. `results/results.json` holds this session and
+`results/baseline.json` gates against it.
 
-| Model | Params | WER (v3) | 95% CI | CER (v3) |
-| --- | --- | --- | --- | --- |
-| small | 244 M | 66.9% | 59.9–75.3 | 23.5% |
-| medium | 769 M | 49.8% | 42.6–57.1 | 14.7% |
-| **large-v3-turbo (default)** | 809 M | **36.5%** | 30.3–43.2 | **10.3%** |
+| Model | Params | WER | 95% CI | CER | WER with punctuation (v2) |
+| --- | --- | --- | --- | --- | --- |
+| small | 244 M | 65.0% | 57.7–73.3 | 22.6% | 66.9% |
+| medium | 769 M | 44.9% | 37.4–52.7 | 13.3% | 49.8% |
+| **large-v3-turbo (default)** | 809 M | **31.6%** | 25.3–38.3 | **8.8%** | 36.5% |
 
-What the larger fixture changes:
+Every step is real: paired on the same 37 clips, `small` → `medium`
+−20.2 points (95 % CI −25.7 to −14.8), `medium` → `large-v3-turbo`
+**−13.3 (−19.7 to −7.0)**, `small` → turbo −33.5 (−40.3 to −26.2). A
+fresh decode of small, medium and turbo on 2026-12-09 reproduced these
+within half a point (64.6%, 44.1%, 31.2%). Wall times are omitted: both
+machines were under unrelated load.
 
-- **Intervals roughly halved.** The default engine's 95 % interval went
-  from 25.2 points wide (29.5–54.7) to 12.9 (30.3–43.2).
-- **Every step is now real.** Paired on the same 37 clips: `small` →
-  `medium` −17.1 points (95 % CI −23.1 to −11.7), `medium` →
-  `large-v3-turbo` **−13.3 (−19.5 to −7.0)**, `small` → turbo −30.4
-  (−37.7 to −23.1). On 12 clips medium → turbo was inconclusive
-  (−24.7 to +3.5); the default-engine choice is now backed by a
-  significant difference, not a point estimate.
-- **Consistent with the 12-clip session.** On the original 12 clips this
-  session measures small 71.2%, medium 50.0%, turbo 38.8% (11-27: 72.5%,
-  50.0%, 40.0%); the 25 new clips alone give 65.0%, 49.7% and 35.5%.
-  Wall times are omitted: the machine was under unrelated load, so they
-  are not comparable to earlier rows.
+The tiny class and Sokhan's own fine-tuned checkpoints have not been
+re-measured on the 37 clips; their rows stay in the 12-clip section below
+(normalization v2). Persian fine-tunes by other authors are measured in
+[their own section](#persian-fine-tunes-on-held-out-clips-measured-2026-12-09),
+because the fixture overlaps their training data.
 
-The tiny class and the fine-tuned checkpoints have not been re-measured on
-the 37 clips yet; their rows stay in the 12-clip section below.
+## Training-data overlap (since 1.13)
 
-## 12-clip results (v3 stack, measured 2026-11-27)
+A checkpoint fine-tuned on Common Voice may have trained on the very
+sentences the fixture scores it on: a different speaker reading the same
+sentence is still text the decoder has learned to expect. Before a
+fine-tune's fixture WER is quoted, [overlap.py](overlap.py) reads only the
+text column of each training split (no audio) and records which fixture
+sentences it contains, matching after `normalize_for_search`. Both reports
+are committed under [results/overlap/](results/overlap/):
+
+| Corpus (pinned commit) | train | validation | test | Fixture sentences found |
+| --- | ---: | ---: | ---: | --- |
+| [`pymmdrza/Common-Voice-Speech-26.0-Persian-Clean`](https://huggingface.co/datasets/pymmdrza/Common-Voice-Speech-26.0-Persian-Clean) — the fixture's source and Sokhan's training data | 33,452 | 341 | 341 | test only: **37** |
+| [`aliyzd95/common_voice_26_0_fa`](https://huggingface.co/datasets/aliyzd95/common_voice_26_0_fa) — another split of the same release | 30,385 | 10,752 | 10,752 | train: 17, validation: 5, test: 14, test and train: 1 |
+
+The two mirrors split Common Voice 26.0 differently. Sokhan's own
+fine-tunes never saw a fixture sentence, as the fixture's design assumed.
+Any model trained on the second mirror's train or validation split has seen
+23 of the 37 sentences, so only the other **14 clips (100 reference
+words)** are held out for it:
+
+    python benchmarks/stats.py RESULTS.json \
+        --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
+        --trained-on train validation
+
+## Persian fine-tunes on held-out clips (measured 2026-12-09)
+
+[`givia/whisper-large-v3-turbo-persian`](https://huggingface.co/givia/whisper-large-v3-turbo-persian)
+is a full fine-tune of `large-v3-turbo` on about 260 hours of openly
+licensed Persian speech (CC-BY-4.0). Its v3 release trained on the
+`aliyzd95` Common Voice train split; v5 (2026-12-07) added the validation
+split and restored timestamp prediction. Both were decoded through this
+harness, unchanged, CPU int8:
+
+- v3, the public CTranslate2 conversion
+  [`MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8`](https://huggingface.co/MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8)
+  pinned at `a965a9c3`;
+- v5 at `3cec3f6a`, converted with
+  [training/convert_ct2.py](../training/convert_ct2.py) (int8; two
+  conversions gave byte-identical weights, `model.bin` SHA-256 `b3355f19…`).
+
+On the 14 clips whose sentences neither release trained on:
+
+| Model | WER | 95% CI | CER | Clips with no word edits | Paired vs turbo |
+| --- | --- | --- | --- | --- | --- |
+| large-v3-turbo (current default) | 37.0% | 27.7–49.4 | 10.3% | 0/14 | — |
+| givia v3 (MohammadBeigi int8) | 28.0% | 17.9–39.5 | 6.5% | 3/14 | −9.0 (−19.1 to +1.0) |
+| **givia v5 (Sokhan int8 conversion)** | **22.0%** | 13.2–31.5 | **5.5%** | 4/14 | **−15.0 (−25.6 to −5.9)** |
+
+- **v5 is better than the current default, and the gap is real**: the
+  paired interval excludes zero. v5 also beats v3 on the same clips,
+  −6.0 points (−12.8 to −1.0). v3's gain is inconclusive on these 14
+  clips; on the 19 its own training split did not contain it measures
+  21.7% against turbo's 32.6% (−10.9, −18.8 to −3.1).
+- **The full-fixture numbers are not results.** On all 37 clips v5 scores
+  9.9% and v3 13.7%, but on the 23 sentences v5 trained on it scores 2.5%
+  (19 of 23 without a single word edit). That is memorization, which is
+  exactly what the overlap check exists to catch.
+- **It punctuates.** v5 writes «،», «.» and «؟» itself; under the old
+  scoring its full-fixture WER would read 15.6% instead of 9.9%. Turbo
+  loses 4.9 points the same way.
+- **Same cost.** Both are 809 M-parameter turbo models: the same RAM class
+  and, on the same machine, the same wall time as `large-v3-turbo`.
+- **Timestamps.** In a 94-second recording run through the product's
+  chunking and merge, v5 produced sentence-level segments (1.5–6.4 s); the
+  v3 card documents that v3 lost timestamp prediction.
+
+Reproduce (the conversion needs `pip install -r training/requirements-convert.txt`):
+
+    python training/convert_ct2.py \
+        givia/whisper-large-v3-turbo-persian@3cec3f6a877694a08c3b0b53f3a04bba940c2e0a \
+        models/givia-v5-ct2-int8
+    python benchmarks/benchmark_wer.py --models models/givia-v5-ct2-int8 large-v3-turbo \
+        --output /tmp/persian.json
+    python benchmarks/stats.py /tmp/persian.json --compare /tmp/persian.json \
+        --model-a large-v3-turbo --model-b models/givia-v5-ct2-int8 \
+        --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
+        --trained-on train validation
+
+Sessions: `results/archive/20261209-211700-givia_whisper-large-v3-turbo-persian@3cec3f6a8776-ct2-int8.json`
+and `results/archive/20261209-215400-MohammadBeigi_faster-whisper-large-v3-turbo-persian-int8@a965a9c36c1d.json`.
+14 clips and 100 words are still a small sample: the intervals are wide,
+and no claim about long interviews or noisy meetings follows from them.
+
+## 12-clip results (v3 stack, measured 2026-11-27, normalization v2)
+
+These rows score punctuation as part of the word (normalization v2), like
+every session before 1.13; `python benchmarks/rescore.py <archived session>`
+prints any of them under the current rules.
 
 Total audio: 61.1 s across 12 clips (3.5–6.9 s each), faster-whisper 1.2.1,
 CTranslate2 4.9.1, CPU int8. The v3 decode stack mirrors the product engine
@@ -130,9 +231,12 @@ cleared that bar; on the 37-clip fixture every step small → medium →
 large-v3-turbo does.
 
 **Provenance.** Each results file records the SHA-256 of the manifest plus
-every clip, the versions of faster-whisper, CTranslate2, jiwer, PyAV and
-NumPy, the Python version, the platform and the git commit, so a later run
-can prove it measured the same inputs with the same stack.
+every clip, the versions of faster-whisper, CTranslate2, PyAV and NumPy, the
+Python version, the platform, the git commit and, per run, the commit of the
+weights it loaded (pin one with `--models org/name@<commit>`), so a later
+run can prove it measured the same inputs with the same stack. The session
+file is rewritten after every model, so a crash in a slow model keeps the
+runs that finished.
 
 ## The fine-tuned checkpoint under the v3 stack (measured, 2026-11-27)
 
@@ -168,11 +272,12 @@ engine runs beam 5 — an apparent gap worth measuring rather than
 assuming. On this fixture, with the same `small` model and the product
 protocol, beam search moves nothing: **beam 1 (greedy) 70.0% WER, beam 2
 71.2%, beam 5 70.0%** (legacy joined-text aggregation) (v2 normalization, VAD on, drift guard). The repo's
-own sweep harness agrees under its v1-style normalization:
+own sweep harness agreed under the v1-style normalization it used then:
 
     python benchmarks/tune_decode.py --models small --beams 1 5
 
-measures 79.3% for both beam widths. Greedy stays the demo's decode: it
+measured 79.3% for both beam widths (since 1.13 the sweep scores with
+`scoring.py`, so its figures follow normalization v3). Greedy stays the demo's decode: it
 matches beam-5 accuracy at ~10–15% less wall time, which on a 2-core
 browser tab is the difference visitors feel. If a future fixture ever
 shows a gap, wiring `num_beams` into `space/worker.js` is a one-line
@@ -283,11 +388,12 @@ in [results/results.json](results/results.json).
 
 ## Regression baseline (v3)
 
-[results/baseline.json](results/baseline.json) records the v3 numbers for
-`small`, `medium` and `large-v3-turbo`; the weekly benchmark workflow runs
-all three against it with a +1.0-point tolerance. If you change the decode
-stack or the polish module, regenerate the baseline with the same command
-so the gate compares apples to apples:
+[results/baseline.json](results/baseline.json) records the numbers for
+`small`, `medium` and `large-v3-turbo` under normalization v3; the weekly
+benchmark workflow runs all three against it with a +2.0-point tolerance.
+If you change the decode stack or the polish module, regenerate the
+baseline with the same command so the gate compares apples to apples
+(a change of the scoring alone only needs `rescore.py`):
 
     python benchmarks/benchmark_wer.py --models small medium large-v3-turbo
 
@@ -405,8 +511,14 @@ The runner captured the displayed transcript after each real worker reply.
 The Persian default made fewer edits on 36 clips and more on one.
 Neither model returned an empty transcript. These are normalized **word**
 errors, not punctuation scores or a measure of accuracy on noisy meetings.
-Upstream training overlap is unknown. The server table uses a different
-decoder and normalization; this is not a head-to-head comparison with it.
+The Persian checkpoint's training data is not published, so the
+[overlap check](#training-data-overlap-since-113) cannot rule out that it
+saw fixture sentences. On the 14 clips held out from the public Common
+Voice training splits it scores **27.7%** (95% CI 17.3–39.7) against 81.2%
+(66.0–101.1) for multilingual small, a paired −53.5 points (−71.0 to
+−35.6); on the other 23 clips, 14.6% against 70.1%. Quote the held-out
+figure. The server table uses a different decoder and its own text
+normalization; this is not a head-to-head comparison with it.
 
 [All references and both model outputs](results/browser-live-37.json) ·
 [Listen and compare each clip](https://abolfazlrwm.github.io/sokhan/listen/) ·

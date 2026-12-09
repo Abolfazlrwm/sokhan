@@ -98,20 +98,19 @@ plus the highest-value experiments:
   ~2 h on a free T4) is the single highest-value experiment left in the
   training kit. After it: re-benchmark, update the model card, publish
   the new checkpoint — then the 500-clip run becomes the ablation row
-- [ ] **Fine-tuned checkpoint in the browser.** The pipeline is ready and
-  rehearsed: notebook cell 11 now publishes the merged weights AND the
-  ONNX export (`training/export_web_onnx.py --merged --push`) in one
-  run — the next free-GPU session produces the `-web` repo
-  transformers.js loads. The demo is already wired for it: on every
-  visit it probes the Hub for that repo and, the moment it exists, adds
-  it to the model picker on its own and makes it the default on
-  non-WebGPU browsers — zero code change after the publish. Measured
-  incentive: under the v3 decode stack the fine-tune runs 3.7 WER points
-  ahead of the untuned small the demo falls back to (68.8% vs 72.5%,
-  benchmarks/README.md). In the meantime the demo already auto-selects
-  `large-v3-turbo` on WebGPU browsers — the best-measured engine (36.5%
-  WER on the 37-clip fixture, significantly ahead of medium) — so the
-  accuracy jump shipped without the fine-tune
+- [x] ~~**Fine-tuned checkpoint in the browser.**~~ Superseded: the demo's
+  CPU default became a Persian-tuned base checkpoint (1.8), measured live
+  at 19.6% WER on the 37 clips and 27.7% on the 14 held out from public
+  Common Voice training splits, far ahead of the small fine-tune (68.8%
+  on 12 clips). If the `-web` export is ever published, the demo offers
+  it as an option without changing the default
+- [ ] **A Persian-tuned server engine.** On the 14 held-out clips the
+  CTranslate2 int8 conversion of `givia/whisper-large-v3-turbo-persian`
+  (v5) measured 22.0% WER against 37.0% for `large-v3-turbo`, a paired
+  −15.0 points (95 % CI −25.6 to −5.9) at the same size and speed
+  (benchmarks/README.md). Next: publish the conversion with
+  `training/convert_ct2.py` and its provenance, pin it, make it the
+  default
 - [x] Fixture extended from 12 to 37 verified clips (issue #29,
   2026-12-08): intervals halved, medium → turbo now significant
 - [ ] Grow the fixture toward ~200 clips stratified by age/gender and

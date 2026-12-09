@@ -1,6 +1,6 @@
 """WER regression gate for the benchmark fixture.
 
-Deliberately free of heavy imports (no jiwer / no faster-whisper) so CI and
+Deliberately free of heavy imports (no faster-whisper) so CI and
 tests can exercise the gate logic without downloading model weights.
 """
 

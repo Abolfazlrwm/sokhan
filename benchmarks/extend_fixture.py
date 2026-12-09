@@ -45,10 +45,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-import jiwer  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
-from sokhan.core.fa_polish import polish_transcript  # noqa: E402
-from sokhan.core.persian import normalize_persian  # noqa: E402
+from scoring import edit_counts, normalize_for_wer  # noqa: E402
 from sokhan.core.transcribe import looks_like_wrong_language  # noqa: E402
 
 MIRROR = "pymmdrza/Common-Voice-Speech-26.0-Persian-Clean"
@@ -59,12 +57,6 @@ MANIFEST = DATA_DIR / "manifest.csv"
 # fixture's per-clip statistics stay comparable.
 MIN_SECONDS, MAX_SECONDS = 3.0, 8.0
 MIN_WORDS, MAX_WORDS = 3, 28
-
-
-def normalize_for_wer(text: str) -> str:
-    """Same pipeline as benchmark_wer.py: polish -> normalize -> collapse."""
-    normalized = normalize_persian(polish_transcript(text))
-    return " ".join(normalized.split())
 
 
 def existing_references() -> set[str]:
@@ -237,7 +229,10 @@ def main() -> int:
             engine_a, engine_b = args.engines
             a_norm = normalize_for_wer(transcripts[engine_a])
             b_norm = normalize_for_wer(transcripts[engine_b])
-            agreement = jiwer.wer(a_norm, b_norm) if a_norm and b_norm else 1.0
+            # WER of engine b against engine a, under the benchmark's own rules.
+            agreement = (
+                edit_counts(a_norm, b_norm)[0] / len(a_norm.split()) if a_norm and b_norm else 1.0
+            )
             keep = "yes" if agreement <= args.max_agreement else "review"
             kept += keep == "yes"
             writer.writerow(

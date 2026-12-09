@@ -11,9 +11,9 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2dd4bf)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Abolfazlrwm/sokhan/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Abolfazlrwm/sokhan)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
-[![WER 36.5% on 37 Persian clips](https://img.shields.io/badge/WER-36.5%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
+[![WER 31.6% on 37 Persian clips](https://img.shields.io/badge/WER-31.6%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
 
-**نتیجهٔ دموی عمومی در مرورگر:** روی ۳۷ کلیپ کوتاه فارسی، مدل پیش‌فرض فارسی در ۲۶۵ واژهٔ مرجع ۵۲ خطا داشت (**۱۹٫۶٪ خطای واژه‌ای**). مدل چندزبانهٔ `small` روی همان دستگاه ۱۹۷ خطا داشت (**۷۴٫۳٪**). عدد **۳۶٫۵٪** در نشان بالای صفحه مربوط به آزمون جداگانهٔ **نسخهٔ سرور** است. [صدا را کنار مرجع و خروجی هر دو مدل مقایسه کن](https://abolfazlrwm.github.io/sokhan/listen/) یا [دادهٔ خام را ببین](benchmarks/results/browser-live-37.json).
+**نتیجهٔ دموی عمومی در مرورگر:** روی ۳۷ کلیپ کوتاه فارسی، مدل پیش‌فرض فارسی در ۲۶۵ واژهٔ مرجع ۵۲ خطا داشت (**۱۹٫۶٪ خطای واژه‌ای**). مدل چندزبانهٔ `small` روی همان دستگاه ۱۹۷ خطا داشت (**۷۴٫۳٪**). دادهٔ آموزشی مدل فارسی منتشر نشده است؛ روی ۱۴ کلیپی که جمله‌شان در هیچ‌یک از بخش‌های آموزشی عمومی Common Voice که بررسی کردیم نیست، خطایش ۲۷٫۷٪ در برابر ۸۱٫۲٪ است. عدد **۳۱٫۶٪** در نشان بالای صفحه مربوط به آزمون جداگانهٔ **نسخهٔ سرور** است. [صدا را کنار مرجع و خروجی هر دو مدل مقایسه کن](https://abolfazlrwm.github.io/sokhan/listen/) یا [دادهٔ خام را ببین](benchmarks/results/browser-live-37.json).
 
 ### صدا را بشنو، متن را مقایسه کن
 
