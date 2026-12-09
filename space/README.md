@@ -51,9 +51,11 @@ It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
 and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU.
-The 36.5% WER belongs to the self-hosted **faster-whisper** turbo run, not
+The 31.6% WER belongs to the self-hosted **faster-whisper** turbo run, not
 to the WebGPU export. On the same 37 clips in the **live CPU browser demo**,
-the Persian default measured 19.6% WER versus 74.3% for multilingual small.
+the Persian default measured 19.6% WER versus 74.3% for multilingual small;
+on the 14 clips held out from the public Common Voice training splits,
+27.7% versus 81.2% (its own training data is not published).
 [Inspect both browser transcripts for every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
 The **fine-tuned** browser build
 (`Abol0pati/whisper-small-fa-sokhan-web`, WER 68.8% vs 72.5% untuned small

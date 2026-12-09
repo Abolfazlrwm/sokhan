@@ -11,9 +11,9 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2dd4bf)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Abolfazlrwm/sokhan/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Abolfazlrwm/sokhan)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
-[![WER 36.5% on 37 Persian clips](https://img.shields.io/badge/WER-36.5%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
+[![WER 31.6% on 37 Persian clips](https://img.shields.io/badge/WER-31.6%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
 
-**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. The **36.5%** badge is the separate **server** benchmark. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
+**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. Its training data is not published: on the 14 clips whose sentences appear in no public Common Voice training split we checked, it scores 27.7% against 81.2%. The **31.6%** badge is the separate **server** benchmark. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
 
 ### Hear the input, read the result
 

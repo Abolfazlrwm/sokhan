@@ -31,8 +31,8 @@ const SAMPLES = [
   },
 ];
 
-// Best-accuracy engine (measured 40.0% WER on the Persian server fixture vs
-// 72.5% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
+// Best-accuracy engine (measured 31.6% WER on the 37-clip Persian server
+// fixture vs 65.0% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
 // Persian-tuned base is the CPU default. The user's manual pick is
 // remembered, but only ever restored when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";

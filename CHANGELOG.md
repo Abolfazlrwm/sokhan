@@ -5,14 +5,54 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Changed
+
+- **Benchmark scoring v3: punctuation is no longer a word error.** Up to v2
+  `هست؟` against a reference `هست` counted as a substituted word: 13 of
+  turbo's 96 word edits on the 37-clip session were punctuation only, a
+  model that punctuates was penalised wherever the crowd-sourced reference
+  did not, and the server numbers could not be set beside the browser
+  benchmark, which already ignored punctuation. `benchmarks/scoring.py`
+  now owns normalization and edit counts for every benchmark tool (no
+  jiwer dependency; the tests replay the jiwer counts of every stored
+  session). Re-scored exactly from the stored transcripts with the new
+  `rescore.py`: small 66.9% → 65.0%, medium 49.8% → 44.9%,
+  large-v3-turbo 36.5% → **31.6%** WER (CER 10.3% → 8.8%); the
+  regression baseline follows, and sessions keep the old figure as
+  `wer_with_punctuation`.
+
 ### Added
 
+- **Training-overlap audit** (`benchmarks/overlap.py`, reports in
+  `benchmarks/results/overlap/`): which fixture sentences a training
+  corpus contains, read from its text column only. Sokhan's own training
+  mirror holds none of them; another public split of Common Voice 26.0
+  holds 23 of the 37 in train/validation, so a model trained on it is
+  scored on the 14 held-out clips only (`stats.py --overlap --trained-on`).
+- **Persian fine-tunes, measured honestly.** On the 14 held-out clips a
+  CTranslate2 int8 conversion of `givia/whisper-large-v3-turbo-persian`
+  (v5) measured **22.0% WER against 37.0%** for `large-v3-turbo`, a paired
+  −15.0 points (95 % CI −25.6 to −5.9) at the same size and speed. Its
+  9.9% on all 37 clips is not quoted as a result: on the 23 sentences it
+  trained on it scores 2.5%. The browser demo's Persian model scores 27.7%
+  against 81.2% for multilingual small on the held-out clips.
+- `training/convert_ct2.py`: a pinned, repeatable conversion of a
+  transformers Whisper checkpoint to CTranslate2, with `conversion.json`
+  (source commit, SHA-256 of every input and output file, library
+  versions) and an optional model card; two conversions of the same
+  checkpoint produced byte-identical weights. The conversion toolchain is
+  hash-locked in `training/requirements-convert.txt`.
+- Benchmark runs accept `org/name@<commit>` to pin third-party weights,
+  record the commit each run loaded, and save the session after every
+  model so a crash in a slow model keeps the finished runs.
 - A Persian listening gallery for the live browser benchmark: play all 37 public clips,
   compare both recorded transcripts with the reference, filter for errors or counterexamples,
   and share a link to a specific recording. It can also be built for an offline presentation.
 
 ### Fixed
 
+- The benchmark README stated a +1.0-point tolerance for the weekly
+  regression gate; the workflow has always allowed +2.0.
 - The browser demo no longer offers to copy or download its “no text detected”
   message as a transcript. SRT timestamps now carry rounded milliseconds into
   the next second, minute or hour instead of emitting an invalid `,1000` field.
