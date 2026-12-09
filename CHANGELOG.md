@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   API with its UTC offset (job, archive, quota and plan responses, the data
   export and webhook payloads), and the dashboard reads an offset-less
   timestamp from an older API as UTC. An end-to-end test runs in the
-  Asia/Tehran time zone.
+  Asia/Tehran time zone. API responses use `Z`, as PostgreSQL deployments
+  already did; Python 3.10 clients parsing them with `datetime.fromisoformat`
+  should replace a trailing `Z` with `+00:00` first.
 - Recording lengths are shown to the second (`1:46`, not "2 minutes") in
   the archive and on the transcript page, and usage minutes on the account
   and upload pages with one decimal instead of two.

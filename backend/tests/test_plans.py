@@ -306,7 +306,11 @@ def test_admin_renewal_stacks_on_remaining_time(client, seeded_user, admin_heade
 
     from datetime import datetime
 
-    gap = datetime.fromisoformat(second) - datetime.fromisoformat(first)
+    # Both carry a UTC offset ("...Z"); Python 3.10's fromisoformat needs +00:00.
+    def parse(value: str) -> datetime:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    gap = parse(second) - parse(first)
     assert abs(gap.total_seconds() - 20 * 86400) < 5
 
 
