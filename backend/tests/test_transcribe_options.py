@@ -157,3 +157,71 @@ def test_script_ratio_measures_target_block_share():
     assert script_ratio("hello", fa_blocks) == 0.0
     assert 0.0 < script_ratio("سلام hello", fa_blocks) < 1.0
     assert script_ratio("123 !!!", fa_blocks) == 1.0  # no letters: not drift evidence
+
+
+class _RecordingWhisperModel:
+    """Stands in for faster_whisper.WhisperModel and records its arguments."""
+
+    calls: list[tuple[str, dict]] = []
+
+    def __init__(self, model_size_or_path, **kwargs):  # noqa: ANN001, ANN003
+        type(self).calls.append((model_size_or_path, kwargs))
+
+
+def _loaded_with(monkeypatch, env: dict[str, str], **engine_kwargs) -> tuple[str, dict]:
+    import faster_whisper
+    from sokhan.config import get_settings
+
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(faster_whisper, "WhisperModel", _RecordingWhisperModel)
+    _RecordingWhisperModel.calls = []
+    get_settings.cache_clear()
+    try:
+        FasterWhisperTranscriber(**engine_kwargs)._load()
+    finally:
+        get_settings.cache_clear()
+    assert len(_RecordingWhisperModel.calls) == 1
+    return _RecordingWhisperModel.calls[0]
+
+
+def test_unpinned_model_loads_its_main_branch(monkeypatch):
+    monkeypatch.delenv("WHISPER_MODEL_REVISION", raising=False)
+    model, kwargs = _loaded_with(monkeypatch, {"WHISPER_MODEL_SIZE": "medium"})
+    assert model == "medium"
+    assert "revision" not in kwargs  # also keeps older faster-whisper releases working
+    assert kwargs["compute_type"] == "int8"
+
+
+def test_configured_revision_is_passed_to_faster_whisper(monkeypatch):
+    model, kwargs = _loaded_with(
+        monkeypatch,
+        {"WHISPER_MODEL_SIZE": "org/persian-ct2", "WHISPER_MODEL_REVISION": "a" * 40},
+    )
+    assert model == "org/persian-ct2"
+    assert kwargs["revision"] == "a" * 40
+
+
+def test_pinned_repositories_load_their_pinned_commit(monkeypatch):
+    from sokhan.core import transcribe
+
+    monkeypatch.setitem(transcribe.PINNED_MODEL_REVISIONS, "org/pinned-ct2", "b" * 40)
+    monkeypatch.delenv("WHISPER_MODEL_REVISION", raising=False)
+    _, kwargs = _loaded_with(monkeypatch, {"WHISPER_MODEL_SIZE": "org/pinned-ct2"})
+    assert kwargs["revision"] == "b" * 40
+    # An explicit WHISPER_MODEL_REVISION still wins over the built-in pin.
+    _, kwargs = _loaded_with(
+        monkeypatch,
+        {"WHISPER_MODEL_SIZE": "org/pinned-ct2", "WHISPER_MODEL_REVISION": "v2"},
+    )
+    assert kwargs["revision"] == "v2"
+
+
+def test_revision_of_the_configured_model_is_not_inherited_by_another(monkeypatch):
+    model, kwargs = _loaded_with(
+        monkeypatch,
+        {"WHISPER_MODEL_SIZE": "org/persian-ct2", "WHISPER_MODEL_REVISION": "c" * 40},
+        model_size="small",
+    )
+    assert model == "small"
+    assert "revision" not in kwargs

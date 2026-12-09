@@ -25,10 +25,10 @@ class Settings(BaseSettings):
     auto_migrate: bool = True
 
     # Whisper
-    # Accuracy-first default: `large-v3-turbo` measured 40.0% WER on the
-    # Persian fixture vs 50.0% for `medium` and 72.5% for `small` (CPU
-    # int8, beam 5, VAD on, no prompt; benchmarks/benchmark_wer.py) at the
-    # same memory class as medium. Note that `large-v3` measured even
+    # Accuracy-first default: `large-v3-turbo` measured 31.6% WER on the
+    # 37-clip Persian fixture vs 44.9% for `medium` and 65.0% for `small`
+    # (CPU int8, beam 5, VAD on, no prompt, punctuation not scored;
+    # benchmarks/README.md) at the same memory class as medium. Note that `large-v3` measured even
     # better in the past but needs >3.4 GB RAM just to load, which rules
     # out small VPS boxes; turbo stays the default.
     # Speed profiles: WHISPER_MODEL_SIZE=medium (balanced) or
@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     # 68.8% WER vs 72.5% untuned small, within the fixture's noise; see
     # benchmarks/README.md).
     whisper_model_size: str = "large-v3-turbo"
+    # Hub commit (or tag) WHISPER_MODEL_SIZE is loaded at. Pin third-party
+    # repositories: an upstream push can then never change the weights a
+    # deployment serves. Empty: the commit in PINNED_MODEL_REVISIONS for a
+    # known repository, else the repository's current main branch.
+    whisper_model_revision: str = ""
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     # Decoding knobs: beam width, an optional domain lexicon whispered to
