@@ -110,6 +110,7 @@
     "statusCompleted": "Ready",
     "statusFailed": "Failed",
     "progressLabel": "Processing progress",
+    "durationLabel": "Length",
     "percent": "{value}%",
     "preparing": "Getting ready…",
     "emptyTitle": "No transcriptions yet",

@@ -26,7 +26,8 @@ export default function NewJobPage() {
   const te = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
-  const nf = new Intl.NumberFormat(locale);
+  // Minutes of usage are fractional (1.77...): one decimal is enough to read.
+  const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
   const [file, setFile] = useState<File | null>(null);
   const [language, setLanguage] = useState("fa");

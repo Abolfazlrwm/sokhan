@@ -14,6 +14,7 @@ import {
   type JobDetail,
   type TranscriptFormat,
 } from "@/lib/api";
+import { formatClockDuration, formatDateTime } from "@/lib/format";
 import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
@@ -37,26 +38,6 @@ function formatTimestamp(seconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function formatSeconds(total: number, locale: string): string {
-  const minutes = Math.round(total / 60);
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: "minute",
-    unitDisplay: "long",
-  }).format(Math.max(1, minutes));
-}
-
-function formatDate(iso: string | null, locale: string): string {
-  if (!iso) return "—";
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return "—";
-  }
-}
 
 function formatTimestampLabel(format: TranscriptFormat, t: (key: string) => string): string {
   if (format === "txt") return t("downloadTxt");
@@ -269,9 +250,9 @@ export default function JobDetailPage() {
             <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
                 <dt className="text-xs text-stone-500">{t("metaDuration")}</dt>
-                <dd className="mt-1 font-bold text-stone-800">
+                <dd dir="ltr" className="mt-1 font-bold tabular-nums text-stone-800 rtl:text-right">
                   {job.duration_seconds > 0
-                    ? formatSeconds(job.duration_seconds, locale)
+                    ? formatClockDuration(job.duration_seconds, locale)
                     : "—"}
                 </dd>
               </div>
@@ -282,13 +263,13 @@ export default function JobDetailPage() {
               <div>
                 <dt className="text-xs text-stone-500">{t("metaCreated")}</dt>
                 <dd className="mt-1 font-bold text-stone-800">
-                  {formatDate(job.created_at, locale)}
+                  {formatDateTime(job.created_at, locale)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-stone-500">{t("metaCompleted")}</dt>
                 <dd className="mt-1 font-bold text-stone-800">
-                  {formatDate(job.completed_at, locale)}
+                  {formatDateTime(job.completed_at, locale)}
                 </dd>
               </div>
             </dl>
