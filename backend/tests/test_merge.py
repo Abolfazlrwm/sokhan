@@ -93,3 +93,27 @@ def test_timeline_order_is_decided_after_clamping():
         total_duration=2.0,
     )
     assert [(segment.start, segment.end) for segment in merged] == [(0.0, 1.0), (0.0, 2.0)]
+
+
+def test_boundary_duplicate_is_dropped_when_the_last_timestamp_overshoots_its_window():
+    # Found on a 94-second recording with both turbo engines: the previous
+    # window's last segment ended at 30.01 s of a 30-second window, which
+    # pushed the duplicate check past the next chunk's first segment, and
+    # the phrase heard twice in the overlap was transcribed twice.
+    left = Segment(26.70, 30.01, "ما بنزین تمام کردیم.", avg_logprob=-0.13)
+    duplicate = Segment(0.0, 1.64, "تا بنزین تمام کرده‌ایم.", avg_logprob=-0.12)
+    tail = Segment(2.76, 5.60, "چیزی که می‌خواهم", avg_logprob=-0.12)
+    merged = merge_chunks([[left], [duplicate, tail]], [58.0, 87.0], overlap_seconds=1.0)
+
+    texts = [segment.text for segment in merged]
+    assert sum("بنزین" in text for text in texts) == 1
+    assert texts[-1] == "چیزی که می‌خواهم"
+    assert merged[-1].start == 89.76
+
+
+def test_previous_segment_that_ends_before_the_overlap_is_never_a_duplicate():
+    left = Segment(20.0, 28.5, "متن آزمایشی طولانی برای تست", avg_logprob=-0.2)
+    same_words = Segment(0.1, 1.5, "متن آزمایشی طولانی برای تست", avg_logprob=-0.1)
+    merged = merge_chunks([[left], [same_words]], [0.0, 29.0], overlap_seconds=1.0)
+
+    assert len(merged) == 2  # the speaker really said it twice
