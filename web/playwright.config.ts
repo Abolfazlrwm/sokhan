@@ -5,8 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 // dashboard with API_PROXY_TARGET pointing at the E2E API first:
 //   API_PROXY_TARGET=http://127.0.0.1:8765 npm run build && npm run e2e
 // Locally the installed Microsoft Edge is used; CI installs Chromium.
-const API_PORT = 8765;
-const WEB_PORT = 3100;
+// E2E_API_PORT / E2E_WEB_PORT move the servers when the defaults are taken
+// (build with API_PROXY_TARGET pointing at the same API port).
+const API_PORT = Number(process.env.E2E_API_PORT || 8765);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT || 3100);
 const python = process.env.E2E_PYTHON || "python";
 const local = !process.env.CI;
 
