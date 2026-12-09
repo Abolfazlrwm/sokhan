@@ -13,7 +13,7 @@
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10%E2%80%933.12-3776ab)](backend/pyproject.toml)
 [![WER 36.5% on 37 Persian clips](https://img.shields.io/badge/WER-36.5%25%20on%2037%20clips-0f766e)](benchmarks/README.md)
 
-**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. The **36.5%** badge is the separate **server** benchmark. [Compare every browser transcript with its reference](benchmarks/results/browser-live-37.json).
+**Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. The **36.5%** badge is the separate **server** benchmark. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
 
 ### Hear the input, read the result
 

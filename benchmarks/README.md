@@ -409,7 +409,13 @@ Upstream training overlap is unknown. The server table uses a different
 decoder and normalization; this is not a head-to-head comparison with it.
 
 [All references and both model outputs](results/browser-live-37.json) ·
+[Listen and compare each clip](https://abolfazlrwm.github.io/sokhan/listen/) ·
 [GitHub Actions run](https://github.com/Abolfazlrwm/sokhan/actions/runs/48157323078).
+
+For an offline presentation, run `python benchmarks/listening_report.py benchmarks/listen.html`
+from the checkout and open the generated page. It uses the WAVs under `benchmarks/data/`;
+no web server, model download or API token is needed. The build verifies the fixture
+fingerprint and pairs rows by recording, not by array position.
 
 ### Earlier 12-clip comparison
 
