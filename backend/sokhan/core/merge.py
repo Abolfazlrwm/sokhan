@@ -38,21 +38,26 @@ def _texts_similar(left: str, right: str) -> bool:
 
 
 def _drop_boundary_duplicate(
-    merged: list[Segment], incoming: list[Segment], overlap_seconds: float
+    merged: list[Segment], incoming: list[Segment], overlap_seconds: float, chunk_start: float
 ) -> list[Segment]:
     """Drop a duplicated first segment of a chunk when it repeats merged text.
 
     `merged` holds all confirmed segments; `incoming` is the next chunk's
-    offset segments. If the incoming chunk starts inside the overlap window
-    and says roughly the same thing as the last confirmed segment, keep the
-    higher-confidence variant and return the remainder to append.
+    offset segments and `chunk_start` its file-global start. If the incoming
+    chunk's first segment starts while the last confirmed segment is still
+    running, and both say roughly the same thing, keep the higher-confidence
+    variant and return the remainder to append.
+
+    The window opens at the chunk start, not one overlap before the last
+    segment's end: Whisper's final timestamp can overshoot its 30-second
+    window by a few hundredths of a second, and that overshoot used to push
+    the window past a re-heard phrase starting exactly at the boundary.
     """
     if not merged or not incoming or overlap_seconds <= 0:
         return incoming
     boundary = merged[-1].end
-    window_start = boundary - overlap_seconds
     first = incoming[0]
-    if not (window_start <= first.start < boundary):
+    if not (chunk_start <= first.start < boundary):
         return incoming
     # Whisper may segment the same seam differently: the last two or more
     # words of one window reappear at the beginning of the next, followed by
@@ -99,7 +104,7 @@ def merge_chunks(
     merged: list[Segment] = []
     for segments, start in zip(chunk_segments, chunk_starts, strict=True):
         shifted = offset_segments(segments, start)
-        shifted = _drop_boundary_duplicate(merged, shifted, overlap_seconds)
+        shifted = _drop_boundary_duplicate(merged, shifted, overlap_seconds, start)
         merged.extend(shifted)
 
     result: list[Segment] = []

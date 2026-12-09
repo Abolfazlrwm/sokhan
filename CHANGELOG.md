@@ -56,6 +56,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - The browser demo no longer offers to copy or download its “no text detected”
   message as a transcript. SRT timestamps now carry rounded milliseconds into
   the next second, minute or hour instead of emitting an invalid `,1000` field.
+- A phrase spoken in the one-second overlap between two 30-second windows
+  could appear twice in the transcript. The duplicate check was anchored on
+  the end of the previous segment, which Whisper can place a few hundredths
+  of a second past its window, so a re-heard phrase starting exactly at the
+  boundary slipped through. It is now anchored on the chunk boundary;
+  reproduced on a 94-second recording with two different engines.
 
 ## [1.12.1] - 2026-12-08
 
