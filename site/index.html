@@ -45,8 +45,8 @@
       <p class="hero-fa">
         سخن یک کیت کامل تبدیل گفتار به متن است: سرویس FastAPI با موتور
         faster-whisper، صف پردازش Celery، داشبورد وب فارسی‌محور (راست‌به‌چپ)
-        و ربات تلگرام. صدای فارسی بدهید، متن و خلاصه بگیرید — بدون هیچ
-        سرویس ابری و بدون قیمتِ هر دقیقه.
+        و ربات تلگرام. رونویسی روی سرور خودتان انجام می‌شود. خلاصه‌سازی اختیاری است؛
+        اگر آن را فعال کنید، متن به سرویس مدل زبانی‌ای که تنظیم کرده‌اید فرستاده می‌شود.
       </p>
       <p class="hero-en" dir="ltr">
         Persian-first speech-to-text toolkit — self-hosted, measured, free for noncommercial use.
@@ -192,15 +192,18 @@
   <section id="quickstart" class="section alt">
     <div class="container">
       <p class="sec-en" dir="ltr">Quickstart</p>
-      <h2>سه دستور تا یک نصبِ کامل</h2>
+      <h2>راه‌اندازی روی سرور خودتان</h2>
       <div class="code" dir="ltr">
 <pre><span class="c"># clone + run (API, worker, redis, postgres, dashboard)</span>
 git clone https://github.com/Abolfazlrwm/sokhan.git
 cd sokhan
+cp .env.example deploy/.env
+<span class="c"># Set POSTGRES_PASSWORD in deploy/.env to a long random password before starting.</span>
 docker compose -f deploy/docker-compose.yml up -d --build
 
-<span class="c"># or skip the build entirely — prebuilt images on GHCR</span>
-docker pull ghcr.io/abolfazlrwm/sokhan-api:latest</pre>
+<span class="c"># alternative after configuring deploy/.env: use the published images</span>
+docker compose -f deploy/docker-compose.yml pull
+docker compose -f deploy/docker-compose.yml up -d --no-build</pre>
       </div>
       <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستنداتِ تعاملی: <code dir="ltr">localhost:8000/docs</code> — Whisper روی CPU اجرا می‌شود؛ GPU لازم نیست.</p>
 
