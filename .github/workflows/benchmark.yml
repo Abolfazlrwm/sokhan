@@ -32,10 +32,14 @@ jobs:
           python -m pip install --require-hashes -r backend/requirements.txt
           python -m pip install -r benchmarks/requirements.txt
 
+      # The default engine is gated at the commit it is pinned to; its
+      # full-fixture WER is inflated by training overlap, but a regression
+      # gate only compares it with itself.
       - name: Run the fixture benchmark with the regression gate
         run: |
           python benchmarks/benchmark_wer.py \
             --models small medium large-v3-turbo \
+              Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe \
             --baseline benchmarks/results/baseline.json \
             --max-regression 2.0 \
             --archive

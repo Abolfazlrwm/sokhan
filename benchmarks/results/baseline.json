@@ -1,6 +1,6 @@
 {
   "dataset": "Mozilla Common Voice (fa) — Sokhan 37-clip fixture (CC-0; 12 original + 25 held-out test-split clips verified by listening, issue #29)",
-  "measured": "v3 stack (no initial prompt, VAD filter on, language-drift guard), CPU int8 decoding, beam_size=5; benchmarks/benchmark_wer.py on 2026-12-08, scored with normalization v3 (fa_polish + normalize_persian on both sides, punctuation not scored) by benchmarks/rescore.py",
+  "measured": "v3 stack (no initial prompt, VAD filter on, language-drift guard), CPU int8 decoding, beam_size=5; small/medium/large-v3-turbo decoded on 2026-12-08 and re-scored by benchmarks/rescore.py, the pinned default engine decoded on 2026-12-09; normalization v3 (fa_polish + normalize_persian on both sides, punctuation not scored). The default engine trained on 23 fixture sentences: its value here guards regressions only, it is not an accuracy claim (benchmarks/README.md)",
   "models": {
     "small": {
       "wer": 0.6502,
@@ -25,6 +25,14 @@
         0.3828
       ],
       "cer": 0.0877
+    },
+    "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe": {
+      "wer": 0.0989,
+      "wer_ci95": [
+        0.0549,
+        0.1466
+      ],
+      "cer": 0.0252
     }
   },
   "aggregation": "per-utterance corpus rate (summed edits / total reference words); from the archived 2026-12-08 session",

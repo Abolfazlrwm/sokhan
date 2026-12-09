@@ -81,8 +81,10 @@ MODEL_PARAMS = {
     # Sokhan fine-tuned checkpoints published on the Hub
     "Abol0pati/whisper-tiny-fa-sokhan": "39 M",
     "Abol0pati/whisper-small-fa-sokhan": "244 M",
-    # Third-party Persian fine-tune (givia/whisper-large-v3-turbo-persian,
-    # CTranslate2 int8 conversion); see benchmarks/README.md before quoting it
+    # Persian fine-tunes of large-v3-turbo (givia v5 converted by Sokhan,
+    # the default engine; givia v3 converted by a third party). They trained
+    # on fixture sentences: quote their held-out WER (benchmarks/README.md)
+    "Abol0pati/whisper-large-v3-turbo-persian-ct2": "809 M",
     "MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8": "809 M",
 }
 
