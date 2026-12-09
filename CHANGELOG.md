@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-10
+
+A Persian speech engine by default, chosen by a benchmark that no longer
+counts punctuation as a word error and no longer trusts a model on
+sentences it trained on. No database migration; the default engine is a
+new ~820 MB download on the first job (see Changed).
+
 ### Changed
 
 - **The default server engine is now a Persian fine-tune of
