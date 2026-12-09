@@ -72,8 +72,8 @@
   <section class="stats">
     <div class="container stats-grid">
       <div class="stat">
-        <div class="stat-num">36.5٪</div>
-        <div class="stat-label">خطای واژه‌ای موتور پیش‌فرض سرور <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 66.9٪)</small></div>
+        <div class="stat-num">31.6٪</div>
+        <div class="stat-label">خطای واژه‌ای موتور پیش‌فرض سرور <small>(large-v3-turbo، ۳۷ کلیپ؛ small: 65.0٪)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">4.1×</div>
@@ -164,8 +164,8 @@
       <p class="lead">
         ۳۷ کلیپ واقعی Common Voice (فارسی) — ۱۶۹.۴ ثانیه صدا با مرجعِ تأییدشده با
         گوش دادن، همگی در یک نشست و با همان نسخه‌های کتابخانه اندازه‌گیری شده‌اند؛
-        کلیپ‌ها و مرجع‌ها داخل ریپازیتوری هستند و هر کسی می‌تواند دقیقاً همان
-        ارزیابی را دوباره اجرا کند.
+        علائم نگارشی خطای واژه حساب نمی‌شوند. کلیپ‌ها و مرجع‌ها داخل ریپازیتوری
+        هستند و هر کسی می‌تواند دقیقاً همان ارزیابی را دوباره اجرا کند.
       </p>
       <div class="table-wrap">
         <table>
@@ -173,14 +173,14 @@
             <tr><th>مدل</th><th>پارامتر</th><th>WER</th><th>CER</th></tr>
           </thead>
           <tbody>
-            <tr><td>small</td><td>244M</td><td>66.9٪</td><td>23.5٪</td></tr>
-            <tr><td>medium</td><td>769M</td><td>49.8٪</td><td>14.7٪</td></tr>
-            <tr class="best"><td><strong>large-v3-turbo (پیش‌فرض)</strong></td><td>809M</td><td><strong>36.5٪</strong></td><td><strong>10.3٪</strong></td></tr>
+            <tr><td>small</td><td>244M</td><td>65.0٪</td><td>22.6٪</td></tr>
+            <tr><td>medium</td><td>769M</td><td>44.9٪</td><td>13.3٪</td></tr>
+            <tr class="best"><td><strong>large-v3-turbo (پیش‌فرض)</strong></td><td>809M</td><td><strong>31.6٪</strong></td><td><strong>8.8٪</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p class="fineprint">
-        صادقانه: بازهٔ اطمینان ۹۵٪ موتور پیش‌فرض 30.3 تا 43.2 است؛ اختلاف هر
+        صادقانه: بازهٔ اطمینان ۹۵٪ موتور پیش‌فرض 25.3 تا 38.3 است؛ اختلاف هر
         مرحله (small ← medium ← large-v3-turbo) روی همین ۳۷ کلیپ معنادار است،
         ولی اختلاف‌های چندواحدی هنوز در محدودهٔ نویز است. روش کامل و خروجیِ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.

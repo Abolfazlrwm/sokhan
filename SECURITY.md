@@ -71,13 +71,24 @@ compatibility is not, on purpose:
 | Dashboard image (`web/Dockerfile`) | `npm ci` from `web/package-lock.json` (integrity hashes) |
 | CI PostgreSQL and E2E jobs | the image lock plus `backend/requirements-test.txt`, both `--require-hashes` |
 | Space sync (holds a write token) | `deploy/requirements-sync.txt`, `--require-hashes` |
+| Engine conversion and publish (holds a write token) | `training/requirements-convert.txt` (CPU-only torch), `--require-hashes` |
 | Weekly benchmark | the image lock by hash; the benchmark-only extras by range |
 | CI Python 3.10–3.12 matrix, training smoke test | ranges, deliberately: they exist to catch upstream breakage before Dependabot proposes it for the locks |
 | GitHub Actions and base images | pinned by commit SHA and digest |
 
-`make lock` regenerates the three lock files with uv; Dependabot keeps them
-current. OpenSSF Scorecard reports the deliberately unpinned installs; those
-alerts are dismissed with a reference to this section.
+`make lock` regenerates the lock files with uv; Dependabot keeps the image,
+test and sync locks current, while the fuzzing and conversion locks are
+re-pinned with `make lock` before they are used. OpenSSF Scorecard reports the
+deliberately unpinned installs; those alerts are dismissed with a reference
+to this section.
+
+Model weights are data the worker downloads at run time, so they are pinned
+too: `WHISPER_MODEL_REVISION` (or the commit Sokhan pins for an engine it
+recommends) fixes the Hub commit the worker loads, and the CTranslate2
+format faster-whisper reads is not pickle, so loading weights runs no code.
+Engines Sokhan converts itself are published by the *Publish engine*
+workflow with a `conversion.json` listing the source commit and the
+SHA-256 of every file, so the published weights can be rebuilt and compared.
 
 ## Verifying a release
 

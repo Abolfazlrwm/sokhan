@@ -2,8 +2,9 @@
 
 Runs the faster-whisper engine over a fixed set of real Persian clips
 (Mozilla Common Voice, fa, CC-0) with human-verified reference transcripts,
-and reports word/character error rates after the same Persian text
-normalization the product uses for search.
+and reports word/character error rates under the scoring rules in
+``scoring.py`` (normalization v3: orthographic polish, the product's
+Persian normalizer, punctuation ignored).
 
 The point of this script is reproducibility: every number printed here comes
 from a run you can repeat locally, on the same public clips. Nothing is
@@ -14,10 +15,11 @@ utterance - each clip is aligned on its own and the edits are summed over
 all clips, divided by the total reference words/characters (the NIST/sclite
 definition). Earlier releases aligned the concatenated transcripts, which
 let the aligner match words across clip boundaries and understated WER by
-1-2.5 points; that legacy figure is still recorded as ``wer_joined``. Every
-run also stores a 95 % bootstrap confidence interval (``wer_ci95``, see
-benchmarks/stats.py) and the provenance of its inputs (fixture hash,
-package versions, git commit).
+1-2.5 points; sessions up to 1.12 still carry that figure as ``wer_joined``.
+Every run also stores a 95 % bootstrap confidence interval (``wer_ci95``,
+see benchmarks/stats.py), the WER with punctuation still scored
+(``wer_with_punctuation``, normalization v2) and the provenance of its
+inputs (fixture hash, package versions, git commit, weights revision).
 
 Usage (from the repository root):
 
@@ -29,10 +31,14 @@ benchmark workflow runs):
     python benchmarks/benchmark_wer.py --models small \
         --baseline benchmarks/results/baseline.json --max-regression 1.0 --archive
 
+A model is a faster-whisper size name or a Hugging Face repo id; append
+``@<revision>`` (a commit hash) to pin third-party weights. Every run
+records the commit of the weights it actually loaded.
+
 Requirements: the backend package must be importable (``pip install -e
-"backend[dev]"``), plus ``jiwer`` (in benchmarks/requirements.txt) and the
-faster-whisper models themselves, which are downloaded automatically on
-first use (~75 MB for tiny, ~140 MB for base, ~460 MB for small).
+"backend[dev]"``), plus benchmarks/requirements.txt and the faster-whisper
+models themselves, which are downloaded automatically on first use (~75 MB
+for tiny, ~140 MB for base, ~460 MB for small).
 """
 
 from __future__ import annotations
@@ -52,12 +58,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-import jiwer  # noqa: E402
 import regression  # noqa: E402
+import scoring  # noqa: E402
 import stats  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
-from sokhan.core.fa_polish import polish_transcript  # noqa: E402
-from sokhan.core.persian import normalize_persian  # noqa: E402
+from faster_whisper.utils import download_model  # noqa: E402
 from sokhan.core.transcribe import looks_like_wrong_language  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -76,6 +81,9 @@ MODEL_PARAMS = {
     # Sokhan fine-tuned checkpoints published on the Hub
     "Abol0pati/whisper-tiny-fa-sokhan": "39 M",
     "Abol0pati/whisper-small-fa-sokhan": "244 M",
+    # Third-party Persian fine-tune (givia/whisper-large-v3-turbo-persian,
+    # CTranslate2 int8 conversion); see benchmarks/README.md before quoting it
+    "MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8": "809 M",
 }
 
 # v3 decode configuration: mirrors the product engine
@@ -104,21 +112,29 @@ def audio_duration(path: Path) -> float:
         return handle.getnframes() / handle.getframerate()
 
 
-def normalize_for_wer(text: str) -> str:
-    """v2: polish, then Sokhan's Persian normalizer, then collapse whitespace.
+def parse_model_spec(spec: str) -> tuple[str, str | None]:
+    """``"repo/id@revision"`` -> ``("repo/id", "revision")``; no ``@`` -> no pin."""
+    model_id, separator, revision = spec.partition("@")
+    if not model_id or (separator and not revision):
+        raise ValueError(f"invalid model spec {spec!r}: expected NAME or NAME@REVISION")
+    return model_id, revision or None
 
-    Both the reference and the hypothesis go through the exact same
-    pipeline, so normalization cannot favor either side. The polish step
-    (v2) repairs orthography only — ZWNJ placement, split imperatives,
-    Arabic look-alikes, digits — so aligning the two sides this way stays
-    fair while measuring what the product actually stores.
-    """
-    normalized = normalize_persian(polish_transcript(text))
-    return " ".join(normalized.split())
+
+def resolved_revision(model_path: str) -> str | None:
+    """Commit of a Hub snapshot directory (``.../snapshots/<commit>``), if it is one."""
+    path = Path(model_path)
+    return path.name if path.parent.name == "snapshots" else None
 
 
 def run_model(model_name: str, clips: list[dict], language: str) -> dict:
-    model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    model_id, revision = parse_model_spec(model_name)
+    # A local CTranslate2 directory is used as is; anything else is a size
+    # name or Hub repo id, downloaded (or found in the cache) at `revision`.
+    if Path(model_id).is_dir():
+        model_path = model_id
+    else:
+        model_path = download_model(model_id, revision=revision)
+    model = WhisperModel(model_path, device="cpu", compute_type="int8")
     per_clip: list[dict] = []
     wall_start = time.perf_counter()
 
@@ -144,39 +160,17 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
             )
             hypothesis = " ".join(segment.text for segment in retry).strip()
         hypothesis = hypothesis.strip()
-        reference = normalize_for_wer(clip["reference"])
-        hypothesis_normalized = normalize_for_wer(hypothesis)
-
-        ref_words = reference.split()
-        hyp_words = hypothesis_normalized.split()
-        word_edits, char_edits = edit_counts(reference, hypothesis_normalized)
-
-        per_clip.append(
-            {
-                "audio": clip["audio"],
-                "reference": reference,
-                "hypothesis": hypothesis_normalized,
-                "raw_hypothesis": hypothesis,
-                "wer": round(word_edits / len(ref_words), 4) if ref_words else 0.0,
-                "cer": round(char_edits / len(reference), 4) if reference else 0.0,
-                "errors": word_edits,
-                "char_errors": char_edits,
-                "ref_words": len(ref_words),
-                "ref_chars": len(reference),
-                "hyp_words": len(hyp_words),
-            }
-        )
+        scored = scoring.score_clip(clip["reference"], hypothesis)
+        per_clip.append({"audio": clip["audio"], "raw_hypothesis": hypothesis, **scored})
 
     wall_time = time.perf_counter() - wall_start
-    joined_ref = " ".join(c["reference"] for c in per_clip)
-    joined_hyp = " ".join(c["hypothesis"] for c in per_clip)
-    # Legacy figure only (cross-utterance alignment understates WER).
-    joined_wer = jiwer.wer(joined_ref, joined_hyp) if joined_hyp.strip() else 1.0
     ci_low, ci_high = stats.bootstrap_ci(per_clip)
+    with_punctuation = scoring.corpus_wer_with_punctuation(per_clip)
 
     return {
         "model": model_name,
-        "params": MODEL_PARAMS.get(model_name, "?"),
+        "model_revision": resolved_revision(model_path) or revision,
+        "params": MODEL_PARAMS.get(model_id, "?"),
         "compute_type": "int8",
         "language": language,
         "clips": len(per_clip),
@@ -185,23 +179,18 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
         "wer": round(stats.corpus_wer(per_clip), 4),
         "wer_ci95": [round(ci_low, 4), round(ci_high, 4)],
         "cer": round(stats.corpus_cer(per_clip), 4),
-        "wer_joined": round(joined_wer, 4),
+        "wer_with_punctuation": (
+            round(with_punctuation, 4) if with_punctuation is not None else None
+        ),
         "per_clip": per_clip,
     }
 
 
-def edit_counts(reference: str, hypothesis: str) -> tuple[int, int]:
-    """(word edits, character edits) of one utterance; empty output = all deleted."""
-    if not reference:
-        return 0, 0
-    if not hypothesis.strip():
-        return len(reference.split()), len(reference)
-    words = jiwer.process_words(reference, hypothesis)
-    chars = jiwer.process_characters(reference, hypothesis)
-    return (
-        words.substitutions + words.deletions + words.insertions,
-        chars.substitutions + chars.deletions + chars.insertions,
-    )
+def archive_label(spec: str) -> str:
+    """File-name-safe model label: ``org/name@abcdef0123456789`` -> ``org_name@abcdef012345``."""
+    model_id, revision = parse_model_spec(spec)
+    label = model_id.replace("/", "_")
+    return f"{label}@{revision[:12]}" if revision else label
 
 
 def dataset_paths(manifest: Path) -> tuple[Path, Path, bool]:
@@ -225,7 +214,7 @@ def provenance(clips: list[dict], manifest: Path = MANIFEST) -> dict:
         digest.update(clip["audio"].encode("utf-8"))
         digest.update(Path(clip["path"]).read_bytes())
     packages = {}
-    for name in ("faster-whisper", "ctranslate2", "jiwer", "av", "numpy"):
+    for name in ("faster-whisper", "ctranslate2", "av", "numpy"):
         try:
             packages[name] = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -278,7 +267,18 @@ def main() -> int:
         default=1.0,
         help="tolerated WER increase in percentage points before the gate fails (default: 1.0)",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="where to write the session (default: results.json next to the results)",
+    )
     args = parser.parse_args()
+    for spec in args.models:
+        try:
+            parse_model_spec(spec)
+        except ValueError as error:
+            parser.error(str(error))
 
     data_dir, results_dir, private = dataset_paths(args.manifest)
     if private and args.archive:
@@ -309,7 +309,7 @@ def main() -> int:
             else "Mozilla Common Voice (fa), clean subset, CC-0"
         ),
         "manifest": str(args.manifest) if private else "benchmarks/data/manifest.csv",
-        "normalization": "v2: polish + normalize_persian applied to both reference and hypothesis",
+        "normalization": scoring.NORMALIZATION,
         "aggregation": "per-utterance corpus rate: summed edits / total reference words",
         "decoding": "beam_size=5, VAD filter on, no initial prompt, "
         "language-drift guard (mirrors the product engine), CPU int8",
@@ -318,6 +318,7 @@ def main() -> int:
         "runs": [],
     }
 
+    out_path = args.output or results_dir / "results.json"
     for model_name in args.models:
         print(f"\n=== {model_name} ===", flush=True)
         run = run_model(model_name, clips, args.language)
@@ -326,20 +327,22 @@ def main() -> int:
         print(
             f"WER {run['wer'] * 100:.1f}% (95% CI {low * 100:.1f}-{high * 100:.1f})  |  "
             f"CER {run['cer'] * 100:.1f}%  |  "
-            f"wall {run['wall_time_seconds']}s for {run['audio_seconds']}s audio"
+            f"wall {run['wall_time_seconds']}s for {run['audio_seconds']}s audio",
+            flush=True,
         )
-
-    out_path = results_dir / "results.json"
-    out_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Saved after every model: a crash in a later, slower model must not
+        # throw away the runs that already finished.
+        session = json.dumps(results, ensure_ascii=False, indent=2)
+        out_path.write_text(session, encoding="utf-8", newline="\n")
     print(f"\nsaved: {out_path}")
 
     if args.archive:
         archive_dir = RESULTS_DIR / "archive"
         archive_dir.mkdir(exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        safe_models = "-".join(name.replace("/", "_") for name in args.models)
+        safe_models = "-".join(archive_label(name) for name in args.models)
         archive_path = archive_dir / f"{stamp}-{safe_models}.json"
-        archive_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        archive_path.write_text(session, encoding="utf-8", newline="\n")
         print(f"archived: {archive_path}")
 
     if args.baseline:

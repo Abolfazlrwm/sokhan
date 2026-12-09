@@ -15,11 +15,19 @@ stores:
 Old result files work too: a clip's error count is recovered exactly as
 ``round(wer * ref_words)`` when the explicit ``errors`` field is missing.
 
+A model fine-tuned on Common Voice may have trained on fixture sentences.
+``--overlap`` takes a report from ``overlap.py`` and ``--trained-on`` the
+splits the model saw; every figure is then computed on the held-out clips
+only, whose sentences occur in none of those splits.
+
 Usage::
 
     python benchmarks/stats.py benchmarks/results/results.json
     python benchmarks/stats.py results/a.json --compare results/b.json \
         --model-a small --model-b small
+    python benchmarks/stats.py results/a.json --compare results/b.json \
+        --overlap results/overlap/aliyzd95-common_voice_26_0_fa.json \
+        --trained-on train validation
 """
 
 from __future__ import annotations
@@ -124,6 +132,28 @@ def summarize_run(run: dict) -> dict:
     }
 
 
+def held_out_audio(report: dict, trained_on: Sequence[str]) -> set[str]:
+    """Fixture clips whose sentence occurs in none of the `trained_on` splits.
+
+    Raises ValueError for a split the overlap report did not scan: an
+    unchecked split must never pass as clean.
+    """
+    unknown = sorted(set(trained_on) - set(report.get("splits", {})))
+    if unknown:
+        raise ValueError(f"overlap report did not scan split(s): {', '.join(unknown)}")
+    excluded = set(trained_on)
+    return {
+        item["audio"]
+        for item in report.get("fixture", [])
+        if not excluded.intersection(item.get("found_in", []))
+    }
+
+
+def restrict_to(run: dict, audio: set[str]) -> dict:
+    """A copy of `run` scored on the clips in `audio` only."""
+    return {**run, "per_clip": [clip for clip in run["per_clip"] if clip["audio"] in audio]}
+
+
 def _load_runs(path: Path) -> dict[str, dict]:
     document = json.loads(path.read_text(encoding="utf-8"))
     return {run["model"]: run for run in document.get("runs", [])}
@@ -135,9 +165,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", type=Path, help="second results file for a paired delta")
     parser.add_argument("--model-a", help="model in RESULTS to compare (default: first)")
     parser.add_argument("--model-b", help="model in --compare to compare (default: first)")
+    parser.add_argument("--overlap", type=Path, help="training-overlap report from overlap.py")
+    parser.add_argument(
+        "--trained-on",
+        nargs="+",
+        default=[],
+        help="splits of the --overlap dataset the model trained on; their sentences are excluded",
+    )
     args = parser.parse_args(argv)
+    if bool(args.overlap) != bool(args.trained_on):
+        parser.error("--overlap and --trained-on go together")
 
     runs = _load_runs(args.results)
+    other = _load_runs(args.compare) if args.compare else {}
+    if args.overlap:
+        report = json.loads(args.overlap.read_text(encoding="utf-8"))
+        try:
+            keep = held_out_audio(report, args.trained_on)
+        except ValueError as error:
+            parser.error(str(error))
+        total = len(report.get("fixture", []))
+        print(
+            f"held-out subset: {len(keep)} of {total} clips (sentences absent from "
+            f"{report.get('dataset')} {', '.join(args.trained_on)})\n"
+        )
+        runs = {name: restrict_to(run, keep) for name, run in runs.items()}
+        other = {name: restrict_to(run, keep) for name, run in other.items()}
     for run in runs.values():
         summary = summarize_run(run)
         low, high = summary["wer_ci95"]
@@ -146,7 +199,6 @@ def main(argv: list[str] | None = None) -> int:
             f"95% CI [{low * 100:.1f}, {high * 100:.1f}]  ({summary['clips']} clips)"
         )
     if args.compare:
-        other = _load_runs(args.compare)
         run_a = runs[args.model_a] if args.model_a else next(iter(runs.values()))
         run_b = other[args.model_b] if args.model_b else next(iter(other.values()))
         delta, low, high = paired_delta_ci(run_a["per_clip"], run_b["per_clip"])
