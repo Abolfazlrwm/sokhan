@@ -26,6 +26,17 @@ export function SiteHeader() {
 
   const otherLocale = locale === "fa" ? "en" : "fa";
 
+  // Another locale is another root layout (lang, dir, fonts and the
+  // pre-paint theme script), so it loads as a fresh document. Swapped on
+  // the client, React re-rendered <html> and re-created the theme <script>,
+  // which it reports as an error ("Encountered a script tag while rendering
+  // React component").
+  function switchLanguage() {
+    const path = pathname === "/" ? "" : pathname;
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/${otherLocale}${path}${window.location.search}`);
+  }
+
   // A 360-pixel phone has no room for the labels (the English ones made the
   // page 471 px wide): there the links are icons with screen-reader labels,
   // and the logo is the way home.
@@ -74,7 +85,7 @@ export function SiteHeader() {
           })}
           <button
             type="button"
-            onClick={() => router.replace(pathname, { locale: otherLocale })}
+            onClick={switchLanguage}
             aria-label={otherLocale === "en" ? t("switchToEn") : t("switchToFa")}
             className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:border-teal-700 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-700"
           >

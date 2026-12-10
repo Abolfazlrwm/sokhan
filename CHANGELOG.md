@@ -35,10 +35,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Fixed
 
-- The dashboard rendered its pre-paint theme script as a React `<script>`
-  element, so switching language logged "Encountered a script tag while
-  rendering React component" in the browser console. It is now a
-  `next/script` `beforeInteractive` script.
+- Switching language logged "Encountered a script tag while rendering React
+  component" in the browser console: a new locale is a new root layout, and
+  swapping it on the client made React re-render `<html>` with the
+  pre-paint theme script. The language button now loads the other locale as
+  a fresh document, which also resets `lang` and `dir` cleanly. Found by
+  driving the dev server; production builds do not print React warnings.
+- In Persian emails an address such as `name-123@example.com` wrapped at the
+  hyphen and read out of order; it is now one isolated left-to-right unit.
 
 - Every browser visit logged a `RangeError` in the dashboard server:
   browsers ask for `/favicon.ico` on their own, the site had none, and the

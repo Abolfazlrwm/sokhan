@@ -609,3 +609,18 @@ def test_forgot_password_email_check_is_linear_and_strict():
     started = time.perf_counter()
     assert not _plausible_email("!@!." + "!." * 120)
     assert time.perf_counter() - started < 0.05
+
+
+def test_the_address_stays_one_left_to_right_unit_in_persian_mail():
+    from sokhan.core import mail_templates
+
+    mail = mail_templates.password_reset(
+        "name-123@example.com", "https://x/fa/r#token=a.b", 30, "fa"
+    )
+    assert (
+        '<span dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">name-123@example.com'
+        in (mail.html)
+    )
+    assert "\u2066name-123@example.com\u2069" in mail.text
+    english = mail_templates.password_reset("name-123@example.com", "https://x/en/r", 30, "en")
+    assert "\u2066" not in english.text

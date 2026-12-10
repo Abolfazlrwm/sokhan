@@ -39,8 +39,20 @@ _BUTTON_STYLE = (
 _RAW_LINK_STYLE = "margin:0;font-size:12px;color:#78716c;word-break:break-all;text-align:left"
 
 
+_EMAIL_STYLE = "unicode-bidi:isolate;white-space:nowrap"
+# Unicode directional isolates (LRI ... PDI): an address keeps its order
+# inside right-to-left plain text.
+_LRI, _PDI = "\u2066", "\u2069"
+
+
 def _html(
-    locale: Locale, title: str, paragraphs: list[str], link: str, button: str, footer: str
+    locale: Locale,
+    title: str,
+    paragraphs: list[str],
+    link: str,
+    button: str,
+    footer: str,
+    email: str,
 ) -> str:
     direction = "rtl" if locale == "fa" else "ltr"
     align = "right" if locale == "fa" else "left"
@@ -49,8 +61,13 @@ def _html(
         if locale == "fa"
         else ("Inter, 'Segoe UI', Arial, sans-serif")
     )
+    # The address is one left-to-right unit that never wraps: inside Persian
+    # text, "name-123@example.com" otherwise broke at the hyphen and read
+    # out of order.
+    isolated = f'<span dir="ltr" style="{_EMAIL_STYLE}">{escape(email)}</span>'
     body = "".join(
-        f'<p style="margin:0 0 14px;line-height:1.9">{escape(paragraph)}</p>'
+        '<p style="margin:0 0 14px;line-height:1.9">'
+        f"{escape(paragraph).replace(escape(email), isolated)}</p>"
         for paragraph in paragraphs
     )
     safe_link = escape(link, quote=True)
@@ -69,6 +86,27 @@ def _html(
 </body>
 </html>
 """
+
+
+def _mail(
+    locale: Locale,
+    email: str,
+    subject: str,
+    paragraphs: list[str],
+    link: str,
+    button: str,
+    footer: str,
+) -> OutgoingMail:
+    lines = paragraphs
+    if locale == "fa":
+        lines = [line.replace(email, f"{_LRI}{email}{_PDI}") for line in paragraphs]
+    return OutgoingMail(
+        to=email,
+        subject=subject,
+        text="\n\n".join([*lines, link]) + "\n",
+        html=_html(locale, subject, paragraphs, link, button, footer, email),
+        language=locale,
+    )
 
 
 def password_reset(email: str, link: str, minutes: int, locale: Locale) -> OutgoingMail:
@@ -95,14 +133,7 @@ def password_reset(email: str, link: str, minutes: int, locale: Locale) -> Outgo
         ]
         button = "Choose a new password"
         footer = "If the button does not work, open this address in your browser:"
-    text = "\n\n".join([*paragraphs, link])
-    return OutgoingMail(
-        to=email,
-        subject=subject,
-        text=text + "\n",
-        html=_html(locale, subject, paragraphs, link, button, footer),
-        language=locale,
-    )
+    return _mail(locale, email, subject, paragraphs, link, button, footer)
 
 
 def verify_email(email: str, link: str, hours: int, locale: Locale) -> OutgoingMail:
@@ -126,14 +157,7 @@ def verify_email(email: str, link: str, hours: int, locale: Locale) -> OutgoingM
         ]
         button = "Confirm email"
         footer = "If the button does not work, open this address in your browser:"
-    text = "\n\n".join([*paragraphs, link])
-    return OutgoingMail(
-        to=email,
-        subject=subject,
-        text=text + "\n",
-        html=_html(locale, subject, paragraphs, link, button, footer),
-        language=locale,
-    )
+    return _mail(locale, email, subject, paragraphs, link, button, footer)
 
 
 def password_changed(
@@ -161,11 +185,4 @@ def password_changed(
         ]
         button = "Reset password"
         footer = "If the button does not work, open this address in your browser:"
-    text = "\n\n".join([*paragraphs, recovery_link])
-    return OutgoingMail(
-        to=email,
-        subject=subject,
-        text=text + "\n",
-        html=_html(locale, subject, paragraphs, recovery_link, button, footer),
-        language=locale,
-    )
+    return _mail(locale, email, subject, paragraphs, recovery_link, button, footer)
