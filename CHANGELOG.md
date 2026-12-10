@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-10
+
+The dashboard fits a phone, and a measurement kept a feature out. On a
+360-pixel screen every page used to scroll sideways (the English header
+made it 471 pixels wide); Persian file sizes read naturally; and word-level
+underlining, built for this release, was measured first and not shipped:
+word probabilities do not point at the wrong words. No database migration.
+
 ### Added
 
 - `benchmarks/confidence.py` measures word probabilities too, and the
