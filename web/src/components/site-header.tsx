@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { AudioLines, LogIn } from "lucide-react";
+import { Archive, AudioLines, LogIn, Plus } from "lucide-react";
 import { AccountMenu } from "@/components/account-menu";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -26,10 +26,13 @@ export function SiteHeader() {
 
   const otherLocale = locale === "fa" ? "en" : "fa";
 
+  // A 360-pixel phone has no room for the labels (the English ones made the
+  // page 471 px wide): there the links are icons with screen-reader labels,
+  // and the logo is the way home.
   const navItems = [
-    { href: "/", label: t("home") },
-    { href: "/new", label: t("new") },
-    { href: "/jobs", label: t("archive") },
+    { href: "/", label: t("home"), icon: null },
+    { href: "/new", label: t("new"), icon: Plus },
+    { href: "/jobs", label: t("archive"), icon: Archive },
   ];
 
   return (
@@ -44,25 +47,28 @@ export function SiteHeader() {
           </span>
           <span className="leading-tight">
             <span className="block text-lg font-bold text-stone-900">{t("brand")}</span>
-            <span className="block text-xs text-stone-500">{t("brandTagline")}</span>
+            <span className="hidden text-xs text-stone-500 sm:block">{t("brandTagline")}</span>
           </span>
         </Link>
 
         <nav aria-label={t("navLabel")} className="flex items-center gap-1 sm:gap-2">
           {navItems.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-700 sm:px-3 ${
+                className={`${Icon ? "inline-flex" : "hidden sm:inline-flex"} items-center whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-700 sm:px-3 ${
                   active
                     ? "bg-teal-50 text-teal-800"
                     : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
                 }`}
               >
-                {item.label}
+                {Icon && <Icon className="h-4 w-4 sm:hidden" aria-hidden="true" />}
+                <span className={Icon ? "hidden sm:inline" : undefined}>{item.label}</span>
+                {Icon && <span className="sr-only sm:hidden">{item.label}</span>}
               </Link>
             );
           })}

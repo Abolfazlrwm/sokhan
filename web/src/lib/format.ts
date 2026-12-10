@@ -35,3 +35,26 @@ export function formatClockDuration(seconds: number, locale: string): string {
     ? `${plain.format(hours)}:${padded.format(minutes)}:${padded.format(secs)}`
     : `${plain.format(minutes)}:${padded.format(secs)}`;
 }
+
+const SIZE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+
+/**
+ * A file size in the locale's digits and units ("1.3 MB", "۱٫۳ مگابایت").
+ * Persian takes the long unit name: its short one is the Latin "MB", which
+ * the bidirectional algorithm moves in front of the number in a
+ * right-to-left line ("MB 1.3").
+ */
+export function formatFileSize(bytes: number, locale: string): string {
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: SIZE_UNITS[unit],
+    unitDisplay: locale.startsWith("fa") ? "long" : "short",
+    maximumFractionDigits: unit === 0 ? 0 : 1,
+  }).format(value);
+}

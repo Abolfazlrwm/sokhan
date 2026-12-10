@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone the dashboard was wider than the screen: at 360 pixels the
+  English header pushed every page to 471 pixels (the Persian one to 387),
+  so pages scrolled sideways. Below the `sm` breakpoint the header links
+  are icons with screen-reader labels and the logo is the way home; an
+  end-to-end test checks both languages, signed in and out, on a 360-pixel
+  screen.
+- The upload form showed a file's size as "MB 1.3" in Persian: a Latin
+  unit in a right-to-left line is moved in front of the number. Sizes now
+  use the locale's digits and units ("۱٫۳ مگابایت", "1.3 MB").
+
 ## [1.14.0] - 2026-12-10
 
 Transcripts that are more accurate and easier to review. Long recordings
