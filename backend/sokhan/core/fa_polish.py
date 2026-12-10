@@ -81,6 +81,8 @@ _PAST_STEMS = (
 _PAST_ENDINGS = ("م", "ی", "", "یم", "ید", "ند", "ین", "ن")
 # Colloquial "want": میخوام, but the third person is میخواد.
 _COLLOQUIAL_WANT = ("خوام", "خوای", "خواد", "خوایم", "خواین", "خوان")
+# Impersonal forms without a person ending: می‌توان ("one can"), می‌بایست.
+_IMPERSONAL = ("توان", "بایست")
 _NOT_VERBS = frozenset({"میدانی", "میدوی", "میخونه", "میشی"})
 
 
@@ -88,7 +90,7 @@ def _verb_forms() -> frozenset[str]:
     forms = {stem + ending for stem in _PRESENT_STEMS for ending in _PRESENT_ENDINGS}
     forms |= {stem + ending for stem in _COLLOQUIAL_STEMS for ending in _COLLOQUIAL_ENDINGS}
     forms |= {stem + ending for stem in _PAST_STEMS for ending in _PAST_ENDINGS}
-    forms |= set(_COLLOQUIAL_WANT)
+    forms |= set(_COLLOQUIAL_WANT) | set(_IMPERSONAL)
     return frozenset(prefix + form for prefix in ("می", "نمی") for form in forms) - _NOT_VERBS
 
 
