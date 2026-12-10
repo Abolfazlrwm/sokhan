@@ -130,7 +130,7 @@ flowchart LR
     api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
     api -- "job id" --> redis[("Redis broker")]
     api -- "streamed upload" --> files[("DATA_DIR/audio")]
-    redis --> worker["Celery worker<br/>decode → 30 s chunks → faster-whisper<br/>→ merge → punctuation + polish"]
+    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ faster-whisper → merge → punctuation + polish"]
     worker -- "claim · heartbeat · results" --> db
     files --> worker
     worker -- "HMAC-signed webhook" --> hook["callback_url"]

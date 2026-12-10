@@ -127,4 +127,28 @@ def merge_chunks(
         )
     # Sorted after clamping: ordering by the raw times put a segment clamped
     # from -1 s to 0 s ahead of one that truly starts at 0 s but ends first.
-    return sorted(result, key=lambda item: (item.start, item.end))
+    ordered = sorted(result, key=lambda item: (item.start, item.end))
+    return _without_overlaps(ordered, total_duration)
+
+
+def _without_overlaps(segments: list[Segment], total_duration: float | None) -> list[Segment]:
+    """Make the timeline strictly sequential: no cue starts before the last one ends.
+
+    Two windows that overlap by a second can both report speech there, and a
+    subtitle player shows overlapping cues stacked on top of each other. A
+    cue that starts early now starts where the previous one ends; one with
+    no room left before the end of the audio keeps its words in the
+    previous cue rather than losing them.
+    """
+    timeline: list[Segment] = []
+    for segment in segments:
+        if timeline and segment.start < timeline[-1].end:
+            previous = timeline[-1]
+            start = previous.end
+            end = round(max(segment.end, start + MIN_SEGMENT_SECONDS), 3)
+            if total_duration is not None and end > total_duration:
+                timeline[-1] = replace(previous, text=f"{previous.text} {segment.text}")
+                continue
+            segment = replace(segment, start=start, end=end)
+        timeline.append(segment)
+    return timeline

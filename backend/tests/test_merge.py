@@ -92,7 +92,8 @@ def test_timeline_order_is_decided_after_clamping():
         overlap_seconds=0.0,
         total_duration=2.0,
     )
-    assert [(segment.start, segment.end) for segment in merged] == [(0.0, 1.0), (0.0, 2.0)]
+    # ... and since cues may not overlap, the later one starts where the first ends.
+    assert [(segment.start, segment.end) for segment in merged] == [(0.0, 1.0), (1.0, 2.0)]
 
 
 def test_boundary_duplicate_is_dropped_when_the_last_timestamp_overshoots_its_window():
@@ -117,3 +118,21 @@ def test_previous_segment_that_ends_before_the_overlap_is_never_a_duplicate():
     merged = merge_chunks([[left], [same_words]], [0.0, 29.0], overlap_seconds=1.0)
 
     assert len(merged) == 2  # the speaker really said it twice
+
+
+def test_cues_from_overlapping_windows_never_overlap():
+    # Observed with a 106-second recording: two windows both reported speech
+    # in their shared second, and the SRT showed two cues at once.
+    left = Segment(26.52, 30.08, "نمردی ما معنی عدالت نیست.", avg_logprob=-0.2)
+    right = Segment(0.20, 1.92, "مردم حسابی قاطی کردی.", avg_logprob=-0.2)  # 29.20-30.92
+    merged = merge_chunks([[left], [right]], [0.0, 29.0], 1.0)
+    assert [segment.text for segment in merged] == [left.text, right.text]
+    assert merged[1].start == merged[0].end == 30.08
+    assert merged[1].end == 30.92
+
+
+def test_a_cue_with_no_room_left_keeps_its_words_in_the_previous_one():
+    first = Segment(0.0, 10.0, "اول")
+    late = Segment(9.0, 9.5, "دوم")
+    merged = merge_chunks([[first, late]], [0.0], 0.0, total_duration=10.0)
+    assert [segment.text for segment in merged] == ["اول دوم"]

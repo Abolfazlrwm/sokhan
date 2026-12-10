@@ -201,3 +201,44 @@ def test_pipeline_legacy_full_decode_still_works(
     assert detail["status"] == "completed"
     assert detail["duration_seconds"] == pytest.approx(2.0, abs=0.05)
     assert "سلام بر تو" in detail["text"]
+
+
+def _speech_like(seconds: float, seed: int) -> np.ndarray:
+    """Noise bursts separated by silences, so windows are cut at pauses."""
+    rng = np.random.default_rng(seed)
+    parts, total = [], 0
+    while total < seconds * SAMPLE_RATE:
+        burst = rng.standard_normal(int(rng.uniform(1.0, 5.0) * SAMPLE_RATE)).astype(np.float32)
+        gap = np.zeros(int(rng.uniform(0.25, 1.0) * SAMPLE_RATE), dtype=np.float32)
+        parts += [burst * 0.1, gap]
+        total += burst.size + gap.size
+    return np.concatenate(parts)[: int(seconds * SAMPLE_RATE)]
+
+
+@pytest.mark.parametrize("seconds", [29.0, 30.0, 30.5, 31.0, 32.5, 45.0, 61.0, 95.3, 150.0])
+def test_pause_cuts_stream_exactly_like_the_batch_chunker(seconds):
+    samples = _speech_like(seconds, seed=int(seconds * 10))
+    batched = chunk_samples(samples, SAMPLE_RATE)
+    _assert_same_chunks(batched, list(iter_chunks([samples], SAMPLE_RATE)))
+
+
+def test_pause_cuts_match_across_random_block_splits():
+    rng = np.random.default_rng(1405)
+    for trial in range(30):
+        samples = _speech_like(float(rng.uniform(25.0, 130.0)), seed=trial)
+        blocks = _split_blocks(samples, rng)
+        _assert_same_chunks(
+            chunk_samples(samples, SAMPLE_RATE),
+            list(iter_chunks(iter(blocks), SAMPLE_RATE)),
+        )
+
+
+def test_a_short_tail_after_a_pause_cut_folds_into_the_last_window():
+    samples = _speech_like(150.0, seed=99)
+    first_cut = chunk_samples(samples, SAMPLE_RATE)[0].end
+    # End the recording one second after the first cut: too short to stand alone.
+    trimmed = samples[: int((first_cut + 1.0) * SAMPLE_RATE)]
+    batched = chunk_samples(trimmed, SAMPLE_RATE)
+    assert len(batched) == 1
+    assert abs(batched[0].end - len(trimmed) / SAMPLE_RATE) < 1e-9
+    _assert_same_chunks(batched, list(iter_chunks([trimmed], SAMPLE_RATE)))
