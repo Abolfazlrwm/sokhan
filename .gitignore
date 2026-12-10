@@ -16,6 +16,8 @@ venv/
 # Node / Next.js
 node_modules/
 .next/
+# Written by `next dev` since Next.js 16.5 (agent notes); regenerated on every run.
+web/AGENTS.md
 out/
 *.tsbuildinfo
 test-results/

@@ -41,6 +41,17 @@ test("public pages load without a console error or failed request", async ({ pag
   expect(problems).toEqual([]);
 });
 
+test("stray root paths are a clean 404, and the site has a favicon", async ({ request }) => {
+  // Browsers ask for /favicon.ico on their own; it used to fall into the
+  // [locale] route as a "locale" and crash the landing page in the log.
+  const icon = await request.get("/favicon.ico");
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"]).toContain("image/");
+  for (const path of ["/robots.txt", "/apple-touch-icon.png", "/fa**%D8%8C"]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});
+
 test("wrong password, sign-in, reload and sign-out behave", async ({ page }) => {
   const email = `e2e-auth-${Date.now()}@example.com`;
   await apiRegister(email);
