@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-10
+
+Transcripts that are more accurate and easier to review. Long recordings
+are cut at pauses instead of mid-word, every line gets its own confidence
+so the review flags land on the lines with errors, and the Persian polish
+puts half-spaces (ZWNJ) where the engine leaves them out. In an end-to-end
+run of a 106-second recording through the dashboard with the real engine,
+35 word errors became 27, and five of the six lines flagged for review
+held an error (before, confidence was one value per 30-second window and
+nothing was flagged). No database migration. **Upgrading:** an `.env`
+copied from an older `.env.example` sets `LOW_CONFIDENCE_THRESHOLD=0.5`;
+change it to 0.9 (see Changed).
+
 ### Added
 
 - `GET /auth/status`: who is signed in, if anyone, with the CSRF token —
