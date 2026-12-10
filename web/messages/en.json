@@ -68,7 +68,8 @@
     "passwordHintRegister": "The password must be at least 8 characters.",
     "loginSubmit": "Sign in",
     "registerSubmit": "Create account",
-    "pending": "Just a moment…"
+    "pending": "Just a moment…",
+    "forgotLink": "Forgot your password?"
   },
   "upload": {
     "title": "New transcription",
@@ -179,7 +180,8 @@
     "quotaNotEnough": "This file needs {needed} minutes, but only {remaining} minutes are left this month (counting queued jobs). Send a shorter file or upgrade your plan.",
     "fileTooLarge": "This file is larger than the server accepts. Send a smaller or compressed file.",
     "unsupportedAudio": "This audio could not be read — the file may be damaged or in an unsupported format. Try another file.",
-    "serviceUnavailable": "Transcription is temporarily unavailable. Please try again in a few minutes."
+    "serviceUnavailable": "Transcription is temporarily unavailable. Please try again in a few minutes.",
+    "emailUnverified": "Confirm your email address before uploading: open the link we emailed you, or send a new one from the notice above."
   },
   "account": {
     "title": "Account",
@@ -213,7 +215,9 @@
     "deletePasswordLabel": "Password",
     "deleteButton": "Delete my account",
     "deletePending": "Deleting…",
-    "deleteWrongPassword": "The password is incorrect."
+    "deleteWrongPassword": "The password is incorrect.",
+    "emailVerified": "Email confirmed",
+    "emailUnverified": "Email not confirmed"
   },
   "review": {
     "edited": "Corrected",
@@ -231,5 +235,40 @@
     "saveError": "Could not save. Your draft has been kept.",
     "loadError": "Could not load the current text. Try again.",
     "provenance": "Corrections are not redactions. The original is retained for undo and your private account export."
+  },
+  "recovery": {
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter the email of your account and we'll send you a link to choose a new password.",
+    "emailLabel": "Email",
+    "forgotSubmit": "Send reset link",
+    "forgotSent": "If an account with {email} exists, a reset link is on its way. It works for a limited time and only once — check your spam folder too.",
+    "forgotUnavailable": "This server doesn't send email, so passwords can't be reset by email here. Ask the administrator of this Sokhan server for help.",
+    "backToLogin": "Back to sign in",
+    "resetTitle": "Choose a new password",
+    "resetSubtitle": "After saving, every other browser and API token of this account is signed out, and you're signed in here.",
+    "newPasswordLabel": "New password",
+    "confirmPasswordLabel": "Repeat the new password",
+    "passwordHint": "At least 8 characters.",
+    "resetSubmit": "Save new password",
+    "passwordsDiffer": "The two passwords don't match.",
+    "linkInvalid": "This link is invalid, has expired or was already used.",
+    "requestNew": "Request a new link",
+    "missingToken": "Open this page from the link in the email, exactly as it appears there.",
+    "pending": "Just a moment…"
+  },
+  "verify": {
+    "title": "Confirm your email",
+    "verifying": "Confirming your email…",
+    "success": "{email} is confirmed. Thank you!",
+    "invalid": "This link is invalid or has expired. Sign in and send yourself a new one.",
+    "continue": "Continue to Sokhan",
+    "noticeTitle": "Confirm your email",
+    "noticeBody": "We sent a confirmation link to {email}. Open it to confirm your address.",
+    "noticeBodyRequired": "Uploads start once your address is confirmed: we sent a link to {email}.",
+    "resend": "Send the link again",
+    "resending": "Sending…",
+    "resent": "A new link is on its way. Check your inbox and spam folder.",
+    "resendLimited": "Several emails were sent already. Try again in about {minutes} min.",
+    "alreadyVerified": "Your email is already confirmed."
   }
 }

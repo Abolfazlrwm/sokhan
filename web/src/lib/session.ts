@@ -28,13 +28,26 @@ export interface Session {
   signedIn: boolean;
   /** The account email, or null when unknown or a Telegram placeholder. */
   email: string | null;
+  /** False for an unconfirmed address; null when unknown or not applicable. */
+  emailVerified: boolean | null;
+  /** Whether the server sends email (so "forgot password" can work). */
+  emailEnabled: boolean;
+  /** Whether uploads wait for a confirmed address. */
+  verificationRequired: boolean;
 }
 
 export function useSession(): Session {
   const state = useSyncExternalStore(subscribe, getSessionState, getUnknownSessionState);
   const email =
     state.email && !state.email.endsWith(SYNTHETIC_EMAIL_SUFFIX) ? state.email : null;
-  return { ready: state.status !== "unknown", signedIn: state.status === "signedIn", email };
+  return {
+    ready: state.status !== "unknown",
+    signedIn: state.status === "signedIn",
+    email,
+    emailVerified: state.emailVerified,
+    emailEnabled: state.emailEnabled,
+    verificationRequired: state.verificationRequired,
+  };
 }
 
 /** Send a signed-out visitor to the login page once the session is known. */

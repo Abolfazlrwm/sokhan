@@ -3,8 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Eye, EyeOff } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
-import { ApiError, login, register, startSession, tokenLogin } from "@/lib/api";
+import { Link, useRouter } from "@/i18n/navigation";
+import { ApiError, login, register, startSession, tokenLogin, type MailLocale } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 type Mode = "login" | "register" | "code";
@@ -16,7 +16,7 @@ export default function LoginPage() {
   const te = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
-  const { ready, signedIn } = useSession();
+  const { ready, signedIn, emailEnabled } = useSession();
 
   // Already signed in: the login form has nothing to offer.
   useEffect(() => {
@@ -80,7 +80,7 @@ export default function LoginPage() {
         mode === "login"
           ? await login(email.trim(), password)
           : mode === "register"
-            ? await register(email.trim(), password)
+            ? await register(email.trim(), password, locale as MailLocale)
             : await tokenLogin(code.trim());
       startSession(result);
     } catch (error) {
@@ -228,6 +228,16 @@ export default function LoginPage() {
                   <p className="mt-1.5 text-sm text-red-700">{passwordError}</p>
                 ) : mode === "register" ? (
                   <p className="mt-1.5 text-xs text-stone-500">{t("passwordHintRegister")}</p>
+                ) : null}
+                {mode === "login" && emailEnabled ? (
+                  <p className="mt-2 text-end text-sm">
+                    <Link
+                      href="/forgot-password"
+                      className="font-bold text-teal-700 hover:text-teal-600 focus-visible:ring-2 focus-visible:ring-teal-700"
+                    >
+                      {t("forgotLink")}
+                    </Link>
+                  </p>
                 ) : null}
               </div>
             </>

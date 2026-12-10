@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests drive the real dashboard against the real API (with the
@@ -11,6 +14,10 @@ const API_PORT = Number(process.env.E2E_API_PORT || 8765);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT || 3100);
 const python = process.env.E2E_PYTHON || "python";
 const local = !process.env.CI;
+// The E2E API's data directory. The email tests read the messages it
+// writes into <dir>/mail-outbox (MAIL_BACKEND=file). Set once here, in the
+// runner process: the test workers inherit it.
+process.env.SOKHAN_E2E_DATA ||= mkdtempSync(join(tmpdir(), "sokhan-e2e-"));
 
 export default defineConfig({
   testDir: "./e2e",
@@ -36,7 +43,12 @@ export default defineConfig({
     {
       command: `"${python}" ../scripts/e2e_backend.py`,
       url: `http://127.0.0.1:${API_PORT}/healthz`,
-      env: { SOKHAN_E2E_PORT: String(API_PORT) },
+      env: {
+        SOKHAN_E2E_PORT: String(API_PORT),
+        SOKHAN_E2E_DATA: process.env.SOKHAN_E2E_DATA,
+        MAIL_BACKEND: "file",
+        WEB_BASE_URL: `http://127.0.0.1:${WEB_PORT}`,
+      },
       reuseExistingServer: local,
       timeout: 120_000,
     },

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "rea
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, FileText, Mic, Square, Upload } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
+import { EmailVerificationNotice } from "@/components/email-verification-notice";
 import { ApiError, getQuota, uploadJob, type QuotaInfo } from "@/lib/api";
 import { planLimitMessage } from "@/lib/plan-errors";
 import { formatFileSize } from "@/lib/format";
@@ -146,6 +147,8 @@ export default function NewJobPage() {
       if (error instanceof ApiError) {
         if (error.status === 402) {
           setUploadError(planLimitMessage(error, te, nf));
+        } else if (error.status === 403 && error.code === "email_unverified") {
+          setUploadError(te("emailUnverified"));
         } else if (error.status === 413) {
           setUploadError(te("fileTooLarge"));
         } else if (error.status === 422) {
@@ -178,6 +181,10 @@ export default function NewJobPage() {
         <h1 className="text-2xl font-bold text-stone-900 sm:text-3xl">{t("title")}</h1>
         <p className="mt-2 text-sm leading-7 text-stone-600">{t("subtitle")}</p>
       </header>
+
+      <div className="mb-6 empty:hidden">
+        <EmailVerificationNotice />
+      </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div
