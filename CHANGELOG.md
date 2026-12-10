@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Fixed
+
+- Every browser visit logged a `RangeError` in the dashboard server:
+  browsers ask for `/favicon.ico` on their own, the site had none, and the
+  path fell into the `[locale]` route, where the landing page formatted
+  numbers for the "locale" `favicon.ico` before the layout's 404 took
+  effect (any dotted root path, such as `/robots.txt`, did the same). The
+  landing page now checks its locale itself, the site serves a
+  `favicon.ico` in the logo's design, and an end-to-end test requires a
+  clean 404 for stray root paths. `web/AGENTS.md`, which `next dev` writes
+  since Next.js 16.5, is ignored.
+
 ## [1.14.1] - 2026-12-10
 
 The dashboard fits a phone, and a measurement kept a feature out. On a

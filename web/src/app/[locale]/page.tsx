@@ -1,4 +1,7 @@
+import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { routing } from "@/i18n/routing";
 import { ArrowRight, GraduationCap, TextSearch, Voicemail, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 
@@ -16,6 +19,10 @@ export default async function LandingPage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  // The layout checks too, but a page renders alongside its layout: without
+  // this, a stray root path (/favicon.ico, /robots.txt) reached
+  // Intl.NumberFormat as a "locale" and logged a RangeError.
+  if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
   const t = await getTranslations("landing");
