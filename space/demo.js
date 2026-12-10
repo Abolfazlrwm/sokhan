@@ -75,11 +75,12 @@ const dlTxtBtn = $("dl-txt");
 const dlSrtBtn = $("dl-srt");
 const stageEls = [...document.querySelectorAll("#stages span")];
 
-// ---------- Persian orthographic polish (v2) ----------
+// ---------- Persian orthographic polish ----------
 // Deterministic port of backend/sokhan/core/fa_polish.py: repairs ZWNJ
-// placement ("می کنی" -> "می‌کنی"), split imperatives ("بی پوش" ->
-// "بپوش"), Arabic look-alike code points and Latin digits. It never
-// rewords — measured -3.6 WER points on the Persian fixture.
+// placement ("می کنی" / "میکنی" -> "می‌کنی", "جادههای" -> "جاده‌های",
+// "کرده ایم" -> "کرده‌ایم"), split imperatives ("بی پوش" -> "بپوش"), Arabic
+// look-alike code points and Latin digits. It never rewords. Both versions
+// are held to backend/tests/data/fa_polish_parity.json (check_demo_ui.js).
 
 const _ZWNJ = "\u200c";
 const POLISH_ARABIC_CHARS = {
@@ -98,34 +99,57 @@ function polishChars(text) {
   return out;
 }
 
-// Very common verbs Whisper writes without the ZWNJ: "میکنم" -> "می‌کنم".
-const POLISH_ZWNJ_WORDS = new Set([
-  "میکنم", "میکنی", "میکند", "میکنیم", "میکنید", "میکنند",
-  "میشوم", "میشوی", "میشود", "میشویم", "میشوید", "میشوند",
-  "میگویم", "میگویی", "میگوید", "میگوییم", "میگویید", "میگویند",
-  "میگم", "میگی", "میگه", "میگن",
-  "میخواهم", "میخواهی", "میخواهد", "میخواهیم", "میخواهید", "میخواهند",
-  "میخوام", "میخوای", "میخواد", "میخوان",
-  "میدانم", "میدانی", "میداند", "میدانیم", "میدانید", "میدانند",
-  "میدم", "میدی", "میده", "میدن",
-  "میبرم", "میبری", "میبرد", "میبریم", "میبرید", "میبرند",
-  "میرم", "میری", "میره", "میرن",
-  "میروم", "میروی", "میرود", "میرویم", "میروید", "میروند",
-  "میآیم", "میآیی", "میآید", "میآییم", "میآیید", "میآیند",
-  "میشنوم", "میشنوی", "میشنود", "میشنویم", "میشنوید", "میشنوند",
-  "میبینم", "میبینی", "میبیند", "میبینیم", "میبینید", "میبینند",
-  "میشه",
-  "نمیکنم", "نمیکنی", "نمیکند", "نمیکنیم", "نمیکنید", "نمیکنند",
-  "نمیشود", "نمیشه",
-  "نمیگویم", "نمیگم", "نمیگی", "نمیگه", "نمیگن",
-  "نمیخواهم", "نمیخواهد", "نمیخوام", "نمیخواد",
-  "نمیدانم", "نمیدانی", "نمیداند",
-  "نمیدونم", "نمیدونی", "نمیدونه", "نمیدونن",
-  "نمیدم", "نمیدی", "نمیده", "نمیدن",
-  "نمیرم", "نمیری", "نمیره", "نمیرن", "نمیرود",
-  "نمیآید", "نمیاد",
-  "نمیبینم", "نمیبینی", "نمیبیند",
-]);
+// می/نمی verb forms Whisper writes without the ZWNJ, generated from stems
+// and person endings exactly as fa_polish.py does (same lists, same
+// exclusions: میدانی, میدوی, میخونه, میشی are other words too).
+const POLISH_PRESENT_STEMS = [
+  "کن", "شو", "گوی", "خواه", "دان", "ده", "بر", "رو", "آی", "شنو", "بین", "توان",
+  "زن", "گیر", "خور", "رس", "نویس", "خوان", "گذار", "ساز", "پرس", "فهم", "کش",
+  "گرد", "نشین", "پذیر", "فرست", "رسان", "شناس", "ترس", "خند", "دو", "آور", "خر",
+  "فروش", "پوش", "بند", "شکن", "ریز", "سوز", "افت", "اندیش", "مان", "گذر", "خواب",
+];
+const POLISH_PRESENT_ENDINGS = ["م", "ی", "د", "یم", "ید", "ند"];
+const POLISH_COLLOQUIAL_STEMS = [
+  "گ", "د", "ر", "دون", "تون", "خون", "ش", "ذار", "کن", "زن", "گیر", "خور", "رس",
+  "بین", "پرس", "فهم", "کش", "شنو", "نویس", "خواب", "پوش", "خر", "ساز", "فرست",
+  "ترس", "خند", "شناس", "گرد", "بند", "ریز", "افت", "بر",
+];
+const POLISH_COLLOQUIAL_ENDINGS = ["م", "ی", "ه", "یم", "ین", "ن"];
+const POLISH_PAST_STEMS = [
+  "کرد", "شد", "گفت", "خواست", "دانست", "رفت", "آمد", "اومد", "داد", "برد", "زد",
+  "گرفت", "خورد", "رسید", "نوشت", "خواند", "خوند", "توانست", "تونست", "دونست",
+  "دید", "شنید", "گذاشت", "ذاشت", "ساخت", "پرسید", "فهمید", "کشید", "گشت", "نشست",
+  "پذیرفت", "فرستاد", "رساند", "شناخت", "ترسید", "خندید", "دوید", "آورد", "خرید",
+  "فروخت", "پوشید", "بست", "شکست", "ریخت", "سوخت", "افتاد", "ماند", "موند", "گذشت",
+  "خوابید",
+];
+const POLISH_PAST_ENDINGS = ["م", "ی", "", "یم", "ید", "ند", "ین", "ن"];
+const POLISH_COLLOQUIAL_WANT = ["خوام", "خوای", "خواد", "خوایم", "خواین", "خوان"];
+const POLISH_NOT_VERBS = new Set(["میدانی", "میدوی", "میخونه", "میشی"]);
+
+const POLISH_ZWNJ_WORDS = (() => {
+  const forms = [...POLISH_COLLOQUIAL_WANT];
+  const groups = [
+    [POLISH_PRESENT_STEMS, POLISH_PRESENT_ENDINGS],
+    [POLISH_COLLOQUIAL_STEMS, POLISH_COLLOQUIAL_ENDINGS],
+    [POLISH_PAST_STEMS, POLISH_PAST_ENDINGS],
+  ];
+  for (const [stems, endings] of groups) {
+    for (const stem of stems) for (const ending of endings) forms.push(stem + ending);
+  }
+  const words = new Set();
+  for (const prefix of ["می", "نمی"]) {
+    for (const form of forms) {
+      if (!POLISH_NOT_VERBS.has(prefix + form)) words.add(prefix + form);
+    }
+  }
+  return words;
+})();
+
+// A suffix glued to a final ه: "جادههای" -> "جاده‌های", "سادهتر" -> "ساده‌تر"
+// (comparatives need a three-letter stem, so بهتر stays whole).
+const POLISH_GLUED_PLURAL = /^(.+ه)(ها|های|هایی|هایم|هایت|هایش|هایمان|هایتان|هایشان)$/u;
+const POLISH_GLUED_COMPARATIVE = /^(.{2,}ه)(تر|ترین)$/u;
 
 // The imperative "ب" mis-heard as the real word "بی": "بی پوش" -> "بپوش".
 const POLISH_SPLIT_IMPERATIVES = {
@@ -135,36 +159,13 @@ const POLISH_SPLIT_IMPERATIVES = {
   "گوی": "بگو", "بخش": "ببخش",
 };
 
-// Separated ZWNJ prefixes/suffixes: "می کنم" -> "می‌کنم".
-const POLISH_FUSED_PREFIXES = {
-  "می کنم": "می‌کنم", "می کنی": "می‌کنی", "می کند": "می‌کند",
-  "می کنیم": "می‌کنیم", "می کنید": "می‌کنید", "می کنند": "می‌کنند",
-  "می شود": "می‌شود", "می شن": "می‌شن", "می شه": "می‌شه",
-  "می گویم": "می‌گویم", "می گوید": "می‌گوید", "می گم": "می‌گم",
-  "می گی": "می‌گی", "می گه": "می‌گه", "می گن": "می‌گن",
-  "می خواهم": "می‌خواهم", "می خواهد": "می‌خواهد",
-  "می خوام": "می‌خوام", "می خواد": "می‌خواد",
-  "می دانم": "می‌دانم", "می داند": "می‌داند",
-  "می دونم": "می‌دونم", "می دم": "می‌دم", "می دی": "می‌دی",
-  "می ده": "می‌ده", "می دن": "می‌دن",
-  "می برم": "می‌برم", "می برد": "می‌برد",
-  "می رم": "می‌رم", "می ره": "می‌ره", "می رن": "می‌رن",
-  "می روم": "می‌روم", "می رود": "می‌رود",
-  "می آید": "می‌آید", "می این": "می‌این",
-  "می شنوم": "می‌شنوم", "می شنوی": "می‌شنوی", "می شنود": "می‌شنود",
-  "می بینم": "می‌بینم", "می بینی": "می‌بینی", "می بیند": "می‌بیند",
-  "نمی کنم": "نمی‌کنم", "نمی کند": "نمی‌کند",
-  "نمی شود": "نمی‌شود", "نمی شه": "نمی‌شه",
-  "نمی گم": "نمی‌گم", "نمی گه": "نمی‌گه",
-  "نمی خوام": "نمی‌خوام", "نمی خواد": "نمی‌خواد",
-  "نمی دانم": "نمی‌دانم", "نمی دونم": "نمی‌دونم",
-  "نمی رم": "نمی‌رم", "نمی ره": "نمی‌ره", "نمی آید": "نمی‌آید",
-  "نمی این": "نمی‌این", "نمی بینم": "نمی‌بینم", "نمی بیند": "نمی‌بیند",
-};
 const POLISH_PREFIXES = new Set(["می", "نمی"]);
 const POLISH_SUFFIXES = new Set(["ها", "های", "هایی", "تر", "ترین"]);
+// Clitics written apart after a final ه: "خسته ام" -> "خسته‌ام".
+const POLISH_CLITICS = new Set(["ام", "ای", "ایم", "اید", "اند", "ی"]);
 const POLISH_PUNCT_EDGES = "،؛:.!?؟…«»()\"'-–—,";
 const POLISH_CLOSING_PUNCT = "،؛:.!?؟…»)";
+const POLISH_LETTER = /\p{L}/u;
 
 function polishSplitEdges(token) {
   // Mirror Python's str.strip(chars): peel edge punctuation both sides.
@@ -172,6 +173,7 @@ function polishSplitEdges(token) {
   let end = token.length;
   while (start < end && POLISH_PUNCT_EDGES.includes(token[start])) start++;
   while (end > start && POLISH_PUNCT_EDGES.includes(token[end - 1])) end--;
+  if (start === end) return [token, "", ""];
   return [token.slice(0, start), token.slice(start, end), token.slice(end)];
 }
 
@@ -181,49 +183,67 @@ function polishZwnjInWord(word) {
   return word;
 }
 
-function polishFuse(tokens) {
+function polishZwnjAfterFinalHeh(word) {
+  const match = POLISH_GLUED_PLURAL.exec(word) || POLISH_GLUED_COMPARATIVE.exec(word);
+  return match ? match[1] + _ZWNJ + match[2] : word;
+}
+
+function polishJoinsClitic(previous, token) {
+  const [leading, core] = polishSplitEdges(token);
+  if (leading || !POLISH_CLITICS.has(core)) return false;
+  const [, previousCore, previousTrailing] = polishSplitEdges(previous);
+  return (
+    previousCore.length >= 3 &&
+    previousCore.endsWith("ه") &&
+    !previousCore.endsWith("اه") &&
+    !previousTrailing
+  );
+}
+
+function polishFuse(tokens, joinClitics) {
   const out = [];
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    const bare = tok.split("").filter((c) => !POLISH_PUNCT_EDGES.includes(c)).join("") || tok;
-    const isClean = tok === bare;
-    if (POLISH_PREFIXES.has(bare) && i + 1 < tokens.length && isClean) {
-      const fused = POLISH_FUSED_PREFIXES[`${tok} ${tokens[i + 1]}`] ?? `${tok}${_ZWNJ}${tokens[i + 1]}`;
-      out.push(fused);
+    const [leading, core] = polishSplitEdges(tok);
+    if (POLISH_PREFIXES.has(tok) && i + 1 < tokens.length) {
+      out.push(tok + _ZWNJ + tokens[i + 1]);
       i++;
       continue;
     }
-    if (POLISH_SUFFIXES.has(bare) && out.length && isClean) {
-      const prev = out[out.length - 1];
-      const prevCore = prev.split("").filter((c) => !POLISH_PUNCT_EDGES.includes(c)).join("");
-      if (prevCore && /[\u0600-\u06FF]/.test(prevCore[prevCore.length - 1])) {
-        out[out.length - 1] = prev + _ZWNJ + bare;
-        continue;
-      }
+    if (
+      out.length &&
+      !leading &&
+      POLISH_LETTER.test(out[out.length - 1].slice(-1)) &&
+      (POLISH_SUFFIXES.has(core) || (joinClitics && polishJoinsClitic(out[out.length - 1], tok)))
+    ) {
+      out[out.length - 1] += _ZWNJ + tok;
+      continue;
     }
     out.push(tok);
   }
   return out.join(" ");
 }
 
-function polishTokens(text) {
+function polishTokens(text, joinClitics) {
   const tokens = text.split(/\s+/).filter(Boolean);
   const fixed = [];
   for (const token of tokens) {
     const [leading, core, trailing] = polishSplitEdges(token);
     if (!core) { fixed.push(token); continue; }
-    const repaired = POLISH_ZWNJ_WORDS.has(core) ? polishZwnjInWord(core) : core;
+    const repaired = POLISH_ZWNJ_WORDS.has(core) ? polishZwnjInWord(core) : polishZwnjAfterFinalHeh(core);
     fixed.push(leading + repaired + trailing);
   }
-  const fused = polishFuse(fixed).split(/\s+/);
+  const fused = polishFuse(fixed, joinClitics).split(/\s+/).filter(Boolean);
   const repaired = [];
   for (const token of fused) {
-    const core = polishSplitEdges(token)[1];
-    const prev = repaired.length ? repaired[repaired.length - 1] : "";
-    const prevCore = prev.split("").filter((c) => !POLISH_PUNCT_EDGES.includes(c)).join("");
-    if (core && POLISH_SPLIT_IMPERATIVES[core] && (prevCore === "بی" || prevCore === "به")) {
-      repaired[repaired.length - 1] = POLISH_SPLIT_IMPERATIVES[core];
-      continue;
+    const [leading, core, trailing] = polishSplitEdges(token);
+    if (Object.hasOwn(POLISH_SPLIT_IMPERATIVES, core) && !leading && repaired.length) {
+      const [previousLeading, previousCore, previousTrailing] = polishSplitEdges(repaired[repaired.length - 1]);
+      if ((previousCore === "بی" || previousCore === "به") && !previousTrailing) {
+        // "«بی پوش،" -> "«بپوش،": the marks around the pair survive.
+        repaired[repaired.length - 1] = previousLeading + POLISH_SPLIT_IMPERATIVES[core] + trailing;
+        continue;
+      }
     }
     repaired.push(token);
   }
@@ -239,18 +259,19 @@ function polishSpacing(text) {
     out += ch;
     const nxt = text[i + 1] || "";
     if (POLISH_CLOSING_PUNCT.includes(ch) && nxt && !POLISH_CLOSING_PUNCT.includes(nxt) && nxt !== " ") {
+      // 3.5 / ۱۲٫۵ / ۱۲،۵ keep the mark glued to both digits
       const prevCh = out.length >= 2 ? out[out.length - 2] : "";
-      const digitClass = /[0-9\u06F0-\u06F9]/;
-      const isDecimal = ch === "." && digitClass.test(prevCh) && digitClass.test(nxt);
+      const digitClass = /\p{Nd}/u;
+      const isDecimal = (ch === "." || ch === "،") && digitClass.test(prevCh) && digitClass.test(nxt);
       if (!isDecimal) out += " ";
     }
   }
   return out;
 }
 
-function polishTranscript(text) {
+function polishTranscript(text, joinClitics = true) {
   if (!text || !text.trim()) return text;
-  return polishSpacing(polishTokens(polishChars(text))).trim();
+  return polishSpacing(polishTokens(polishChars(text), joinClitics)).trim();
 }
 
 function polishTranscriptParagraph(text) {

@@ -21,6 +21,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   without any pause (continuous speech, music, noise) keeps the 30-second
   cut with overlap, and the streaming and full decode still produce
   identical windows.
+- **Persian half-spaces (ZWNJ) in more places.** The orthographic polish
+  now separates a suffix glued to a final ه (`جادههای` → `جاده‌های`,
+  `سادهتر` → `ساده‌تر`; `بهتر` stays whole), joins clitics the engine
+  writes as words of their own (`کرده ایم` → `کرده‌ایم`, `حرفه ای` →
+  `حرفه‌ای`, `خونه ی` → `خونه‌ی`), and knows 1,556 می/نمی verb forms
+  generated from stems and endings instead of 115 listed by hand
+  (`میتوانیم`, `میکردند`, `نمیتونم`). Forms that are other words too are
+  left alone: `میدانی` (دو و میدانی — the old list turned all 32 in a
+  sample of Persian Wikipedia into `می‌دانی`), `میدوی`, `میخونه`, `میشی`;
+  `نمیاد` keeps its common spelling. On 570 transcript lines from the
+  benchmark sessions 43 changed, all correctly; on 341k words of Persian
+  Wikipedia 117 of 118 changes were right (the miss: a vocative «ای» in
+  verse). The browser demo applies the same rules, held to the backend's
+  output by a shared test file. Benchmark scores do not change:
+  normalization v3 does not join clitics, and every stored session
+  re-scores to its published numbers.
 
 ### Fixed
 
@@ -28,7 +44,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   the previous one ended; players then show both lines or drop one). Merged
   segments never overlap now, which a property test checks on random
   inputs.
-
+- The orthographic polish dropped the punctuation after a suffix or a
+  repaired imperative written apart: `کتاب ها؟` became `کتاب‌ها` and
+  `بی پوش،` became `بپوش`, losing the question mark and the comma, and
+  `کشور (های)` became `کشورهای`. Punctuation now stays, and nothing is
+  glued across it (`کتاب، ها`).
 - **Times in the dashboard were 3½ hours early for readers in Iran** (and
   off by their own offset everywhere else). On SQLite the API returned
   stored UTC timestamps without an offset, which browsers read as local

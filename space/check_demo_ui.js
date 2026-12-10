@@ -85,6 +85,13 @@ assert.equal(cancelsInMono(voice, zero), false);
 assert.equal(cancelsInMono(zero, zero), false);
 assert.equal(cancelsInMono(zero.fill(0.3), new Float32Array(voice.length).fill(-0.3)), false);
 
+// ---- 0. orthographic polish: identical to backend/sokhan/core/fa_polish.py ----
+assert.ok(POLISH_PARITY.length >= 40, "parity cases loaded");
+for (const { input, expected } of POLISH_PARITY) {
+  assert.strictEqual(polishTranscript(input), expected, "polish parity: " + JSON.stringify(input));
+}
+assert.strictEqual(polishTranscript("کرده ایم", false), "کرده ایم", "clitic joining can be switched off");
+
 // ---- 1. pure WER helpers ----
 assert.strictEqual(wordLev(["a","b","c"], ["a","b","c"]), 0, "identical");
 assert.strictEqual(wordLev(["a","b","c"], ["a","x","c"]), 1, "one sub");
@@ -310,6 +317,11 @@ const harness = `
 // string literals — the assembled temp module must stay dependency-free
 const INDEX_HTML = ${JSON.stringify(fs.readFileSync(path.join(__dirname, "index.html"), "utf8"))};
 const WORKER_SOURCE = ${JSON.stringify(fs.readFileSync(path.join(__dirname, "worker.js"), "utf8"))};
+// fa_polish.py's outputs: the port must reproduce every one of them.
+const POLISH_PARITY = ${fs.readFileSync(
+  path.join(__dirname, "..", "backend", "tests", "data", "fa_polish_parity.json"),
+  "utf8",
+)};
 globalThis.__run = async () => {
 ${tests.trim()}
 };

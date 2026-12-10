@@ -42,7 +42,10 @@ Long recordings still use timed windows and the existing overlap handling.
 
 Every run also gets the production text passes: the same Persian
 orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
-and rule-based punctuation restoration the backend ships.
+and rule-based punctuation restoration the backend ships. The polish is a
+port of `backend/sokhan/core/fa_polish.py`; `check_demo_ui.js` holds it to
+the backend's output on every case in
+`backend/tests/data/fa_polish_parity.json`.
 
 The multilingual **base** and **small** work on CPU. The **Persian speech**
 option uses the Apache-2.0 [C1Tech Persian base checkpoint](https://huggingface.co/C1Tech/whisper_base_persian)
