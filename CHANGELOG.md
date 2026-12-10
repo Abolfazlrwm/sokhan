@@ -50,9 +50,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   now separates a suffix glued to a final ه (`جادههای` → `جاده‌های`,
   `سادهتر` → `ساده‌تر`; `بهتر` stays whole), joins clitics the engine
   writes as words of their own (`کرده ایم` → `کرده‌ایم`, `حرفه ای` →
-  `حرفه‌ای`, `خونه ی` → `خونه‌ی`), and knows 1,556 می/نمی verb forms
+  `حرفه‌ای`, `خونه ی` → `خونه‌ی`), and knows 1,560 می/نمی verb forms
   generated from stems and endings instead of 115 listed by hand
-  (`میتوانیم`, `میکردند`, `نمیتونم`). Forms that are other words too are
+  (`میتوانیم`, `میکردند`, `نمیتونم`, the impersonal `نمیتوان`). Forms that are other words too are
   left alone: `میدانی` (دو و میدانی — the old list turned all 32 in a
   sample of Persian Wikipedia into `می‌دانی`), `میدوی`, `میخونه`, `میشی`;
   `نمیاد` keeps its common spelling. On 570 transcript lines from the

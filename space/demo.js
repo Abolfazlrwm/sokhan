@@ -125,10 +125,12 @@ const POLISH_PAST_STEMS = [
 ];
 const POLISH_PAST_ENDINGS = ["م", "ی", "", "یم", "ید", "ند", "ین", "ن"];
 const POLISH_COLLOQUIAL_WANT = ["خوام", "خوای", "خواد", "خوایم", "خواین", "خوان"];
+// Impersonal forms without a person ending: می‌توان ("one can"), می‌بایست.
+const POLISH_IMPERSONAL = ["توان", "بایست"];
 const POLISH_NOT_VERBS = new Set(["میدانی", "میدوی", "میخونه", "میشی"]);
 
 const POLISH_ZWNJ_WORDS = (() => {
-  const forms = [...POLISH_COLLOQUIAL_WANT];
+  const forms = [...POLISH_COLLOQUIAL_WANT, ...POLISH_IMPERSONAL];
   const groups = [
     [POLISH_PRESENT_STEMS, POLISH_PRESENT_ENDINGS],
     [POLISH_COLLOQUIAL_STEMS, POLISH_COLLOQUIAL_ENDINGS],

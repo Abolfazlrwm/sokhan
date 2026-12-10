@@ -108,6 +108,12 @@ def test_verb_forms_beyond_the_most_common_ones():
     assert polish_transcript("نمیدیم") == "نمی‌دیم"
 
 
+def test_impersonal_forms_without_a_person_ending():
+    # Seen in a real transcript: "با اتومبیل نمیتوان به قلعه‌ی الموت رفت".
+    assert polish_transcript("با اتومبیل نمیتوان رفت") == "با اتومبیل نمی‌توان رفت"
+    assert polish_transcript("میتوان گفت که میبایست رفت") == "می‌توان گفت که می‌بایست رفت"
+
+
 @pytest.mark.parametrize(
     "text", ["دو و میدانی", "نبرد میدوی", "میخونه", "چشمای میشی", "میدان", "میگو", "میز", "میان"]
 )
