@@ -6,7 +6,7 @@ authors:
   - family-names: Ranjbaran
     given-names: Abolfazl
     email: 206173650+Abolfazlrwm@users.noreply.github.com
-version: "1.14.1"
+version: "1.15.0"
 date-released: "2026-12-10"
 license: PolyForm-Noncommercial-1.0.0
 repository-code: "https://github.com/Abolfazlrwm/sokhan"

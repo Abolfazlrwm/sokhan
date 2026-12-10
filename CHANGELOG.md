@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-10
+
+Accounts can recover themselves. With an SMTP server configured, Sokhan
+mails password-reset links, confirms addresses and warns owners when a
+password changes; optionally, uploads wait for a confirmed address. Without
+SMTP settings nothing changes. Includes database migration `0010` (one
+nullable column, applied automatically on start). Verified end to end on a
+running stack through a real SMTP exchange, besides the automated suites.
+
 ### Added
 
 - **Email over SMTP: password reset, address verification and security
