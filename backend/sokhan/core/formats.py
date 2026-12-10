@@ -126,9 +126,9 @@ def to_json_transcript(
 ) -> str:
     """Machine-readable transcript: metadata plus one object per segment.
 
-    Each segment carries its `confidence` (the model's exp(avg_logprob),
-    rounded to three decimals, or null) so downstream tools can rank spans
-    for human review themselves.
+    Each segment carries its `confidence` (the model's mean word
+    probability, rounded to three decimals, or null) so downstream tools can
+    rank spans for human review themselves.
     """
     payload = {
         "filename": filename,

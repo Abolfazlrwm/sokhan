@@ -98,8 +98,9 @@ sequenceDiagram
    declaratives, Latin `,`/`;`/`?` mapped to their Persian counterparts and
    spacing fixed around every mark. The pass is deterministic and the WER
    benchmark path bypasses it, so measured numbers stay comparable.
-4. **Persist** — merged segments (including the engine's confidence,
-   exp(avg_logprob)), plain text and a search-normalized copy of the text
+4. **Persist** — merged segments (including the engine's confidence: the
+   mean probability of the segment's words, from faster-whisper's word
+   timestamps), plain text and a search-normalized copy of the text
    (`normalize_for_search`: `normalize_persian` plus punctuation stripping)
    go to Postgres; usage seconds are appended.
 5. **Consume** — clients poll `GET /jobs/{id}` for progress and fetch

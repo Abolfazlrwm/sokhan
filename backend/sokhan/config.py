@@ -60,6 +60,13 @@ class Settings(BaseSettings):
     # makes Whisper hallucinate repeated text, so it stays on by default.
     whisper_vad_filter: bool = True
 
+    # Score each segment by the mean probability of its words (faster-whisper
+    # `word_timestamps`). Without it a segment gets its 30-second window's
+    # exp(avg_logprob), shared by every line in the window. Same text (37 of
+    # 37 fixture clips); the extra alignment pass per window stayed within
+    # run-to-run noise in CPU timings (benchmarks/README.md).
+    whisper_word_confidence: bool = True
+
     # Orthographic Persian polish (ZWNJ repair, Arabic look-alikes, split
     # imperatives, digits) applied to every transcript before storage.
     # Measured -3.6 WER points on the fixture; never rewords colloquial
@@ -68,9 +75,13 @@ class Settings(BaseSettings):
 
     # Transcript post-processing: rule-based Persian punctuation restoration
     # (v1.4) and the confidence threshold under which a segment is flagged
-    # for human review in the exports and the dashboard.
+    # for human review in the exports and the dashboard. 0.9 suits the
+    # default engine's word confidences: on the 14 held-out fixture clips it
+    # flagged the clips holding 17 of 22 word errors and one of the four
+    # error-free clips (benchmarks/README.md). Other engines score
+    # differently; measure before reusing it.
     punctuation_enabled: bool = True
-    low_confidence_threshold: float = 0.5
+    low_confidence_threshold: float = 0.9
 
     # Decode audio block-by-block while transcribing (peak RAM proportional
     # to the 30-second window, not the file length). Diarization engines

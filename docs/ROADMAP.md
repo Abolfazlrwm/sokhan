@@ -114,6 +114,20 @@ plus the highest-value experiments:
   intervals. Next: more Common Voice clips whose sentences appear in no
   public training split (`benchmarks/overlap.py` checks it), plus the
   consented recordings of issue #61 for long-form and noisy speech
+- [x] **Review flags that find the errors** (1.14): a segment's
+  confidence is the mean probability of its words, not its 30-second
+  window's `exp(avg_logprob)`; on the 14 held-out clips it ranks clips by
+  WER at Spearman −0.77 instead of −0.42 (`benchmarks/confidence.py`)
+- [x] **Windows cut at pauses** (1.14): no word is split between two
+  windows; 81 → 74 word edits on three long recordings, 79 of 79 cuts
+  between sentences
+- [ ] **Word-level review.** The word probabilities exist since 1.14;
+  storing them would let the dashboard underline the uncertain words
+  inside a flagged line instead of the whole line
+- [ ] **Reproducible CPU decoding.** Within one process a decode repeats
+  exactly, but in another process two of the 37 clips decoded differently
+  (same 26 errors in total). Find the CTranslate2 thread or math-library
+  setting that makes runs bit-identical, or report the spread
 - [x] Fixture extended from 12 to 37 verified clips (issue #29,
   2026-12-08): intervals halved, medium → turbo now significant
 - [ ] Grow the fixture toward ~200 clips stratified by age/gender and

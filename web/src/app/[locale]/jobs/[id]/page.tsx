@@ -24,8 +24,9 @@ const POLL_INTERVAL_MS = 3000;
 
 const DOWNLOAD_FORMATS: TranscriptFormat[] = ["txt", "srt", "vtt", "json", "docx"];
 
-// Mirrors the backend's LOW_CONFIDENCE_THRESHOLD default: segments the
-// engine was unsure about get a "needs review" badge in the timeline.
+// Segments the engine was unsure about get a "needs review" badge in the
+// timeline, below the job's review_threshold (LOW_CONFIDENCE_THRESHOLD on
+// the server). An API that predates review_threshold flagged below 0.5.
 const LOW_CONFIDENCE_THRESHOLD = 0.5;
 
 function formatTimestamp(seconds: number): string {

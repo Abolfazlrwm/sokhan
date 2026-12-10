@@ -171,6 +171,53 @@ Sessions: `results/archive/20261209-224000-Abol0pati_whisper-large-v3-turbo-pers
 14 clips and 100 words are still a small sample: the intervals are wide,
 and no claim about long interviews or noisy meetings follows from them.
 
+## Review flags: which confidence finds the errors? (measured 2026-12-10)
+
+Sokhan marks segments below `LOW_CONFIDENCE_THRESHOLD` for human review.
+Up to 1.13 a segment's confidence was faster-whisper's `exp(avg_logprob)`,
+which is computed once per 30-second window and copied to every segment of
+that window. With the default engine it also never reached the old 0.5
+threshold: on this fixture it stayed between 0.84 and 0.97, even on a clip
+with 100% WER, so nothing was ever flagged.
+[confidence.py](confidence.py) decodes every clip with word timestamps and
+compares three signals with the clip's WER
+([stored session](results/confidence-2026-12-10.json); default engine, CPU
+int8, beam 5):
+
+| Signal | Spearman vs WER, 37 clips | 14 held-out clips |
+| --- | --- | --- |
+| `exp(avg_logprob)` of the window (up to 1.13) | −0.26 | −0.42 |
+| **mean probability of the words** (since 1.14) | **−0.44** | **−0.77** |
+| probability of the least likely word | −0.21 | −0.63 |
+
+More negative is better: low confidence should go with high WER. The
+held-out clips are the ones whose sentences the engine never trained on
+(`stats.held_out_audio`, the [overlap report](results/overlap/aliyzd95-common_voice_26_0_fa.json)).
+On them, at the new default threshold of 0.9:
+
+| Signal below 0.9 | Clips with errors flagged | Word errors in flagged clips | Error-free clips flagged |
+| --- | --- | --- | --- |
+| window `exp(avg_logprob)` | 4 of 10 | 9 of 22 | 1 of 4 |
+| mean word probability | 7 of 10 | **17 of 22** | 1 of 4 |
+
+Word timestamps changed the text of none of the 37 clips, nor of the four
+windows the pipeline cut from a 106-second recording. They add an
+alignment pass per window; on a desktop CPU shared with other work, four
+timing comparisons ranged from 21% faster to 20% slower, so the cost could
+not be told apart from run-to-run noise. `WHISPER_WORD_CONFIDENCE=false`
+skips them and stores the window value instead.
+
+Re-decoding is not bit-identical across processes on CPU: a first run of
+this measurement made the same 26 word errors in total, but two borderline
+clips came out differently (2 and 3 errors there, 4 and 1 here), and its
+correlations were stronger (−0.89 against −0.59 on the held-out clips).
+Within one process the decode repeats exactly. The stored session is the
+reference; this recomputes every figure above from it (a test does too):
+
+    python benchmarks/confidence.py --analyse benchmarks/results/confidence-2026-12-10.json \
+        --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
+        --trained-on train validation
+
 ## 12-clip results (v3 stack, measured 2026-11-27, normalization v2)
 
 These rows score punctuation as part of the word (normalization v2), like

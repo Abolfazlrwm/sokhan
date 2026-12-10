@@ -1,7 +1,11 @@
 """The engine passes its decoding knobs through to faster-whisper."""
 
+import math
+from types import SimpleNamespace
+
 import numpy as np
-from sokhan.core.transcribe import FasterWhisperTranscriber
+import pytest
+from sokhan.core.transcribe import FasterWhisperTranscriber, segment_confidence
 
 
 class _CaptureModel:
@@ -73,6 +77,48 @@ def test_vad_filter_defaults_on_and_can_be_disabled(monkeypatch):
 
     kwargs = _captured_kwargs(monkeypatch, {"WHISPER_VAD_FILTER": "false"}, language="fa")
     assert kwargs["vad_filter"] is False
+
+
+def test_word_confidence_asks_for_word_timestamps_and_can_be_disabled(monkeypatch):
+    kwargs = _captured_kwargs(monkeypatch, {}, language="fa")
+    assert kwargs["word_timestamps"] is True
+
+    kwargs = _captured_kwargs(monkeypatch, {"WHISPER_WORD_CONFIDENCE": "false"}, language="fa")
+    assert "word_timestamps" not in kwargs
+
+
+def test_segment_confidence_is_the_mean_word_probability():
+    words = [SimpleNamespace(probability=0.9), SimpleNamespace(probability=0.5)]
+
+    assert segment_confidence(words, avg_logprob=-0.1) == pytest.approx(0.7)
+    # No words reported (word timestamps off): the window's exp(avg_logprob).
+    assert segment_confidence([], avg_logprob=-0.2) == pytest.approx(math.exp(-0.2))
+    assert segment_confidence(None, avg_logprob=-0.2) == pytest.approx(math.exp(-0.2))
+
+
+def test_segments_of_one_window_get_their_own_confidence():
+    """faster-whisper copies one avg_logprob to every segment of a window."""
+
+    class _WindowModel:
+        def transcribe(self, audio, **kwargs):  # noqa: ANN001, ANN003
+            sure = [SimpleNamespace(probability=0.98), SimpleNamespace(probability=0.96)]
+            unsure = [SimpleNamespace(probability=0.41), SimpleNamespace(probability=0.62)]
+            segments = [
+                SimpleNamespace(
+                    text="سلام بر تو", start=0.0, end=1.0, avg_logprob=-0.15, words=sure
+                ),
+                SimpleNamespace(
+                    text="حالت چطور است", start=1.0, end=2.0, avg_logprob=-0.15, words=unsure
+                ),
+            ]
+            return iter(segments), None
+
+    transcriber = FasterWhisperTranscriber()
+    transcriber._model = _WindowModel()
+    segments = transcriber.transcribe(np.zeros(32000, dtype=np.float32), 16000, "fa")
+
+    assert [segment.confidence for segment in segments] == pytest.approx([0.97, 0.515])
+    assert [segment.avg_logprob for segment in segments] == [-0.15, -0.15]
 
 
 def test_drift_guard_does_not_fire_on_clean_decode(monkeypatch):

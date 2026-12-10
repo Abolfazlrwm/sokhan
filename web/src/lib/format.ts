@@ -1,7 +1,7 @@
 /**
  * Display helpers shared by the dashboard pages.
  *
- * Timestamps arrive from the API in UTC. Since 1.13.1 every one carries its
+ * Timestamps arrive from the API in UTC. Since 1.14 every one carries its
  * offset ("...Z"); older API versions on SQLite sent naive UTC strings,
  * which `new Date()` reads as *local* time - a Tehran user saw every job
  * three and a half hours early. A string without an offset is therefore

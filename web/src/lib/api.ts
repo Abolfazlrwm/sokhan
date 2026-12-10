@@ -42,7 +42,7 @@ export interface QuotaInfo {
   reserved_minutes?: number;
   remaining_minutes: number;
   month: string;
-  /** Whether the server can summarize (SUMMARY_ENABLED and an LLM); absent before 1.13.1. */
+  /** Whether the server can summarize (SUMMARY_ENABLED and an LLM); absent before 1.14. */
   summary_available?: boolean;
 }
 
@@ -73,7 +73,7 @@ export interface TranscriptSegment {
   start: number;
   end: number;
   speaker: string | null;
-  /** Model confidence exp(avg_logprob) in (0, 1]; null when unavailable. */
+  /** Model confidence in (0, 1]: the mean probability of the segment's words; null when unavailable. */
   confidence: number | null;
   text: string;
   original_text?: string | null;
