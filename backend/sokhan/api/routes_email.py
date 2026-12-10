@@ -19,7 +19,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import time
 from typing import Literal
 
@@ -51,7 +50,6 @@ logger = logging.getLogger("sokhan.auth")
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-_PLAUSIBLE_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 _MAIL_DISABLED = {"code": "mail_disabled", "message": "this server does not send email"}
 _INVALID_LINK = {
@@ -77,6 +75,17 @@ class VerifyEmail(BaseModel):
 
 class ResendVerification(BaseModel):
     locale: Literal["fa", "en"] = "fa"
+
+
+def _plausible_email(email: str) -> bool:
+    """``local@domain.tld`` without whitespace; linear time, no regex."""
+    if not email or len(email) > _MAX_EMAIL_LENGTH or any(char.isspace() for char in email):
+        return False
+    local, at, domain = email.rpartition("@")
+    if not at or not local or "@" in local:
+        return False
+    name, dot, tld = domain.rpartition(".")
+    return bool(dot and name and tld)
 
 
 def _require_mail() -> None:
@@ -115,7 +124,7 @@ def forgot_password(
     """
     _require_mail()
     email = payload.email.strip().lower()
-    if len(email) > _MAX_EMAIL_LENGTH or not _PLAUSIBLE_EMAIL.match(email):
+    if not _plausible_email(email):
         raise HTTPException(422, "invalid email address")
     user = session.scalar(select(User).where(User.email == email))
     if user is None or not account_mail.has_mailbox(user):

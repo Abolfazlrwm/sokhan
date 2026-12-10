@@ -301,7 +301,7 @@ def test_failed_delivery_is_logged_without_the_address(app, caplog):
         OutgoingMail(to="private@example.com", subject="s", text="t", html="h")
     )
     assert sent is False
-    assert "example.com" in caplog.text
+    assert "to an address at example.com" in caplog.text
     assert "private@" not in caplog.text
 
 
@@ -598,3 +598,14 @@ def test_send_test_email_says_when_email_is_off(app, capsys):
 
     assert main(["send-test-email", "ops@example.com"]) == 1
     assert "disabled" in capsys.readouterr().out
+
+
+def test_forgot_password_email_check_is_linear_and_strict():
+    from sokhan.api.routes_email import _plausible_email
+
+    assert _plausible_email("a@b.co")
+    for bad in ["", "a@b", "@b.co", "a@.co", "a@b.", "a b@c.de", "a@b@c.de", "x" * 300 + "@b.co"]:
+        assert not _plausible_email(bad), bad
+    started = time.perf_counter()
+    assert not _plausible_email("!@!." + "!." * 120)
+    assert time.perf_counter() - started < 0.05
