@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- `GET /auth/status`: who is signed in, if anyone, with the CSRF token —
+  `signed_in: false` for a visitor instead of a 401.
+
 ### Changed
 
 - **Long recordings are cut at pauses, not mid-word.** Whisper decodes 30
@@ -40,6 +45,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Fixed
 
+- Every public page logged a failed request in the browser console of a
+  visitor: the dashboard asked `GET /auth/session` who was signed in, and
+  that answers 401 when no one is. The dashboard now asks
+  `GET /auth/status` (falling back to `/auth/session` on an older API), and
+  an end-to-end test fails on any console error or failed request on the
+  landing and sign-in pages.
 - Subtitle cues could overlap where two windows met (a cue starting before
   the previous one ended; players then show both lines or drop one). Merged
   segments never overlap now, which a property test checks on random

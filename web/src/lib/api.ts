@@ -26,7 +26,7 @@ export interface AuthResponse {
 }
 
 export interface SessionState {
-  /** "unknown" until GET /auth/session has answered once. */
+  /** "unknown" until GET /auth/status has answered once. */
   status: "unknown" | "signedIn" | "signedOut";
   email: string | null;
   csrfToken: string | null;
@@ -176,12 +176,26 @@ export function loadSession(): Promise<void> {
   }
   sessionRequest ??= (async () => {
     try {
-      const response = await fetch(`${API_BASE}/auth/session`, { credentials: "include" });
+      // /auth/status answers a visitor with signed_in: false, where
+      // /auth/session's 401 would log an error in every visitor's console.
+      let response = await fetch(`${API_BASE}/auth/status`, { credentials: "include" });
+      if (response.status === 404) {
+        // An API older than the dashboard (before 1.14) has no /auth/status.
+        response = await fetch(`${API_BASE}/auth/session`, { credentials: "include" });
+      }
       if (!response.ok) {
         setSession(SIGNED_OUT, false);
         return;
       }
-      const body = (await response.json()) as { email: string; csrf_token: string };
+      const body = (await response.json()) as {
+        signed_in?: boolean;
+        email?: string | null;
+        csrf_token?: string | null;
+      };
+      if (body.signed_in === false || !body.email || !body.csrf_token) {
+        setSession(SIGNED_OUT, false);
+        return;
+      }
       setSession({ status: "signedIn", email: body.email, csrfToken: body.csrf_token }, false);
     } catch {
       setSession(SIGNED_OUT, false);
