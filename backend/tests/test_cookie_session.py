@@ -103,7 +103,16 @@ def test_session_without_any_credentials_is_401(client):
     assert client.get("/auth/session").status_code == 401
 
 
-SIGNED_OUT = {"signed_in": False, "id": None, "email": None, "csrf_token": None}
+# What the server says about email delivery, signed in or not.
+SERVER = {"email_enabled": False, "email_verification_required": False}
+SIGNED_OUT = {
+    "signed_in": False,
+    "id": None,
+    "email": None,
+    "csrf_token": None,
+    "email_verified": None,
+    **SERVER,
+}
 
 
 def test_status_answers_a_visitor_without_an_error(client):
@@ -118,7 +127,7 @@ def test_status_reports_a_cookie_session_as_session_does(cookie_client):
 
     status = cookie_client.get("/auth/status").json()
 
-    assert status == {"signed_in": True, **cookie_client.get("/auth/session").json()}
+    assert status == {"signed_in": True, **cookie_client.get("/auth/session").json(), **SERVER}
     assert status["csrf_token"] == body["csrf_token"]
 
 

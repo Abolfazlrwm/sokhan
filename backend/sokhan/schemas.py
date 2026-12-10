@@ -45,6 +45,9 @@ class SessionOut(BaseModel):
     id: str
     email: str
     csrf_token: str
+    # Whether the owner confirmed the address; null for Telegram accounts,
+    # which have none.
+    email_verified: bool | None = None
 
 
 class SessionStatus(BaseModel):
@@ -54,6 +57,23 @@ class SessionStatus(BaseModel):
     id: str | None = None
     email: str | None = None
     csrf_token: str | None = None
+    email_verified: bool | None = None
+    # Whether this server sends email (password reset, verification): the
+    # dashboard shows those flows only when it does.
+    email_enabled: bool = False
+    # Whether uploads need a confirmed address (REQUIRE_VERIFIED_EMAIL).
+    email_verification_required: bool = False
+
+
+class Accepted(BaseModel):
+    """A request was accepted; any email it causes is sent in the background."""
+
+    status: str = "accepted"
+
+
+class EmailVerified(BaseModel):
+    email: str
+    email_verified: bool
 
 
 class JobCreated(BaseModel):

@@ -11,6 +11,8 @@ Deliberately lightweight for v1:
 - GET /auth/session tells a signed-in client who it is (401 otherwise);
   GET /auth/status answers visitors too, with `signed_in: false`
 - POST /auth/password changes the password of a signed-in web account
+- password reset and address verification by email live in routes_email;
+  sign-up and password changes here queue the matching emails
 
 Sign-in through the web flows (register, login, token-login) also sets the
 token as an httpOnly session cookie, so the dashboard never has to keep it
@@ -37,13 +39,15 @@ import hashlib
 import hmac
 import re
 import secrets
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from sokhan.api import account_mail
 from sokhan.api.deps import (
     SESSION_COOKIE,
     find_user,
@@ -62,9 +66,10 @@ from sokhan.auth import (
     verify_password,
 )
 from sokhan.config import get_settings
+from sokhan.core.mail import mail_enabled
 from sokhan.core.throttle import FailureThrottle
 from sokhan.db import get_db
-from sokhan.models import User
+from sokhan.models import User, utcnow
 from sokhan.schemas import AuthResponse, SessionOut, SessionStatus, WellFormedText
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -150,6 +155,11 @@ class Credentials(BaseModel):
     password: WellFormedText
 
 
+class Registration(Credentials):
+    # Language of the verification email (the dashboard sends its own).
+    locale: Literal["fa", "en"] = "fa"
+
+
 class TelegramLogin(BaseModel):
     telegram_id: int
     username: WellFormedText | None = None
@@ -162,6 +172,8 @@ class TokenLogin(BaseModel):
 class PasswordChange(BaseModel):
     current_password: WellFormedText
     new_password: WellFormedText
+    # Language of the "your password changed" notice.
+    locale: Literal["fa", "en"] = "fa"
 
 
 def _validate_credentials(email: str, password: str) -> str:
@@ -229,11 +241,18 @@ def _end_session(request: Request, response: Response) -> None:
 
 @router.post("/register", response_model=AuthResponse, responses=errors(409))
 def register(
-    payload: Credentials,
+    payload: Registration,
     request: Request,
     response: Response,
+    background: BackgroundTasks,
     session: Session = Depends(get_db),
 ) -> AuthResponse:
+    """Create an email account and sign it in.
+
+    When the server sends email, a verification link goes to the address
+    in the background; the account works right away unless
+    REQUIRE_VERIFIED_EMAIL holds uploads until the link is opened.
+    """
     email = _validate_credentials(payload.email, payload.password)
     if session.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "email already registered")
@@ -252,6 +271,7 @@ def register(
         # the check above and this INSERT; the unique index decided.
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "email already registered") from None
+    account_mail.queue_verification(background, user, payload.locale, _device_key())
     _remember_device(request, response, user)
     return _start_session(request, response, user, token)
 
@@ -273,6 +293,7 @@ def reset_login_throttle() -> None:
     global _login_throttle, _device_key_cache
     _login_throttle = None
     _device_key_cache = None
+    account_mail.reset_mail_throttle()
 
 
 @router.post("/login", response_model=AuthResponse, responses=errors(401, 429))
@@ -345,6 +366,7 @@ def change_password(
     payload: PasswordChange,
     request: Request,
     response: Response,
+    background: BackgroundTasks,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> AuthResponse:
@@ -354,6 +376,7 @@ def change_password(
     connect code that held the old session stops working - the point of
     changing a password after a suspected leak. This browser stays signed
     in with the new token. Telegram accounts have no password to change.
+    When the server sends email, the owner gets a notice with a reset link.
     """
     if user.telegram_id is not None:
         raise HTTPException(
@@ -371,6 +394,7 @@ def change_password(
     user.password_hash = hash_password(payload.new_password)
     user.token_hash = token_hash(token)
     session.commit()
+    account_mail.queue_password_changed(background, user, payload.locale, utcnow())
     return _start_session(request, response, user, token)
 
 
@@ -403,7 +427,12 @@ def current_session(
     The dashboard cannot read its httpOnly cookie, so it asks here after a
     reload; a 401 means signed out.
     """
-    return SessionOut(id=user.id, email=user.email, csrf_token=csrf_token_for(token))
+    return SessionOut(
+        id=user.id,
+        email=user.email,
+        csrf_token=csrf_token_for(token),
+        email_verified=account_mail.email_verified_flag(user),
+    )
 
 
 @router.get("/status", response_model=SessionStatus)
@@ -417,11 +446,22 @@ def session_status(
     of every public page; this answers `signed_in: false` instead. An
     unknown or revoked token is the same as none.
     """
+    settings = get_settings()
+    email_enabled = mail_enabled(settings)
+    required = settings.require_verified_email
     user = find_user(session, token) if token else None
     if user is None or token is None:
-        return SessionStatus(signed_in=False)
+        return SessionStatus(
+            signed_in=False, email_enabled=email_enabled, email_verification_required=required
+        )
     return SessionStatus(
-        signed_in=True, id=user.id, email=user.email, csrf_token=csrf_token_for(token)
+        signed_in=True,
+        id=user.id,
+        email=user.email,
+        csrf_token=csrf_token_for(token),
+        email_verified=account_mail.email_verified_flag(user),
+        email_enabled=email_enabled,
+        email_verification_required=required,
     )
 
 

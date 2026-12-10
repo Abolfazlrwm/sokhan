@@ -177,6 +177,33 @@ class Settings(BaseSettings):
     login_max_failures: int = 10
     login_failure_window_seconds: int = 900
 
+    # Outgoing email (sokhan.core.mail): password reset links, address
+    # verification and "your password changed" notices. MAIL_BACKEND=auto
+    # sends over SMTP when SMTP_HOST is set and keeps email off otherwise;
+    # "file" writes .eml files into DATA_DIR/mail-outbox (development and
+    # tests); "none" turns email off. SMTP_SECURITY: starttls (port 587),
+    # ssl (implicit TLS, port 465) or none (a local relay only - credentials
+    # are refused over plain text).
+    mail_backend: Literal["auto", "smtp", "file", "none"] = "auto"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_timeout_seconds: float = 15.0
+    # Sender, e.g. "Sokhan <no-reply@example.com>"; empty = SMTP_USERNAME.
+    mail_from: str = ""
+    # Lifetime of the links in the emails.
+    password_reset_ttl_minutes: int = 30
+    email_verification_ttl_hours: int = 48
+    # Emails one address can be sent per hour (reset requests and
+    # verification resends), so the endpoints cannot be used to flood an
+    # inbox. Further requests are accepted but send nothing.
+    mail_max_per_address_per_hour: int = 3
+    # Only accounts with a confirmed address may upload. Needs email
+    # delivery; Telegram accounts are exempt (they have no address).
+    require_verified_email: bool = False
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

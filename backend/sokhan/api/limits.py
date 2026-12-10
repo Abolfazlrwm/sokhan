@@ -21,9 +21,30 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sokhan.config import get_settings
+from sokhan.core.mail import mail_enabled
 from sokhan.core.plans import Plan, plan_for_user
 from sokhan.core.quota import QuotaExceededError, ensure_quota
 from sokhan.models import User, utcnow
+
+
+def ensure_verified_email(user: User) -> None:
+    """403 ``email_unverified`` when REQUIRE_VERIFIED_EMAIL holds uploads.
+
+    Without it, a throwaway address per free allowance is all it takes to
+    multiply the free tier. Telegram accounts are exempt: Telegram already
+    tied them to a phone number, and they have no address to confirm.
+    """
+    settings = get_settings()
+    if not (settings.require_verified_email and mail_enabled(settings)):
+        return
+    if user.telegram_id is None and user.email_verified_at is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "email_unverified",
+                "message": "confirm your email address before uploading",
+            },
+        )
 
 
 def resolve_plan(user: User) -> Plan:

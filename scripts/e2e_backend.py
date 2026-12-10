@@ -7,6 +7,9 @@ The fake engine is injected here, never through configuration, so a
 production deployment cannot be switched to it by accident.
 
     python scripts/e2e_backend.py            # API on 127.0.0.1:8765
+
+Emails (password reset, verification) are written to
+``$SOKHAN_E2E_DATA/mail-outbox`` instead of being sent.
 """
 
 from __future__ import annotations
@@ -25,6 +28,9 @@ os.environ.setdefault("DATA_DIR", str(data_dir))
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / 'e2e.sqlite3').as_posix()}")
 os.environ.setdefault("CELERY_ENABLED", "false")
 os.environ.setdefault("AUTH_COOKIE_SECURE", "false")
+# Email goes to DATA_DIR/mail-outbox as .eml files; the browser tests read
+# the reset and verification links from there.
+os.environ.setdefault("MAIL_BACKEND", "file")
 
 import uvicorn  # noqa: E402
 from sokhan.core.transcribe import FakeTranscriber, set_transcriber  # noqa: E402
