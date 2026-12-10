@@ -108,7 +108,7 @@ docker pull ghcr.io/abolfazlrwm/sokhan-web:latest
 `build:` blocks: keep `up -d --build` to build locally, or
 `docker compose -f deploy/docker-compose.yml pull` and
 `up -d --no-build` to run the published images. Pinned versions follow the
-git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.14.1`). The dashboard calls
+git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.15.0`). The dashboard calls
 the API through its own `/api` path, which the web server proxies to
 `API_PROXY_TARGET` (default `http://api:8000`, baked at build time), so one
 image works on any host or domain.
