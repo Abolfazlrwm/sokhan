@@ -217,6 +217,34 @@ def test_quota_reports_plan_fields(client, seeded_user):
     assert body["max_file_minutes"] == 10
     assert body["limit_minutes"] == 30
     assert body["plan_expires_at"] is None
+    # SUMMARY_ENABLED=false in the test settings: the dashboard must not
+    # offer a summary the server will never produce.
+    assert body["summary_available"] is False
+
+
+@pytest.mark.parametrize(
+    ("env", "available"),
+    [
+        ({"SUMMARY_ENABLED": "true"}, False),  # on, but no LLM configured
+        (
+            {
+                "SUMMARY_ENABLED": "true",
+                "LLM_API_KEY": "sk-test",
+                "LLM_API_BASE": "https://llm.example/v1",
+                "LLM_MODEL": "small",
+            },
+            True,
+        ),
+    ],
+)
+def test_quota_reports_whether_summaries_are_available(app_factory, seeded_user, env, available):
+    from fastapi.testclient import TestClient
+
+    with TestClient(app_factory(**env)) as client:
+        body = client.get(
+            "/quota", headers={"Authorization": f"Bearer {seeded_user['token']}"}
+        ).json()
+    assert body["summary_available"] is available
 
 
 def test_quota_reports_pro_after_grant(client, seeded_user, admin_headers):
