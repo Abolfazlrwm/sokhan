@@ -125,3 +125,6 @@ def test_merged_timeline_is_sorted_clamped_and_never_empty_text(chunks, overlap,
         assert 0.0 <= segment.start < segment.end <= round(duration, 3) + 1e-9
         assert segment.end - segment.start >= MIN_SEGMENT_SECONDS - 0.001
         assert segment.text.strip()
+    # Cues never overlap: a player would stack them on top of each other.
+    for earlier, later in zip(merged, merged[1:], strict=False):
+        assert later.start >= earlier.end - 1e-9
