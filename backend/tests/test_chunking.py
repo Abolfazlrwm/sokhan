@@ -71,17 +71,38 @@ def _is_silent_at(samples, index, radius=80):
     return float(np.max(np.abs(window))) == 0.0
 
 
-def test_find_pause_returns_the_latest_pause_in_the_searched_tail():
+def _window_with_pauses(pauses):
+    """30 s of noise "speech" with silent gaps: {start second: length}."""
+    rng = np.random.default_rng(1)
+    window = rng.standard_normal(30 * SR).astype(np.float32) * 0.1
+    for start, length in pauses.items():
+        window[int(start * SR) : int((start + length) * SR)] = 0.0
+    return window
+
+
+def test_find_pause_cuts_in_the_middle_of_the_longest_pause_in_the_tail():
+    # A breath late in the window loses to the longer sentence break before
+    # it; the even longer pause at 10 s lies outside the searched tail.
+    window = _window_with_pauses({10.0: 2.0, 22.0: 0.9, 27.0: 0.4})
+    cut = find_pause(window, SR)
+    assert cut is not None
+    assert abs(cut / SR - 22.45) < 0.05
+    assert _is_silent_at(window, cut)
+
+
+def test_find_pause_prefers_the_latest_of_equally_long_pauses():
+    window = _window_with_pauses({21.0: 0.6, 26.0: 0.6})
+    cut = find_pause(window, SR)
+    assert cut is not None
+    assert abs(cut / SR - 26.3) < 0.05
+
+
+def test_find_pause_cuts_in_silence_of_a_speech_like_window():
     window = speech_like(30)
     cut = find_pause(window, SR)
     assert cut is not None
     assert 20 * SR <= cut < 30 * SR
     assert _is_silent_at(window, cut)
-    # No later silence exists: everything after the cut's pause is speech
-    # until the end of the window, or another, earlier-ending pause.
-    later = window[cut:]
-    gaps = np.flatnonzero(np.abs(later) > 0)
-    assert gaps.size > 0
 
 
 def test_find_pause_ignores_continuous_sound_and_silence():

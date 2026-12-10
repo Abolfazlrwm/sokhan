@@ -2,11 +2,12 @@
 
 Whisper decodes at most 30 seconds at a time, so a recording is split into
 windows. A window that ends in the middle of a word loses or garbles that
-word, and the next window hears it again. Since 1.13.1 each window is cut at
-the latest pause in its last ten seconds (`find_pause`): the two windows
-then share no audio and nothing is transcribed twice. Only when a window
-holds no pause at all (continuous speech or noise) is it cut at full length
-with a small overlap, which the merge step uses to repair the seam.
+word, and the next window hears it again. Each window is therefore cut in
+the longest pause of its last ten seconds (`find_pause`), the likeliest
+boundary between two sentences, and the two windows share no audio, so
+nothing is transcribed twice. Only when a window holds no pause at all
+(continuous speech or noise) is it cut at full length with a small overlap,
+which the merge step uses to repair the seam.
 
 Two entry points share one behaviour: `chunk_samples` slices an in-memory
 array (legacy, and required by the diarizers), `iter_chunks` consumes a
@@ -55,11 +56,13 @@ class Chunk:
 def find_pause(
     window: np.ndarray, sample_rate: int, search_seconds: float = PAUSE_SEARCH_SECONDS
 ) -> int | None:
-    """Sample offset of the latest pause in the last `search_seconds` of `window`.
+    """Sample offset of the longest pause in the last `search_seconds` of `window`.
 
-    The offset is the middle of the last quiet stretch, so both neighbouring
-    windows keep a little silence. None when the window has no speech or no
-    pause in the searched part.
+    A long pause is the likeliest end of a sentence, a short one often a
+    breath inside it; of equally long pauses the latest wins, which keeps
+    the window long. The offset is the middle of the quiet stretch, so both
+    neighbouring windows keep a little silence. None when the window has no
+    speech or no pause in the searched part.
     """
     frame = max(1, int(round(_PAUSE_FRAME_SECONDS * sample_rate)))
     frames = len(window) // frame
@@ -73,17 +76,16 @@ def find_pause(
     kernel = np.ones(_PAUSE_SMOOTHING_FRAMES) / _PAUSE_SMOOTHING_FRAMES
     smoothed = np.convolve(level, kernel, mode="same")
     first = max(0, frames - int(round(search_seconds * sample_rate / frame)))
-    quiet = np.flatnonzero(smoothed[first:] <= _PAUSE_RELATIVE_LEVEL * speech)
-    if quiet.size == 0:
+    quiet = (smoothed[first:] <= _PAUSE_RELATIVE_LEVEL * speech).astype(np.int8)
+    if not quiet.any():
         return None
-    # The last run of consecutive quiet frames, and its middle frame.
-    run_end = int(quiet[-1])
-    run_start = run_end
-    for index in quiet[-2::-1]:
-        if int(index) != run_start - 1:
-            break
-        run_start = int(index)
-    middle = first + (run_start + run_end) // 2
+    # Runs of consecutive quiet frames as [start, end) pairs; pick the
+    # longest, the latest among equals, and cut at its middle frame.
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], quiet, [0]))))
+    starts, ends = edges[0::2], edges[1::2]
+    lengths = ends - starts
+    best = len(lengths) - 1 - int(np.argmax(lengths[::-1]))
+    middle = first + (int(starts[best]) + int(ends[best]) - 1) // 2
     return middle * frame + frame // 2
 
 
