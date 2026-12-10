@@ -25,6 +25,7 @@ from sokhan.api.serializers import job_to_out
 from sokhan.config import get_settings
 from sokhan.core.plans import active_plans
 from sokhan.core.quota import get_quota_info
+from sokhan.core.summary import summaries_available
 from sokhan.db import get_db
 from sokhan.models import User, utcnow
 from sokhan.schemas import (
@@ -134,6 +135,7 @@ def quota(
         reserved_minutes=info.reserved_minutes,
         remaining_minutes=info.remaining_minutes,
         month=info.month,
+        summary_available=summaries_available(),
     )
 
 

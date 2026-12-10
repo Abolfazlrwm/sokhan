@@ -77,14 +77,20 @@ class OpenAICompatibleSummarizer:
         return content.strip() or None
 
 
-def get_summarizer() -> Summarizer:
+def summaries_available() -> bool:
+    """Whether this server can summarize: the feature is on and an LLM is configured."""
     settings = get_settings()
-    if (
+    return bool(
         settings.summary_enabled
         and settings.llm_api_key
         and settings.llm_api_base
         and settings.llm_model
-    ):
+    )
+
+
+def get_summarizer() -> Summarizer:
+    settings = get_settings()
+    if summaries_available():
         return OpenAICompatibleSummarizer(
             settings.llm_api_base, settings.llm_api_key, settings.llm_model
         )

@@ -45,6 +45,9 @@ test("a user signs up, transcribes a recording, exports and deletes the account"
 
   // Upload: the real multipart route, quota gates and inline pipeline.
   await page.goto("/en/new");
+  // The E2E server has no LLM configured, so no summary is offered.
+  await expect(page.getByText(/minutes left this month/)).toBeVisible();
+  await expect(page.getByText("Automatic summary")).toHaveCount(0);
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: "salam.wav", mimeType: "audio/wav", buffer: toneWav(4) });
