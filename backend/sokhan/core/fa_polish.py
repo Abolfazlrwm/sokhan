@@ -1,10 +1,12 @@
 """Orthographic polish for Persian ASR output (v2 quality pass).
 
 Whisper writes Persian reasonably but its orthography is sloppy: prefixes
-that belong behind a ZWNJ arrive as separate tokens ("می کنی"), the imperative
-prefix "ب" is mis-split into the real word "بی" ("بی پوش" for "بپوش"),
-Arabic look-alike code points leak through, and Latin digits appear in
-Persian sentences.
+that belong behind a ZWNJ arrive as separate tokens ("می کنی") or glued to
+the verb ("میکنی"), suffixes are glued to a final ه ("جادههای"), clitics
+are written as words of their own ("کرده ایم"), the imperative prefix "ب"
+is mis-split into the real word "بی" ("بی پوش" for "بپوش"), Arabic
+look-alike code points leak through, and Latin digits appear in Persian
+sentences.
 
 `polish_transcript` repairs exactly these surface forms — it never rewords
 (colloquial speech stays colloquial), so it is safe to apply to BOTH the
@@ -18,6 +20,8 @@ measured stack: small 78.0% -> medium 59.8% WER, see benchmarks/).
 """
 
 from __future__ import annotations
+
+import re
 
 _ZWNJ = "\u200c"
 
@@ -49,124 +53,52 @@ _LATIN_DIGITS = {d: chr(0x06F0 + i) for i, d in enumerate("0123456789")}
 
 # ------------------------------------------------------------------- lexicon
 
-# Very common verbs Whisper writes without the ZWNJ: "میکنم" -> "می‌کنم".
-_ZWNJ_WORDS = {
-    "میکنم",
-    "میکنی",
-    "میکند",
-    "میکنیم",
-    "میکنید",
-    "میکنند",
-    "میشوم",
-    "میشوی",
-    "میشود",
-    "میشویم",
-    "میشوید",
-    "میشوند",
-    "میگویم",
-    "میگویی",
-    "میگوید",
-    "میگوییم",
-    "میگویید",
-    "میگویند",
-    "میگم",
-    "میگی",
-    "میگه",
-    "میگن",
-    "میخواهم",
-    "میخواهی",
-    "میخواهد",
-    "میخواهیم",
-    "میخواهید",
-    "میخواهند",
-    "میخوام",
-    "میخوای",
-    "میخواد",
-    "میخوان",
-    "میدانم",
-    "میدانی",
-    "میداند",
-    "میدانیم",
-    "میدانید",
-    "میدانند",
-    "میدم",
-    "میدی",
-    "میده",
-    "میدن",
-    "میبرم",
-    "میبری",
-    "میبرد",
-    "میبریم",
-    "میبرید",
-    "میبرند",
-    "میرم",
-    "میری",
-    "میره",
-    "میرن",
-    "میروم",
-    "میروی",
-    "میرود",
-    "میرویم",
-    "میروید",
-    "میروند",
-    "میآیم",
-    "میآیی",
-    "میآید",
-    "میآییم",
-    "میآیید",
-    "میآیند",
-    "میشنوم",
-    "میشنوی",
-    "میشنود",
-    "میشنویم",
-    "میشنوید",
-    "میشنوند",
-    "میبینم",
-    "میبینی",
-    "میبیند",
-    "میبینیم",
-    "میبینید",
-    "میبینند",
-    "میشه",
-    "نمیکنم",
-    "نمیکنی",
-    "نمیکند",
-    "نمیکنیم",
-    "نمیکنید",
-    "نمیکنند",
-    "نمیشود",
-    "نمیشه",
-    "نمیگویم",
-    "نمیگم",
-    "نمیگی",
-    "نمیگه",
-    "نمیگن",
-    "نمیخواهم",
-    "نمیخواهد",
-    "نمیخوام",
-    "نمیخواد",
-    "نمیدانم",
-    "نمیدانی",
-    "نمیداند",
-    "نمیدونم",
-    "نمیدونی",
-    "نمیدونه",
-    "نمیدونن",
-    "نمیدم",
-    "نمیدی",
-    "نمیده",
-    "نمیدن",
-    "نمیرم",
-    "نمیری",
-    "نمیره",
-    "نمیرن",
-    "نمیرود",
-    "نمیآید",
-    "نمیاد",
-    "نمیبینم",
-    "نمیبینی",
-    "نمیبیند",
-}
+# می/نمی verb forms Whisper writes without the ZWNJ ("میکنم" -> "می‌کنم"),
+# generated from verb stems and person endings, formal and colloquial. A
+# form that is also another word is left out: میدانی ("field", as in
+# دو و میدانی), میدوی (Midway), میخونه (tavern), میشی (hazel).
+_PRESENT_STEMS = (
+    "کن", "شو", "گوی", "خواه", "دان", "ده", "بر", "رو", "آی", "شنو", "بین", "توان",
+    "زن", "گیر", "خور", "رس", "نویس", "خوان", "گذار", "ساز", "پرس", "فهم", "کش",
+    "گرد", "نشین", "پذیر", "فرست", "رسان", "شناس", "ترس", "خند", "دو", "آور", "خر",
+    "فروش", "پوش", "بند", "شکن", "ریز", "سوز", "افت", "اندیش", "مان", "گذر", "خواب",
+)  # fmt: skip
+_PRESENT_ENDINGS = ("م", "ی", "د", "یم", "ید", "ند")
+_COLLOQUIAL_STEMS = (
+    "گ", "د", "ر", "دون", "تون", "خون", "ش", "ذار", "کن", "زن", "گیر", "خور", "رس",
+    "بین", "پرس", "فهم", "کش", "شنو", "نویس", "خواب", "پوش", "خر", "ساز", "فرست",
+    "ترس", "خند", "شناس", "گرد", "بند", "ریز", "افت", "بر",
+)  # fmt: skip
+_COLLOQUIAL_ENDINGS = ("م", "ی", "ه", "یم", "ین", "ن")
+_PAST_STEMS = (
+    "کرد", "شد", "گفت", "خواست", "دانست", "رفت", "آمد", "اومد", "داد", "برد", "زد",
+    "گرفت", "خورد", "رسید", "نوشت", "خواند", "خوند", "توانست", "تونست", "دونست",
+    "دید", "شنید", "گذاشت", "ذاشت", "ساخت", "پرسید", "فهمید", "کشید", "گشت", "نشست",
+    "پذیرفت", "فرستاد", "رساند", "شناخت", "ترسید", "خندید", "دوید", "آورد", "خرید",
+    "فروخت", "پوشید", "بست", "شکست", "ریخت", "سوخت", "افتاد", "ماند", "موند", "گذشت",
+    "خوابید",
+)  # fmt: skip
+_PAST_ENDINGS = ("م", "ی", "", "یم", "ید", "ند", "ین", "ن")
+# Colloquial "want": میخوام, but the third person is میخواد.
+_COLLOQUIAL_WANT = ("خوام", "خوای", "خواد", "خوایم", "خواین", "خوان")
+_NOT_VERBS = frozenset({"میدانی", "میدوی", "میخونه", "میشی"})
+
+
+def _verb_forms() -> frozenset[str]:
+    forms = {stem + ending for stem in _PRESENT_STEMS for ending in _PRESENT_ENDINGS}
+    forms |= {stem + ending for stem in _COLLOQUIAL_STEMS for ending in _COLLOQUIAL_ENDINGS}
+    forms |= {stem + ending for stem in _PAST_STEMS for ending in _PAST_ENDINGS}
+    forms |= set(_COLLOQUIAL_WANT)
+    return frozenset(prefix + form for prefix in ("می", "نمی") for form in forms) - _NOT_VERBS
+
+
+_ZWNJ_WORDS = _verb_forms()
+
+# A suffix glued to a final ه makes the ه take its medial shape, which is
+# never right: "جادههای" -> "جاده‌های", "سادهتر" -> "ساده‌تر". Comparatives
+# need a stem of three letters or more, so بهتر, مهتر and کهتر stay whole.
+_GLUED_PLURAL = re.compile("^(.+ه)(ها|های|هایی|هایم|هایت|هایش|هایمان|هایتان|هایشان)$")
+_GLUED_COMPARATIVE = re.compile("^(.{2,}ه)(تر|ترین)$")
 
 # The imperative "ب" is frequently mis-heard as the real word "بی" and
 # emitted as its own token: "بپوش ببین" -> "بی پوش بی بین". Only
@@ -189,87 +121,19 @@ _SPLIT_IMPERATIVES = {
 }
 
 # Separated ZWNJ prefixes: "می کنم" -> "می‌کنم" (fused with the next token).
-_FUSED_PREFIXES = {
-    "می کنم": "می‌کنم",
-    "می کنی": "می‌کنی",
-    "می کند": "می‌کند",
-    "می کنیم": "می‌کنیم",
-    "می کنید": "می‌کنید",
-    "می کنند": "می‌کنند",
-    "می شود": "می‌شود",
-    "می شن": "می‌شن",
-    "می شه": "می‌شه",
-    "می گویم": "می‌گویم",
-    "می گویی": "می‌گویی",
-    "می گوید": "می‌گوید",
-    "می گوییم": "می‌گوییم",
-    "می گویید": "می‌گویید",
-    "می گویند": "می‌گویند",
-    "می گم": "می‌گم",
-    "می گی": "می‌گی",
-    "می گه": "می‌گه",
-    "می گن": "می‌گن",
-    "می خواهم": "می‌خواهم",
-    "می خواهی": "می‌خواهی",
-    "می خواهد": "می‌خواهد",
-    "می خواهیم": "می‌خواهیم",
-    "می خواهید": "می‌خواهید",
-    "می خواهند": "می‌خواهند",
-    "می خوام": "می‌خوام",
-    "می خوای": "می‌خوای",
-    "می خواد": "می‌خواد",
-    "می دانم": "می‌دانم",
-    "می دانی": "می‌دانی",
-    "می داند": "می‌داند",
-    "می دونم": "می‌دونم",
-    "می دونی": "می‌دونی",
-    "می دونه": "می‌دونه",
-    "می دم": "می‌دم",
-    "می دی": "می‌دی",
-    "می ده": "می‌ده",
-    "می دن": "می‌دن",
-    "می برم": "می‌برم",
-    "می برد": "می‌برد",
-    "می رم": "می‌رم",
-    "می ری": "می‌ری",
-    "می ره": "می‌ره",
-    "می رن": "می‌رن",
-    "می روم": "می‌روم",
-    "می رود": "می‌رود",
-    "می آیم": "می‌آیم",
-    "می آید": "می‌آید",
-    "می این": "می‌این",
-    "می شنوم": "می‌شنوم",
-    "می شنوی": "می‌شنوی",
-    "می شنود": "می‌شنود",
-    "می بینم": "می‌بینم",
-    "می بینی": "می‌بینی",
-    "می بیند": "می‌بیند",
-    "نمی کنم": "نمی‌کنم",
-    "نمی کنی": "نمی‌کنی",
-    "نمی کند": "نمی‌کند",
-    "نمی شود": "نمی‌شود",
-    "نمی شه": "نمی‌شه",
-    "نمی گم": "نمی‌گم",
-    "نمی گی": "نمی‌گی",
-    "نمی گه": "نمی‌گه",
-    "نمی خوام": "نمی‌خوام",
-    "نمی خواد": "نمی‌خواد",
-    "نمی دانم": "نمی‌دانم",
-    "نمی داند": "نمی‌داند",
-    "نمی دونم": "نمی‌دونم",
-    "نمی رم": "نمی‌رم",
-    "نمی ره": "نمی‌ره",
-    "نمی آید": "نمی‌آید",
-    "نمی این": "نمی‌این",
-    "نمی بینم": "نمی‌بینم",
-    "نمی بیند": "نمی‌بیند",
-}
-
 _PREFIX_TOKENS = ("می", "نمی")
 
 # Separated ZWNJ suffixes: "پروانه های" -> "پروانه‌های" (fused with previous).
 _SUFFIX_TOKENS = ("ها", "های", "هایی", "تر", "ترین")
+
+# Clitics written as separate words after a final ه (fused with previous
+# when `join_clitics`): "خسته ام" -> "خسته‌ام", "جاده ای" -> "جاده‌ای",
+# "خونه ی" -> "خونه‌ی". The previous word needs three letters or more, so
+# که ای / نه ای stay apart, and a word ending in اه (راه, دانشگاه) ends in
+# a spoken h that takes the clitic without a ZWNJ (راهی). A vocative ای
+# after such a word ("به کعبه ای اعرابی", verse) is joined too: rare in
+# speech, common in poetry.
+_CLITIC_TOKENS = ("ام", "ای", "ایم", "اید", "اند", "ی")
 
 # Punctuation marks that swallow the space BEFORE them (closing marks only —
 # opening « and ( keep their leading space).
@@ -308,7 +172,13 @@ def _zwnj_in_word(word: str) -> str:
     return word
 
 
-def _fix_tokens(text: str) -> str:
+def _zwnj_after_final_heh(word: str) -> str:
+    """ZWNJ between a final ه and a glued suffix: "جادههای" -> "جاده‌های"."""
+    match = _GLUED_PLURAL.match(word) or _GLUED_COMPARATIVE.match(word)
+    return match.group(1) + _ZWNJ + match.group(2) if match else word
+
+
+def _fix_tokens(text: str, join_clitics: bool) -> str:
     tokens = text.split()
     fixed: list[str] = []
     for token in tokens:
@@ -318,48 +188,62 @@ def _fix_tokens(text: str) -> str:
             continue
         if core in _ZWNJ_WORDS:
             core = _zwnj_in_word(core)
+        else:
+            core = _zwnj_after_final_heh(core)
         fixed.append(leading + core + trailing)
     # Split-imperative repair needs the previous token, so run after folding.
-    fused = _fuse(fixed)
+    fused = _fuse(fixed, join_clitics)
     repaired: list[str] = []
     for token in fused.split():
-        _leading, core, _trailing = _split_edges(token)
-        if (
-            core in _SPLIT_IMPERATIVES
-            and repaired
-            and repaired[-1].strip("،؛:.!?؟…«»()\"'-–—,") in ("بی", "به")
-        ):
-            repaired[-1] = _SPLIT_IMPERATIVES[core]
-            continue
+        leading, core, trailing = _split_edges(token)
+        if core in _SPLIT_IMPERATIVES and not leading and repaired:
+            previous_leading, previous_core, previous_trailing = _split_edges(repaired[-1])
+            if previous_core in ("بی", "به") and not previous_trailing:
+                # "«بی پوش،" -> "«بپوش،": the marks around the pair survive.
+                repaired[-1] = previous_leading + _SPLIT_IMPERATIVES[core] + trailing
+                continue
         repaired.append(token)
     return " ".join(repaired)
 
 
-def _fuse(tokens: list[str]) -> str:
+def _joins_clitic(previous: str, token: str) -> bool:
+    """True for a clitic written apart after a final ه: "خسته" + "ام"."""
+    leading, core, _trailing = _split_edges(token)
+    if leading or core not in _CLITIC_TOKENS:
+        return False
+    _leading, previous_core, previous_trailing = _split_edges(previous)
+    return (
+        len(previous_core) >= 3
+        and previous_core.endswith("ه")
+        and not previous_core.endswith("اه")
+        and not previous_trailing
+    )
+
+
+def _fuse(tokens: list[str], join_clitics: bool) -> str:
+    """Join tokens that belong behind one ZWNJ ("می کنم", "جاده ها").
+
+    A suffix or clitic keeps the punctuation that follows it ("کتاب ها؟" ->
+    "کتاب‌ها؟") and is never glued across punctuation ("کتاب، ها").
+    """
     out: list[str] = []
     i = 0
     while i < len(tokens):
         tok = tokens[i]
-        bare = tok.strip("،؛:.!?؟…«»()\"'-–—,")
-        if bare in _PREFIX_TOKENS and i + 1 < len(tokens):
-            pair = f"{tok} {tokens[i + 1]}"
-            fused = _FUSED_PREFIXES.get(pair)
-            if fused is None and bare == tok:  # no punctuation on the prefix
-                fused = tok + _ZWNJ + tokens[i + 1]
-            if fused is not None:
-                out.append(fused)
-                i += 2
-                continue
-        if bare in _SUFFIX_TOKENS and out:
-            prev = out[-1]
-            prev_core = prev.strip("،؛:.!?؟…«»()\"'-–—,")
-            if prev_core and prev_core[-1].isalpha():
-                if bare == tok:  # no punctuation on the suffix itself
-                    out[-1] = prev + _ZWNJ + bare
-                else:
-                    out[-1] = prev + _ZWNJ + bare
-                i += 1
-                continue
+        leading, core, _trailing = _split_edges(tok)
+        if tok in _PREFIX_TOKENS and i + 1 < len(tokens):
+            out.append(tok + _ZWNJ + tokens[i + 1])
+            i += 2
+            continue
+        if (
+            out
+            and not leading
+            and out[-1][-1].isalpha()
+            and (core in _SUFFIX_TOKENS or (join_clitics and _joins_clitic(out[-1], tok)))
+        ):
+            out[-1] = out[-1] + _ZWNJ + tok
+            i += 1
+            continue
         out.append(tok)
         i += 1
     return " ".join(out)
@@ -381,11 +265,17 @@ def _fix_spacing(text: str) -> str:
     return "".join(out)
 
 
-def polish_transcript(text: str) -> str:
-    """Repair Persian ASR orthography without rewording. Deterministic."""
+def polish_transcript(text: str, *, join_clitics: bool = True) -> str:
+    """Repair Persian ASR orthography without rewording. Deterministic.
+
+    `join_clitics=False` leaves clitics written as separate words alone
+    ("خسته ام"). The benchmark's normalization v3 predates that rule and
+    passes False, so the published word error rates stay reproducible
+    (`benchmarks/scoring.py`).
+    """
     if not text or not text.strip():
         return text
     polished = _fix_chars(text)
-    polished = _fix_tokens(polished)
+    polished = _fix_tokens(polished, join_clitics)
     polished = _fix_spacing(polished)
     return polished.strip()

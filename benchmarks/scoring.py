@@ -15,6 +15,14 @@ transcripts themselves, so ``benchmark_wer.py``, ``rescore.py``,
   and the server numbers could not be compared with the browser benchmark,
   which already ignored punctuation. The v2 figure is still recorded as
   ``wer_with_punctuation``.
+
+  The polish runs with ``join_clitics=False``: joining clitics written
+  apart ("خسته ام" -> "خسته‌ام") reached the product after v3 was fixed
+  and moves word boundaries. The polish's later changes either place
+  ZWNJs, which ``normalize_persian`` removes, or keep punctuation that a
+  suffix used to swallow ("کشور (های)"), which no stored transcript
+  contains: every archived session still re-scores to its stored numbers
+  (the tests replay them).
 - **Edit counts.** Unit-cost Levenshtein distance (substitutions +
   deletions + insertions) over words for WER and over characters
   (spaces included) for CER: the counts jiwer reported for every stored
@@ -54,14 +62,19 @@ def strip_punctuation(text: str) -> str:
     return "".join(" " if unicodedata.category(char).startswith("P") else char for char in text)
 
 
+def _polish(text: str) -> str:
+    """The orthographic polish as normalization v2/v3 defined it."""
+    return polish_transcript(text, join_clitics=False)
+
+
 def normalize_with_punctuation(text: str) -> str:
     """Normalization v2: polish, Persian normalizer, whitespace collapsed."""
-    return " ".join(normalize_persian(polish_transcript(text)).split())
+    return " ".join(normalize_persian(_polish(text)).split())
 
 
 def normalize_for_wer(text: str) -> str:
     """Normalization v3: v2 with punctuation removed (see module docstring)."""
-    return " ".join(strip_punctuation(normalize_persian(polish_transcript(text))).split())
+    return " ".join(strip_punctuation(normalize_persian(_polish(text))).split())
 
 
 def edit_distance(reference: Sequence[str], hypothesis: Sequence[str]) -> int:

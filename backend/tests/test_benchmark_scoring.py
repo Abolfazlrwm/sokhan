@@ -128,6 +128,14 @@ def test_v3_normalizer_is_idempotent_over_stored_output(path):
                 )
 
 
+def test_v3_normalization_keeps_clitics_written_apart():
+    """The product joins "کرده ایم"; normalization v3 predates that and must not."""
+    assert scoring.normalize_for_wer("بنزین تمام کرده ایم.") == "بنزین تمام کرده ایم"
+    assert scoring.normalize_for_wer("یه کار حرفه ای") == "یه کار حرفه ای"
+    # ZWNJ placement never moves a word boundary under v3.
+    assert scoring.normalize_for_wer("جادههای") == scoring.normalize_for_wer("جاده‌های") == "جادههای"
+
+
 # ------------------------------------------------------------------ rescoring
 
 
