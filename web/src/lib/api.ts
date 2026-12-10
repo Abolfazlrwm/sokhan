@@ -42,6 +42,8 @@ export interface QuotaInfo {
   reserved_minutes?: number;
   remaining_minutes: number;
   month: string;
+  /** Whether the server can summarize (SUMMARY_ENABLED and an LLM); absent before 1.13.1. */
+  summary_available?: boolean;
 }
 
 export interface UploadResult {

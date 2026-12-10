@@ -146,6 +146,9 @@ class QuotaResponse(BaseModel):
     reserved_minutes: float = 0.0
     remaining_minutes: float
     month: str
+    # Whether this server can summarize at all (SUMMARY_ENABLED and an LLM
+    # endpoint); clients offer the summary option only when it is true.
+    summary_available: bool = False
 
 
 class PlanOut(BaseModel):

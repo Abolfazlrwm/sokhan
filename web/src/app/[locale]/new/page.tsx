@@ -37,6 +37,7 @@ export default function NewJobPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
+  const summaryAvailable = quota?.summary_available === true;
 
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -141,7 +142,10 @@ export default function NewJobPage() {
     setUploading(true);
     setUploadError(null);
     try {
-      const result = await uploadJob(file, { language, wantSummary });
+      const result = await uploadJob(file, {
+        language,
+        wantSummary: summaryAvailable && wantSummary,
+      });
       router.push(`/jobs/${result.id}`);
     } catch (error) {
       setUploading(false);
@@ -317,19 +321,23 @@ export default function NewJobPage() {
             </div>
           </div>
 
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={wantSummary}
-              onChange={(event) => setWantSummary(event.target.checked)}
-              disabled={uploading}
-              className="mt-1 h-4 w-4 shrink-0 accent-teal-700"
-            />
-            <span>
-              <span className="block text-sm font-bold text-stone-800">{t("summaryLabel")}</span>
-              <span className="mt-0.5 block text-xs text-stone-500">{t("summaryHint")}</span>
-            </span>
-          </label>
+          {/* Only a server with SUMMARY_ENABLED and an LLM endpoint can
+              summarize; elsewhere the option would silently do nothing. */}
+          {summaryAvailable ? (
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={wantSummary}
+                onChange={(event) => setWantSummary(event.target.checked)}
+                disabled={uploading}
+                className="mt-1 h-4 w-4 shrink-0 accent-teal-700"
+              />
+              <span>
+                <span className="block text-sm font-bold text-stone-800">{t("summaryLabel")}</span>
+                <span className="mt-0.5 block text-xs text-stone-500">{t("summaryHint")}</span>
+              </span>
+            </label>
+          ) : null}
 
           {quota ? (
             <p className="border-t border-stone-100 pt-4 text-xs leading-6 text-stone-500">

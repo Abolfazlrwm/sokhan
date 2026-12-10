@@ -8,7 +8,6 @@ interface Feature {
   icon: LucideIcon;
   title: string;
   desc: string;
-  soon: boolean;
 }
 
 export default async function LandingPage({
@@ -27,19 +26,16 @@ export default async function LandingPage({
       icon: GraduationCap,
       title: t("featureLectureTitle"),
       desc: t("featureLectureDesc"),
-      soon: false,
     },
     {
       icon: TextSearch,
       title: t("featureInterviewTitle"),
       desc: t("featureInterviewDesc"),
-      soon: true,
     },
     {
       icon: Voicemail,
       title: t("featureVoiceTitle"),
       desc: t("featureVoiceDesc"),
-      soon: false,
     },
   ];
 
@@ -107,14 +103,7 @@ export default async function LandingPage({
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
                 <feature.icon className="h-6 w-6" aria-hidden="true" />
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-bold text-stone-900">{feature.title}</h3>
-                {feature.soon ? (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                    {t("featureSoonBadge")}
-                  </span>
-                ) : null}
-              </div>
+              <h3 className="mt-4 text-lg font-bold text-stone-900">{feature.title}</h3>
               <p className="mt-2 text-sm leading-7 text-stone-600">{feature.desc}</p>
             </li>
           ))}
