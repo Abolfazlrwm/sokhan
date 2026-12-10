@@ -6,14 +6,8 @@ import { ChevronDown, FileText, Mic, Square, Upload } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { ApiError, getQuota, uploadJob, type QuotaInfo } from "@/lib/api";
 import { planLimitMessage } from "@/lib/plan-errors";
+import { formatFileSize } from "@/lib/format";
 import { useRequireSignIn } from "@/lib/session";
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kib = bytes / 1024;
-  if (kib < 1024) return `${kib.toFixed(1)} KB`;
-  return `${(kib / 1024).toFixed(1)} MB`;
-}
 
 function formatClock(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
@@ -234,7 +228,7 @@ export default function NewJobPage() {
                 <p dir="auto" className="truncate text-sm font-bold text-stone-900">
                   {file.name}
                 </p>
-                <p className="text-xs text-stone-500">{formatFileSize(file.size)}</p>
+                <p className="text-xs text-stone-500">{formatFileSize(file.size, locale)}</p>
               </div>
             </div>
             <button

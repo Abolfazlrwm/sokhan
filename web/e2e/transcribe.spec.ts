@@ -152,6 +152,41 @@ test("the theme toggle follows the system until chosen, then persists", async ({
 });
 
 
+test("the upload page shows a file's size in the reader's language", async ({ page }) => {
+  await signUp(page, `e2e-size-${Date.now()}@example.com`, "parool-1234");
+  const recording = { name: "salam.wav", mimeType: "audio/wav", buffer: toneWav(4) };
+  // 128,044 bytes. A Latin "KB" in a right-to-left line was shown as "KB 125.0".
+  await page.goto("/fa/new");
+  await page.locator('input[type="file"]').setInputFiles(recording);
+  await expect(page.getByText("۱۲۵ کیلوبایت", { exact: true })).toBeVisible();
+  await page.goto("/en/new");
+  await page.locator('input[type="file"]').setInputFiles(recording);
+  await expect(page.getByText("125 kB", { exact: true })).toBeVisible();
+});
+
+async function expectHeaderOnOneLine(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 0,
+  );
+  for (const link of await page.locator("header nav a").all()) {
+    // One line of text-sm with py-2 is 36 px; a wrapped label is 56 px.
+    expect((await link.boundingBox())?.height ?? 0).toBeLessThanOrEqual(40);
+  }
+}
+
+test("the header fits a 360-pixel phone, signed out and signed in", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ["/fa", "/en"]) {
+    await page.goto(path);
+    await expectHeaderOnOneLine(page);
+  }
+  await signUp(page, `e2e-phone-${Date.now()}@example.com`, "parool-1234");
+  for (const path of ["/fa/jobs", "/en/jobs"]) {
+    await page.goto(path);
+    await expectHeaderOnOneLine(page);
+  }
+});
+
 test("an unreadable upload gets a specific, actionable error", async ({ page }) => {
   await signUp(page, `e2e-bad-${Date.now()}@example.com`, "parool-1234");
   await page.goto("/en/new");
