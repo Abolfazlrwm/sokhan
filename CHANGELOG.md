@@ -9,9 +9,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 - `GET /auth/status`: who is signed in, if anyone, with the CSRF token —
   `signed_in: false` for a visitor instead of a 401.
+- `WHISPER_WORD_CONFIDENCE` (default `true`) and `benchmarks/confidence.py`,
+  which measures how well each confidence signal points at word errors.
 
 ### Changed
 
+- **Review flags point at the lines that need checking.** A segment's
+  confidence was faster-whisper's `exp(avg_logprob)`, which it computes once
+  per 30-second window and copies to every segment in it. With the default
+  engine it stayed between 0.84 and 0.97 on the fixture, even on a clip with
+  100% WER, so the 0.5 review threshold never flagged anything. Decoding
+  now asks for word timestamps and each segment's confidence is the mean
+  probability of its own words; `LOW_CONFIDENCE_THRESHOLD` defaults to 0.9.
+  On the 14 fixture clips held out from the engine's training data the new
+  value ranks clips by WER at Spearman −0.77, against −0.42 for the window
+  value, and at 0.9 it flags the clips holding 17 of the 22 word errors
+  (the window value: 9) and one of the four error-free clips. The text is
+  the same (all 37 clips, and the four windows of a 106 s recording), and
+  the extra alignment pass per window stayed within run-to-run noise in
+  four CPU timings; `WHISPER_WORD_CONFIDENCE=false` skips it.
+  **Upgrading:** transcripts made before keep their stored values, and an
+  `.env` copied from an older `.env.example` sets
+  `LOW_CONFIDENCE_THRESHOLD=0.5`, which now flags almost nothing: change it
+  to 0.9.
 - **Long recordings are cut at pauses, not mid-word.** Whisper decodes 30
   seconds at a time, and the pipeline cut a recording every 30 seconds with
   a 1-second overlap, so a word spoken across a cut was garbled or written
