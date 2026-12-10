@@ -20,6 +20,7 @@ from sokhan.api.body_limit import MULTIPART_OVERHEAD_BYTES, BodySizeLimitMiddlew
 from sokhan.api.security_headers import SecurityHeadersMiddleware
 from sokhan.config import get_settings
 from sokhan.core.audio import StorageUnavailableError, audio_dir
+from sokhan.core.mail import check_mail_settings, describe_mail_settings
 from sokhan.db import configure, create_all, get_engine
 from sokhan.observability import (
     Metrics,
@@ -75,6 +76,9 @@ def validation_error_body(exc: RequestValidationError) -> dict:
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_format)
+    # Inconsistent mail settings (credentials over plain text, a required
+    # verification nobody could complete) stop the start, loudly.
+    check_mail_settings(settings)
     metrics = (
         Metrics(__version__, settings.whisper_model_size) if settings.metrics_enabled else None
     )
@@ -104,6 +108,7 @@ def create_app() -> FastAPI:
             from sokhan.worker.tasks import recover_orphaned_jobs
 
             recover_orphaned_jobs()
+        logger.info(describe_mail_settings(settings))
         from sokhan.core.retention import safe_purge
 
         safe_purge()
@@ -153,12 +158,14 @@ def create_app() -> FastAPI:
         routes_account,
         routes_admin,
         routes_auth,
+        routes_email,
         routes_jobs,
         routes_misc,
         routes_openai,
     )
 
     app.include_router(routes_auth.router)
+    app.include_router(routes_email.router)
     app.include_router(routes_jobs.router)
     app.include_router(routes_misc.router)
     app.include_router(routes_openai.router)

@@ -4,6 +4,7 @@
 - ``purge-audio``  apply the audio retention policy now (``--dry-run``)
 - ``recover-jobs`` re-enqueue queued and stalled jobs (after a broker loss)
 - ``stats``        jobs by status, accounts and transcribed hours
+- ``send-test-email ADDRESS`` check the SMTP settings by sending one message
 """
 
 from __future__ import annotations
@@ -72,6 +73,39 @@ def _stats(_: argparse.Namespace) -> int:
     return 0
 
 
+def _send_test_email(args: argparse.Namespace) -> int:
+    from sokhan.core.mail import (
+        MailError,
+        OutgoingMail,
+        describe_mail_settings,
+        mail_enabled,
+        send_mail,
+    )
+
+    print(describe_mail_settings())
+    if not mail_enabled():
+        return 1
+    body = (
+        "This is a test message from your Sokhan server: outgoing email works.\n\n"
+        "این یک پیام آزمایشی از سرور سخن است: ارسال ایمیل کار می‌کند.\n"
+    )
+    try:
+        send_mail(
+            OutgoingMail(
+                to=args.address,
+                subject="Sokhan test email · ایمیل آزمایشی سخن",
+                text=body,
+                html=f"<p>{body.replace(chr(10), '<br>')}</p>",
+                language="en",
+            )
+        )
+    except (MailError, ValueError) as exc:
+        print(f"sending failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"sent a test message to {args.address}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sokhan", description="Sokhan operator commands")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -81,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     purge.set_defaults(run=_purge)
     commands.add_parser("recover-jobs", help="re-enqueue orphaned jobs").set_defaults(run=_recover)
     commands.add_parser("stats", help="print usage statistics as JSON").set_defaults(run=_stats)
+    test_mail = commands.add_parser("send-test-email", help="check the SMTP settings")
+    test_mail.add_argument("address", help="where to send the test message")
+    test_mail.set_defaults(run=_send_test_email)
     args = parser.parse_args(argv)
     return int(args.run(args))
 

@@ -58,6 +58,11 @@ class User(Base):
     plan: Mapped[str] = mapped_column(String(16), default="free", nullable=False)
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # When the owner proved they read mail at ``email`` (verification or
+    # password-reset link); null = never. Telegram accounts stay null.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     jobs: Mapped[list["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 

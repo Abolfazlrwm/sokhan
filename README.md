@@ -43,6 +43,7 @@ On CPU, the demo uses a [Persian-tuned Whisper base model](space/README.md) by d
 - Upload audio or video, follow progress and download TXT, SRT, VTT, DOCX or JSON. Each line is scored from the model's word probabilities, and the uncertain ones are marked for human review. Failed jobs can be retried while the recording is still stored.
 - Search the Persian archive across spelling and keyboard variants. Summaries are **optional and off by default**; they require a configured LLM endpoint.
 - Use the OpenAI-compatible transcription endpoint, signed completion webhooks, [Telegram bot](bot/) or [MCP server](mcp-server/README.md).
+- Point it at any SMTP server to turn on password reset with single-use links, email verification and password-change notices ([deployment guide](docs/deployment.md#7-email-password-reset-and-verification)).
 
 ![Upload, transcription and archive search in the self-hosted dashboard](docs/assets/demo.gif)
 

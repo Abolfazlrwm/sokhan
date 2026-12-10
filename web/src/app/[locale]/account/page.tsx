@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Download, KeyRound, ShieldAlert, UserRound } from "lucide-react";
+import { CircleCheck, Download, KeyRound, MailWarning, ShieldAlert, UserRound } from "lucide-react";
+import { EmailVerificationNotice } from "@/components/email-verification-notice";
 import { useRouter } from "@/i18n/navigation";
 import {
   ApiError,
@@ -10,6 +11,7 @@ import {
   deleteAccount,
   exportAccount,
   getQuota,
+  type MailLocale,
   type QuotaInfo,
 } from "@/lib/api";
 import { useRequireSignIn, useSession } from "@/lib/session";
@@ -23,7 +25,7 @@ export default function AccountPage() {
   const router = useRouter();
   // Minutes of usage are fractional (1.77...): one decimal is enough to read.
   const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const { signedIn, email } = useSession();
+  const { signedIn, email, emailVerified, emailEnabled } = useSession();
   // Telegram accounts carry a synthetic address the session hook hides.
   const isTelegramAccount = signedIn && email === null;
 
@@ -91,7 +93,7 @@ export default function AccountPage() {
     setChanging(true);
     setPasswordMessage(null);
     try {
-      await changePassword(currentPassword, newPassword);
+      await changePassword(currentPassword, newPassword, locale as MailLocale);
       setCurrentPassword("");
       setNewPassword("");
       setPasswordMessage({ ok: true, text: t("passwordChanged") });
@@ -136,14 +138,32 @@ export default function AccountPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-stone-900">{t("title")}</h1>
           {email ? (
-            <p dir="ltr" className="truncate text-start text-sm text-stone-500">
-              {email}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p dir="ltr" className="min-w-0 truncate text-start text-sm text-stone-500">
+                {email}
+              </p>
+              {emailEnabled && emailVerified !== null ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
+                    emailVerified ? "bg-teal-50 text-teal-800" : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {emailVerified ? (
+                    <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <MailWarning className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {emailVerified ? t("emailVerified") : t("emailUnverified")}
+                </span>
+              ) : null}
+            </div>
           ) : (
             <p className="text-sm text-stone-500">{t("telegramAccount")}</p>
           )}
         </div>
       </header>
+
+      <EmailVerificationNotice />
 
       <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-bold text-stone-900">{t("planTitle")}</h2>

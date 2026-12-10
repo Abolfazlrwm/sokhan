@@ -26,6 +26,8 @@ class ErrorBody(BaseModel):
 
 
 _DESCRIPTIONS: dict[int, str] = {
+    400: "The request refers to something no longer valid, such as an expired or "
+    "already used email link (`detail.code` says which).",
     401: "Missing, invalid or revoked API token or session cookie.",
     402: "The plan's monthly allowance or per-file limit does not cover this request "
     "(`detail.code` says which).",

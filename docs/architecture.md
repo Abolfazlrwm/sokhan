@@ -264,3 +264,5 @@ new callbacks or call an LLM. They are **not** redactions.
 | `CELERY_ENABLED` | `true` | Jobs run inline in a daemon thread; no Redis needed |
 | `SUMMARY_ENABLED` | `false` | Jobs complete without a summary; no LLM calls |
 | `DIARIZATION_ENGINE` | `stub` | Jobs complete without speaker labels; `energy`/`pyannote` opt in (see above) |
+| `MAIL_BACKEND` / `SMTP_HOST` | `auto` / empty | No email: the dashboard hides password reset and verification ([deployment](deployment.md#7-email-password-reset-and-verification)) |
+| `REQUIRE_VERIFIED_EMAIL` | `false` | Unverified accounts may upload; when on, uploads answer `403 email_unverified` until the address is confirmed |

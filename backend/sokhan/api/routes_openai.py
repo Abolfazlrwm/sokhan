@@ -32,7 +32,12 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
-from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
+from sokhan.api.limits import (
+    ensure_file_cap,
+    ensure_monthly_quota,
+    ensure_verified_email,
+    resolve_plan,
+)
 from sokhan.api.responses import errors
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
@@ -118,6 +123,7 @@ def transcribe_audio(
     language = _normalize_language(language)
 
     settings = get_settings()
+    ensure_verified_email(user)
     plan = resolve_plan(user)
     # Exhausted allowance: refuse before streaming the body to disk. No row
     # lock, and the transaction ends before the copy and the full decode,

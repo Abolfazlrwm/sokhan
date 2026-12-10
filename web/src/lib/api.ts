@@ -30,6 +30,12 @@ export interface SessionState {
   status: "unknown" | "signedIn" | "signedOut";
   email: string | null;
   csrfToken: string | null;
+  /** Whether the address is confirmed; null when unknown or a Telegram account. */
+  emailVerified: boolean | null;
+  /** Whether the server sends email (password reset, verification links). */
+  emailEnabled: boolean;
+  /** Whether uploads wait for a confirmed address (REQUIRE_VERIFIED_EMAIL). */
+  verificationRequired: boolean;
 }
 
 export interface QuotaInfo {
@@ -133,12 +139,28 @@ export function retryAfter(response: Response): number | null {
   return Number.parseInt(raw.trim(), 10);
 }
 
-const UNKNOWN_SESSION: SessionState = { status: "unknown", email: null, csrfToken: null };
-const SIGNED_OUT: SessionState = { status: "signedOut", email: null, csrfToken: null };
+const UNKNOWN_SESSION: SessionState = {
+  status: "unknown",
+  email: null,
+  csrfToken: null,
+  emailVerified: null,
+  emailEnabled: false,
+  verificationRequired: false,
+};
+const SIGNED_OUT: SessionState = { ...UNKNOWN_SESSION, status: "signedOut" };
 
 let session: SessionState = UNKNOWN_SESSION;
 let sessionRequest: Promise<void> | null = null;
 let otherTabs: BroadcastChannel | null = null;
+
+/** Signed out, keeping what is known about the server's email support. */
+function signedOutState(): SessionState {
+  return {
+    ...SIGNED_OUT,
+    emailEnabled: session.emailEnabled,
+    verificationRequired: session.verificationRequired,
+  };
+}
 
 function setSession(next: SessionState, broadcast = true): void {
   session = next;
@@ -184,21 +206,37 @@ export function loadSession(): Promise<void> {
         response = await fetch(`${API_BASE}/auth/session`, { credentials: "include" });
       }
       if (!response.ok) {
-        setSession(SIGNED_OUT, false);
+        setSession(signedOutState(), false);
         return;
       }
       const body = (await response.json()) as {
         signed_in?: boolean;
         email?: string | null;
         csrf_token?: string | null;
+        email_verified?: boolean | null;
+        email_enabled?: boolean;
+        email_verification_required?: boolean;
+      };
+      const server = {
+        emailEnabled: body.email_enabled === true,
+        verificationRequired: body.email_verification_required === true,
       };
       if (body.signed_in === false || !body.email || !body.csrf_token) {
-        setSession(SIGNED_OUT, false);
+        setSession({ ...SIGNED_OUT, ...server }, false);
         return;
       }
-      setSession({ status: "signedIn", email: body.email, csrfToken: body.csrf_token }, false);
+      setSession(
+        {
+          status: "signedIn",
+          email: body.email,
+          csrfToken: body.csrf_token,
+          emailVerified: typeof body.email_verified === "boolean" ? body.email_verified : null,
+          ...server,
+        },
+        false,
+      );
     } catch {
-      setSession(SIGNED_OUT, false);
+      setSession(signedOutState(), false);
     } finally {
       sessionRequest = null;
     }
@@ -206,9 +244,20 @@ export function loadSession(): Promise<void> {
   return sessionRequest;
 }
 
-/** Record a successful sign-in; the API has already set the cookie. */
+/**
+ * Record a successful sign-in; the API has already set the cookie. The
+ * verification state is not part of the sign-in answer, so it is fetched
+ * right after.
+ */
 export function startSession(auth: AuthResponse): void {
-  setSession({ status: "signedIn", email: auth.email, csrfToken: auth.csrf_token });
+  setSession({
+    ...session,
+    status: "signedIn",
+    email: auth.email,
+    csrfToken: auth.csrf_token,
+    emailVerified: null,
+  });
+  void loadSession();
 }
 
 function csrfHeaders(method: string, headers: Headers): Headers {
@@ -233,7 +282,7 @@ export async function logout(): Promise<void> {
   } catch {
     // Offline or API down: the local sign-out below still happens.
   }
-  setSession(SIGNED_OUT);
+  setSession(signedOutState());
 }
 
 function redirectToLogin(): void {
@@ -249,7 +298,7 @@ function redirectToLogin(): void {
 
 function handleAuthFailure(response: Response): void {
   if (response.status === 401) {
-    setSession(SIGNED_OUT);
+    setSession(signedOutState());
     redirectToLogin();
   }
 }
@@ -306,11 +355,70 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
   return (await response.json()) as T;
 }
 
-export async function register(email: string, password: string): Promise<AuthResponse> {
+export type MailLocale = "fa" | "en";
+
+/** Create an account; `locale` is the language of the verification email. */
+export async function register(
+  email: string,
+  password: string,
+  locale: MailLocale,
+): Promise<AuthResponse> {
   return requestJson("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, locale }),
+  });
+}
+
+/**
+ * Ask for a password-reset email. The server answers the same way whether
+ * or not the address has an account, so this never says which it was.
+ */
+export async function requestPasswordReset(email: string, locale: MailLocale): Promise<void> {
+  await requestJson("/auth/password/forgot", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, locale }),
+  });
+}
+
+/** Set a new password from an emailed link; signs this browser in. */
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+  locale: MailLocale,
+): Promise<void> {
+  const result = await requestJson<AuthResponse>("/auth/password/reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword, locale }),
+  });
+  startSession(result);
+}
+
+/** Confirm the account's address from an emailed link (no session needed). */
+export async function verifyEmail(token: string): Promise<{ email: string }> {
+  const result = await requestJson<{ email: string; email_verified: boolean }>(
+    "/auth/email/verify",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    },
+  );
+  if (session.status === "signedIn" && session.email === result.email) {
+    setSession({ ...session, emailVerified: true });
+  }
+  return { email: result.email };
+}
+
+/** Send a fresh verification link to the signed-in account's address. */
+export async function resendVerification(locale: MailLocale): Promise<void> {
+  await requestJson("/auth/email/verify/resend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale }),
+    authenticated: true,
   });
 }
 
@@ -335,11 +443,15 @@ export async function tokenLogin(apiToken: string): Promise<AuthResponse> {
  * session too (other browsers and scripts are signed out); this browser
  * continues with the returned session and its new CSRF token.
  */
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  locale: MailLocale,
+): Promise<void> {
   const result = await requestJson<AuthResponse>("/auth/password", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword, locale }),
     authenticated: true,
   });
   startSession(result);
@@ -420,7 +532,7 @@ export async function deleteAccount(confirm: string, password: string | null): P
     throw new ApiError(0, "network error");
   }
   if (!response.ok) throw new ApiError(response.status, undefined, null, null, retryAfter(response));
-  setSession(SIGNED_OUT);
+  setSession(signedOutState());
 }
 
 /** Queue a failed job again on its stored audio (no re-upload). */

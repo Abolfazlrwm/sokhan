@@ -10,7 +10,12 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from sokhan.api.deps import get_current_user
-from sokhan.api.limits import ensure_file_cap, ensure_monthly_quota, resolve_plan
+from sokhan.api.limits import (
+    ensure_file_cap,
+    ensure_monthly_quota,
+    ensure_verified_email,
+    resolve_plan,
+)
 from sokhan.api.pagination import decode_cursor, encode_cursor
 from sokhan.api.responses import errors
 from sokhan.api.serializers import job_to_detail, job_to_out
@@ -75,6 +80,7 @@ def create_job(
         problem = callback_url_problem(callback_url, settings.webhook_allow_private_targets)
         if problem:
             raise HTTPException(422, problem)
+    ensure_verified_email(user)
     plan = resolve_plan(user)
     # Cheap gate before any byte is stored: an exhausted allowance is a 402
     # without streaming a 200 MB body to disk first. It takes no row lock,
@@ -341,6 +347,7 @@ def retry_job(
         raise HTTPException(
             status.HTTP_410_GONE, "the audio of this job is no longer stored; upload it again"
         )
+    ensure_verified_email(user)
     plan = resolve_plan(user)
     ensure_file_cap(plan, job.duration_seconds)
     ensure_monthly_quota(session, user, plan, incoming_seconds=job.duration_seconds or 0.0)

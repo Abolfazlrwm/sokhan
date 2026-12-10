@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import localFont from "next/font/local";
+import Script from "next/script";
 import { routing } from "@/i18n/routing";
 import { SiteHeader } from "@/components/site-header";
 import { themeInitScript } from "@/lib/theme";
@@ -70,7 +71,12 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* Applies the saved theme before first paint. next/script keeps it
+            out of the React tree on the client: a raw <script> element was
+            re-rendered on client navigation, which React warns about. */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {themeInitScript}
+        </Script>
       </head>
       <body
         className={`${vazirmatn.variable} ${inter.variable} flex min-h-screen flex-col bg-stone-50 text-stone-900 antialiased`}
