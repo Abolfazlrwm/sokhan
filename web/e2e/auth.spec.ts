@@ -24,6 +24,23 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+test("public pages load without a console error or failed request", async ({ page }) => {
+  // A visitor's session probe used to answer 401, logged as an error on
+  // every public page.
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+  });
+  for (const path of ["/fa", "/en", "/fa/login", "/en/login"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(problems).toEqual([]);
+});
+
 test("wrong password, sign-in, reload and sign-out behave", async ({ page }) => {
   const email = `e2e-auth-${Date.now()}@example.com`;
   await apiRegister(email);

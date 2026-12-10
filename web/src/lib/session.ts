@@ -1,6 +1,6 @@
 // Reactive view of the dashboard session for client components. The token
 // itself lives in an httpOnly cookie the page cannot read, so the state
-// comes from GET /auth/session (see api.ts) and is kept in sync across this
+// comes from GET /auth/status (see api.ts) and is kept in sync across this
 // tab (SESSION_CHANGE_EVENT) and other tabs (a BroadcastChannel).
 
 import { useEffect, useSyncExternalStore } from "react";
