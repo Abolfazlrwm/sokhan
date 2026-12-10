@@ -17,7 +17,9 @@ re-run the exact same evaluation.
   `sokhan.core.persian.normalize_persian`, so Arabic/Persian look-alike
   characters, ZWNJ habits and digit forms cannot create artificial errors,
   and **punctuation is not scored**: every Unicode punctuation mark becomes
-  a word boundary
+  a word boundary. The polish runs without joining clitics written apart
+  (`join_clitics=False`, "کرده ایم" stays two words): that rule reached the
+  product after v3 was fixed, and it would move word boundaries
 
 Why punctuation left the score: up to v2 `هست؟` against a reference `هست`
 counted as a substituted *word*. On the 2026-12-08 session 13 of turbo's 96
@@ -419,7 +421,9 @@ figure (9.9%) is inflated by training overlap; in the gate it is only
 compared with itself.
 If you change the decode stack or the polish module, regenerate the
 baseline with the same command so the gate compares apples to apples
-(a change of the scoring alone only needs `rescore.py`):
+(a change of the scoring alone only needs `rescore.py`). A polish rule that
+only places ZWNJs — `normalize_persian` removes them — leaves every score
+unchanged, and the scoring tests prove it by replaying the stored sessions:
 
     python benchmarks/benchmark_wer.py --models small medium large-v3-turbo
 
