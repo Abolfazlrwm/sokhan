@@ -10,19 +10,9 @@ import {
   searchJobs,
   type JobListItem,
 } from "@/lib/api";
+import { formatClockDuration, formatDateTime } from "@/lib/format";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
-
-function formatDate(iso: string, locale: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return "—";
-  }
-}
 
 const REFRESH_INTERVAL_MS = 3000;
 // The newest page is what the 3 s refresh re-reads; older pages load on demand.
@@ -215,17 +205,18 @@ export default function JobsPage() {
                       {job.filename}
                     </p>
                     <p className="mt-1 text-xs text-stone-500">
-                      {formatDate(job.created_at, locale)}
+                      {formatDateTime(job.created_at, locale)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                     <span className="inline-flex items-center gap-1.5 text-sm text-stone-600">
                       <Clock className="h-4 w-4 text-stone-400" aria-hidden="true" />
-                      {job.duration_seconds > 0
-                        ? tc("minutes", {
-                            count: nf.format(Math.max(1, Math.round(job.duration_seconds / 60))),
-                          })
-                        : "—"}
+                      <span className="sr-only">{t("durationLabel")}</span>
+                      <span dir="ltr" className="tabular-nums">
+                        {job.duration_seconds > 0
+                          ? formatClockDuration(job.duration_seconds, locale)
+                          : "—"}
+                      </span>
                     </span>
                     <StatusBadge status={job.status} />
                   </div>

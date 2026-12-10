@@ -21,7 +21,8 @@ export default function AccountPage() {
   const te = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
-  const nf = new Intl.NumberFormat(locale);
+  // Minutes of usage are fractional (1.77...): one decimal is enough to read.
+  const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const { signedIn, email } = useSession();
   // Telegram accounts carry a synthetic address the session hook hides.
   const isTelegramAccount = signedIn && email === null;

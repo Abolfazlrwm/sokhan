@@ -4,10 +4,11 @@ import { expect, request, test, type Page } from "@playwright/test";
 // out of an account, and what a locked-out user is told.
 
 const PASSWORD = "parool-1234";
+const WEB_ORIGIN = `http://127.0.0.1:${process.env.E2E_WEB_PORT || 3100}`;
 
 async function apiRegister(email: string) {
   // A separate request context: registering signs that context in.
-  const api = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  const api = await request.newContext({ baseURL: WEB_ORIGIN });
   const response = await api.post("/api/auth/register", { data: { email, password: PASSWORD } });
   expect(response.ok()).toBeTruthy();
   const body = await response.json();
@@ -55,7 +56,7 @@ test("a connect code pasted with spaces and in upper case signs in", async ({ pa
 test("a locked-out user is told to wait, not shown a generic error", async ({ page }) => {
   const email = `e2e-lock-${Date.now()}@example.com`;
   await apiRegister(email);
-  const attacker = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  const attacker = await request.newContext({ baseURL: WEB_ORIGIN });
   for (let attempt = 0; attempt < 10; attempt += 1) {
     await attacker.post("/api/auth/login", { data: { email, password: `guess-${attempt}-xx` } });
   }

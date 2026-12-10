@@ -204,3 +204,40 @@ test("the archive pages through more transcriptions than fit on one page", async
   await expect(page.getByText("Showing 31 of 31 transcriptions")).toBeVisible();
   await expect(page.getByRole("button", { name: "Show older transcriptions" })).toHaveCount(0);
 });
+
+
+test.describe("in Tehran", () => {
+  test.use({ timezoneId: "Asia/Tehran" });
+
+  test("times show in the reader's time zone and lengths to the second", async ({ page }) => {
+    // The API stores UTC. A timestamp without an offset was read as local
+    // time, so a reader in Tehran saw every job 3.5 hours early.
+    await signUp(page, `e2e-tz-${Date.now()}@example.com`, "parool-1234");
+    await page.goto("/en/new");
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "tz.wav", mimeType: "audio/wav", buffer: toneWav(4) });
+    await page.getByRole("button", { name: "Start transcription" }).click();
+    await page.waitForURL(/\/en\/jobs\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible({
+      timeout: 45_000,
+    });
+
+    const jobId = page.url().split("/").pop();
+    const job = await (await page.request.get(`/api/jobs/${jobId}`)).json();
+    expect(job.created_at).toMatch(/(Z|[+-]\d\d:\d\d)$/);
+    const parts = new Intl.DateTimeFormat("en", {
+      timeStyle: "short",
+      timeZone: "Asia/Tehran",
+    }).formatToParts(new Date(job.created_at));
+    const clock = `${parts.find((part) => part.type === "hour")?.value}:${
+      parts.find((part) => part.type === "minute")?.value
+    }`;
+    await expect(page.getByText(new RegExp(`\\b${clock}\\b`)).first()).toBeVisible();
+    await expect(page.getByText("0:04", { exact: true })).toBeVisible();
+
+    await page.goto("/en/jobs");
+    await expect(page.getByText("0:04", { exact: true })).toBeVisible();
+    await expect(page.getByText(new RegExp(`\\b${clock}\\b`)).first()).toBeVisible();
+  });
+});

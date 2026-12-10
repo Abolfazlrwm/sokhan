@@ -110,6 +110,7 @@
     "statusCompleted": "آماده",
     "statusFailed": "ناموفق",
     "progressLabel": "پیشرفت پردازش",
+    "durationLabel": "مدت",
     "percent": "{value}٪",
     "preparing": "در حال آماده‌سازی…",
     "emptyTitle": "هنوز رونویسی‌ای نداری",
