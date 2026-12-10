@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- `benchmarks/confidence.py` measures word probabilities too, and the
+  answer is that they do not point at wrong words: underlining words below
+  0.5 would have marked 7 words on the fixture, none of them wrong, and at
+  0.8 only 7 of 44; the misrecognitions scored 0.67–0.95. Almost every low
+  score belongs to the first word of a segment (36 of 37 first words at 0,
+  ½, ⅔, ¾ or ⅘: one token scoring about zero), an alignment artifact. So
+  the dashboard does not underline words; the stored session and the
+  analysis are in the benchmarks for the next attempt.
+
 ### Fixed
 
 - On a phone the dashboard was wider than the screen: at 360 pixels the

@@ -1,0 +1,1947 @@
+{
+  "model": "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe",
+  "dataset": "Mozilla Common Voice (fa), clean subset, CC-0",
+  "manifest": "benchmarks/data/manifest.csv",
+  "normalization": "v3: polish + normalize_persian + Unicode punctuation removed, applied to both reference and hypothesis",
+  "decoding": "CPU int8, beam_size=5, VAD filter on, language fa",
+  "trained_on": [
+    "train",
+    "validation"
+  ],
+  "records": [
+    {
+      "audio": "clips/cv_fa_00007121_a8da49db59cb.wav",
+      "hypothesis": "بسیار خوب، این عالیه",
+      "errors": 0,
+      "ref_words": 4,
+      "wer": 0.0,
+      "window": 0.8748,
+      "words": 0.8771,
+      "min_word": 0.7507,
+      "word_scores": [
+        [
+          "بسیار",
+          0.7507
+        ],
+        [
+          "خوب،",
+          0.7647
+        ],
+        [
+          "این",
+          0.9968
+        ],
+        [
+          "عالیه",
+          0.9961
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00003825_86d2cc17a454.wav",
+      "hypothesis": "بابام برام یه پیراهن آورد میگه بپوش ببین اندازت هست؟",
+      "errors": 1,
+      "ref_words": 10,
+      "wer": 0.1,
+      "window": 0.9106,
+      "words": 0.9177,
+      "min_word": 0.6636,
+      "word_scores": [
+        [
+          "بابام",
+          0.6636
+        ],
+        [
+          "برام",
+          0.9948
+        ],
+        [
+          "یه",
+          0.932
+        ],
+        [
+          "پیراهن",
+          0.999
+        ],
+        [
+          "آورد",
+          0.9974
+        ],
+        [
+          "میگه",
+          0.8513
+        ],
+        [
+          "بپوش",
+          0.9898
+        ],
+        [
+          "ببین",
+          0.9839
+        ],
+        [
+          "اندازت",
+          0.867
+        ],
+        [
+          "هست؟",
+          0.8981
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00007969_95940e721b24.wav",
+      "hypothesis": "پلیس حق و حساب بگیر",
+      "errors": 0,
+      "ref_words": 5,
+      "wer": 0.0,
+      "window": 0.9324,
+      "words": 0.938,
+      "min_word": 0.75,
+      "word_scores": [
+        [
+          "پلیس",
+          0.75
+        ],
+        [
+          "حق",
+          0.9744
+        ],
+        [
+          "و",
+          0.9918
+        ],
+        [
+          "حساب",
+          0.9917
+        ],
+        [
+          "بگیر",
+          0.9822
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00016707_bff9237eba8a.wav",
+      "hypothesis": "تو من رو ممنوع می کنی؟",
+      "errors": 0,
+      "ref_words": 5,
+      "wer": 0.0,
+      "window": 0.9192,
+      "words": 0.786,
+      "min_word": 0.0016,
+      "word_scores": [
+        [
+          "تو",
+          0.0016
+        ],
+        [
+          "من",
+          0.9875
+        ],
+        [
+          "رو",
+          0.9885
+        ],
+        [
+          "ممنوع",
+          0.9927
+        ],
+        [
+          "می",
+          0.7877
+        ],
+        [
+          "کنی؟",
+          0.9578
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00001387_ba84495d158f.wav",
+      "hypothesis": "تو از دشتهای دور و جادههای پرغبار",
+      "errors": 3,
+      "ref_words": 8,
+      "wer": 0.375,
+      "window": 0.9237,
+      "words": 0.8284,
+      "min_word": 0.0009,
+      "word_scores": [
+        [
+          "تو",
+          0.0009
+        ],
+        [
+          "از",
+          0.9976
+        ],
+        [
+          "دشتهای",
+          0.903
+        ],
+        [
+          "دور",
+          0.9995
+        ],
+        [
+          "و",
+          0.9959
+        ],
+        [
+          "جادههای",
+          0.9743
+        ],
+        [
+          "پرغبار",
+          0.9276
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00001721_0b33935f80c9.wav",
+      "hypothesis": "نمردیم و معنی عدالتم فهمیدیم",
+      "errors": 2,
+      "ref_words": 4,
+      "wer": 0.5,
+      "window": 0.8426,
+      "words": 0.8421,
+      "min_word": 0.5975,
+      "word_scores": [
+        [
+          "نمردیم",
+          0.7648
+        ],
+        [
+          "و",
+          0.9297
+        ],
+        [
+          "معنی",
+          0.9419
+        ],
+        [
+          "عدالتم",
+          0.5975
+        ],
+        [
+          "فهمیدیم",
+          0.9764
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00012223_8556160f538d.wav",
+      "hypothesis": "پروانههای کپی لفت را به وجود آورد",
+      "errors": 0,
+      "ref_words": 7,
+      "wer": 0.0,
+      "window": 0.8875,
+      "words": 0.9082,
+      "min_word": 0.7372,
+      "word_scores": [
+        [
+          "پروانههای",
+          0.8226
+        ],
+        [
+          "کپی",
+          0.9899
+        ],
+        [
+          "لفت",
+          0.8336
+        ],
+        [
+          "را",
+          0.9877
+        ],
+        [
+          "به",
+          0.7372
+        ],
+        [
+          "وجود",
+          0.9871
+        ],
+        [
+          "آورد",
+          0.9992
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00001895_8f5a5a9f0759.wav",
+      "hypothesis": "گر یک نفست زندگانی گذارد مگذار که جز به شادمانی گذارد",
+      "errors": 3,
+      "ref_words": 12,
+      "wer": 0.25,
+      "window": 0.9155,
+      "words": 0.8986,
+      "min_word": 0.4989,
+      "word_scores": [
+        [
+          "گر",
+          0.4989
+        ],
+        [
+          "یک",
+          0.9969
+        ],
+        [
+          "نفست",
+          0.8251
+        ],
+        [
+          "زندگانی",
+          0.9445
+        ],
+        [
+          "گذارد",
+          0.9526
+        ],
+        [
+          "مگذار",
+          0.8711
+        ],
+        [
+          "که",
+          0.9048
+        ],
+        [
+          "جز",
+          0.9949
+        ],
+        [
+          "به",
+          0.9215
+        ],
+        [
+          "شادمانی",
+          0.976
+        ],
+        [
+          "گذارد",
+          0.9985
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00007356_1d4e57125c6c.wav",
+      "hypothesis": "در هر حال این کار رو کردی",
+      "errors": 3,
+      "ref_words": 5,
+      "wer": 0.6,
+      "window": 0.8607,
+      "words": 0.8597,
+      "min_word": 0.5006,
+      "word_scores": [
+        [
+          "در",
+          0.5006
+        ],
+        [
+          "هر",
+          0.9924
+        ],
+        [
+          "حال",
+          0.9873
+        ],
+        [
+          "این",
+          0.9914
+        ],
+        [
+          "کار",
+          0.7711
+        ],
+        [
+          "رو",
+          0.7758
+        ],
+        [
+          "کردی",
+          0.9991
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00013597_38f0a9579a81.wav",
+      "hypothesis": "شما نگران زن بچه این نباشه",
+      "errors": 2,
+      "ref_words": 7,
+      "wer": 0.2857,
+      "window": 0.8501,
+      "words": 0.8919,
+      "min_word": 0.5,
+      "word_scores": [
+        [
+          "شما",
+          0.5
+        ],
+        [
+          "نگران",
+          0.9983
+        ],
+        [
+          "زن",
+          0.9971
+        ],
+        [
+          "بچه",
+          0.9898
+        ],
+        [
+          "این",
+          0.9051
+        ],
+        [
+          "نباشه",
+          0.9613
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00001501_39aee6016733.wav",
+      "hypothesis": "مردم حسابی قاطی کردی",
+      "errors": 1,
+      "ref_words": 4,
+      "wer": 0.25,
+      "window": 0.966,
+      "words": 0.913,
+      "min_word": 0.6665,
+      "word_scores": [
+        [
+          "مردم",
+          0.6665
+        ],
+        [
+          "حسابی",
+          0.9961
+        ],
+        [
+          "قاطی",
+          0.9921
+        ],
+        [
+          "کردی",
+          0.9975
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_00011690_2f37cb3fc74b.wav",
+      "hypothesis": "او همیشه طرفدار پروپاپرس فرانسه بوده است.",
+      "errors": 3,
+      "ref_words": 9,
+      "wer": 0.3333,
+      "window": 0.9063,
+      "words": 0.9071,
+      "min_word": 0.4999,
+      "word_scores": [
+        [
+          "او",
+          0.4999
+        ],
+        [
+          "همیشه",
+          0.9995
+        ],
+        [
+          "طرفدار",
+          0.9963
+        ],
+        [
+          "پروپاپرس",
+          0.8668
+        ],
+        [
+          "فرانسه",
+          0.9894
+        ],
+        [
+          "بوده",
+          0.9983
+        ],
+        [
+          "است.",
+          0.9993
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_4e6acb1495bf.wav",
+      "hypothesis": "با اتومبیل نمیتوان به قلعه الموت رفت",
+      "errors": 1,
+      "ref_words": 7,
+      "wer": 0.1429,
+      "window": 0.9155,
+      "words": 0.8783,
+      "min_word": 0.4996,
+      "word_scores": [
+        [
+          "با",
+          0.4996
+        ],
+        [
+          "اتومبیل",
+          0.9975
+        ],
+        [
+          "نمیتوان",
+          0.9841
+        ],
+        [
+          "به",
+          0.9934
+        ],
+        [
+          "قلعه",
+          0.9965
+        ],
+        [
+          "الموت",
+          0.6822
+        ],
+        [
+          "رفت",
+          0.9946
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_988d2bcce75e.wav",
+      "hypothesis": "برای زبانهای بومی رتبهی کمتری قائل بودند تا زبان لاتین",
+      "errors": 0,
+      "ref_words": 10,
+      "wer": 0.0,
+      "window": 0.9562,
+      "words": 0.9503,
+      "min_word": 0.6638,
+      "word_scores": [
+        [
+          "برای",
+          0.6638
+        ],
+        [
+          "زبانهای",
+          0.9957
+        ],
+        [
+          "بومی",
+          0.9992
+        ],
+        [
+          "رتبهی",
+          0.9072
+        ],
+        [
+          "کمتری",
+          0.9931
+        ],
+        [
+          "قائل",
+          0.9967
+        ],
+        [
+          "بودند",
+          0.9868
+        ],
+        [
+          "تا",
+          0.9644
+        ],
+        [
+          "زبان",
+          0.9994
+        ],
+        [
+          "لاتین",
+          0.9969
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_2514a67ddf80.wav",
+      "hypothesis": "این کار را کردم که برای او درسی باشد",
+      "errors": 0,
+      "ref_words": 9,
+      "wer": 0.0,
+      "window": 0.9525,
+      "words": 0.921,
+      "min_word": 0.4995,
+      "word_scores": [
+        [
+          "این",
+          0.4995
+        ],
+        [
+          "کار",
+          0.9298
+        ],
+        [
+          "را",
+          0.8708
+        ],
+        [
+          "کردم",
+          0.9961
+        ],
+        [
+          "که",
+          0.9944
+        ],
+        [
+          "برای",
+          0.9997
+        ],
+        [
+          "او",
+          0.9993
+        ],
+        [
+          "درسی",
+          0.9994
+        ],
+        [
+          "باشد",
+          0.9998
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_b99197770fe3.wav",
+      "hypothesis": "اصلا بفرمایید خونه ما",
+      "errors": 2,
+      "ref_words": 4,
+      "wer": 0.5,
+      "window": 0.8793,
+      "words": 0.7993,
+      "min_word": 0.6494,
+      "word_scores": [
+        [
+          "اصلا",
+          0.6621
+        ],
+        [
+          "بفرمایید",
+          0.9139
+        ],
+        [
+          "خونه",
+          0.9719
+        ],
+        [
+          "ما",
+          0.6494
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_04e17954f1f7.wav",
+      "hypothesis": "ما بنزین تمام کرده ایم",
+      "errors": 0,
+      "ref_words": 5,
+      "wer": 0.0,
+      "window": 0.8643,
+      "words": 0.765,
+      "min_word": 0.0001,
+      "word_scores": [
+        [
+          "ما",
+          0.0001
+        ],
+        [
+          "بنزین",
+          0.9987
+        ],
+        [
+          "تمام",
+          0.9972
+        ],
+        [
+          "کرده",
+          0.8805
+        ],
+        [
+          "ایم",
+          0.9483
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_ad8bc5b4e4d5.wav",
+      "hypothesis": "چیزی که می خواهم شما را در آن یاری دهم",
+      "errors": 0,
+      "ref_words": 9,
+      "wer": 0.0,
+      "window": 0.9289,
+      "words": 0.9485,
+      "min_word": 0.7486,
+      "word_scores": [
+        [
+          "چیزی",
+          0.7486
+        ],
+        [
+          "که",
+          0.9989
+        ],
+        [
+          "می",
+          0.9988
+        ],
+        [
+          "خواهم",
+          0.8727
+        ],
+        [
+          "شما",
+          0.9779
+        ],
+        [
+          "را",
+          0.9055
+        ],
+        [
+          "در",
+          0.9991
+        ],
+        [
+          "آن",
+          0.9968
+        ],
+        [
+          "یاری",
+          0.9993
+        ],
+        [
+          "دهم",
+          0.9877
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_88db61daaf1b.wav",
+      "hypothesis": "ایمان در برابر وسوسه سپر شما خواهد شد",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.8979,
+      "words": 0.9629,
+      "min_word": 0.7464,
+      "word_scores": [
+        [
+          "ایمان",
+          0.7464
+        ],
+        [
+          "در",
+          0.9904
+        ],
+        [
+          "برابر",
+          0.9991
+        ],
+        [
+          "وسوسه",
+          0.9861
+        ],
+        [
+          "سپر",
+          0.9824
+        ],
+        [
+          "شما",
+          0.999
+        ],
+        [
+          "خواهد",
+          0.9997
+        ],
+        [
+          "شد",
+          0.9997
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_edd6a8b60455.wav",
+      "hypothesis": "کسب و کار خودم را دارم",
+      "errors": 0,
+      "ref_words": 6,
+      "wer": 0.0,
+      "window": 0.9707,
+      "words": 0.9129,
+      "min_word": 0.4998,
+      "word_scores": [
+        [
+          "کسب",
+          0.4998
+        ],
+        [
+          "و",
+          0.9887
+        ],
+        [
+          "کار",
+          0.9906
+        ],
+        [
+          "خودم",
+          0.9994
+        ],
+        [
+          "را",
+          0.9993
+        ],
+        [
+          "دارم",
+          0.9998
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_78ea027c128a.wav",
+      "hypothesis": "شاید واقعا اون چیزی که مهمه تغییر رویکرد جدی در درمانه",
+      "errors": 1,
+      "ref_words": 11,
+      "wer": 0.0909,
+      "window": 0.9665,
+      "words": 0.9535,
+      "min_word": 0.7379,
+      "word_scores": [
+        [
+          "شاید",
+          0.7379
+        ],
+        [
+          "واقعا",
+          0.9976
+        ],
+        [
+          "اون",
+          0.8331
+        ],
+        [
+          "چیزی",
+          0.9964
+        ],
+        [
+          "که",
+          0.9995
+        ],
+        [
+          "مهمه",
+          0.9985
+        ],
+        [
+          "تغییر",
+          0.937
+        ],
+        [
+          "رویکرد",
+          0.9985
+        ],
+        [
+          "جدی",
+          0.9971
+        ],
+        [
+          "در",
+          0.9973
+        ],
+        [
+          "درمانه",
+          0.9953
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_816443cd1f49.wav",
+      "hypothesis": "این گونه بیماری اغلب به مرگ منجر میشود",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.9561,
+      "words": 0.9155,
+      "min_word": 0.499,
+      "word_scores": [
+        [
+          "این",
+          0.499
+        ],
+        [
+          "گونه",
+          0.9331
+        ],
+        [
+          "بیماری",
+          0.9999
+        ],
+        [
+          "اغلب",
+          0.9982
+        ],
+        [
+          "به",
+          0.9981
+        ],
+        [
+          "مرگ",
+          0.9975
+        ],
+        [
+          "منجر",
+          0.9249
+        ],
+        [
+          "میشود",
+          0.973
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_1241f8f44f60.wav",
+      "hypothesis": "آنها به مقدار زیاد ماهیگیری میکردند.",
+      "errors": 0,
+      "ref_words": 6,
+      "wer": 0.0,
+      "window": 0.9076,
+      "words": 0.926,
+      "min_word": 0.6655,
+      "word_scores": [
+        [
+          "آنها",
+          0.6655
+        ],
+        [
+          "به",
+          0.9787
+        ],
+        [
+          "مقدار",
+          0.9992
+        ],
+        [
+          "زیاد",
+          0.9993
+        ],
+        [
+          "ماهیگیری",
+          0.9921
+        ],
+        [
+          "میکردند.",
+          0.9214
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_a672596fa6fa.wav",
+      "hypothesis": "ما میخواهیم این ایدهها را در مقیاس وسیع تر عملی کنیم",
+      "errors": 0,
+      "ref_words": 10,
+      "wer": 0.0,
+      "window": 0.926,
+      "words": 0.8608,
+      "min_word": 0.0002,
+      "word_scores": [
+        [
+          "ما",
+          0.0002
+        ],
+        [
+          "میخواهیم",
+          0.9381
+        ],
+        [
+          "این",
+          0.9993
+        ],
+        [
+          "ایدهها",
+          0.8665
+        ],
+        [
+          "را",
+          0.991
+        ],
+        [
+          "در",
+          0.9978
+        ],
+        [
+          "مقیاس",
+          0.9985
+        ],
+        [
+          "وسیع",
+          0.9009
+        ],
+        [
+          "تر",
+          0.8086
+        ],
+        [
+          "عملی",
+          0.9691
+        ],
+        [
+          "کنیم",
+          0.999
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_b86e36c6078c.wav",
+      "hypothesis": "او به حرف دوستانش عمل میکند.",
+      "errors": 0,
+      "ref_words": 6,
+      "wer": 0.0,
+      "window": 0.9109,
+      "words": 0.9055,
+      "min_word": 0.4999,
+      "word_scores": [
+        [
+          "او",
+          0.4999
+        ],
+        [
+          "به",
+          0.9977
+        ],
+        [
+          "حرف",
+          0.9992
+        ],
+        [
+          "دوستانش",
+          0.9981
+        ],
+        [
+          "عمل",
+          0.9994
+        ],
+        [
+          "میکند.",
+          0.9385
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_a201f65d76d5.wav",
+      "hypothesis": "سخت افتاد به درس خواندن",
+      "errors": 0,
+      "ref_words": 5,
+      "wer": 0.0,
+      "window": 0.9526,
+      "words": 0.8976,
+      "min_word": 0.5003,
+      "word_scores": [
+        [
+          "سخت",
+          0.5003
+        ],
+        [
+          "افتاد",
+          0.998
+        ],
+        [
+          "به",
+          0.9962
+        ],
+        [
+          "درس",
+          0.995
+        ],
+        [
+          "خواندن",
+          0.9986
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_c13610fbff05.wav",
+      "hypothesis": "شیوه نگارش سهراب",
+      "errors": 1,
+      "ref_words": 3,
+      "wer": 0.3333,
+      "window": 0.911,
+      "words": 0.8818,
+      "min_word": 0.7424,
+      "word_scores": [
+        [
+          "شیوه",
+          0.7424
+        ],
+        [
+          "نگارش",
+          0.906
+        ],
+        [
+          "سهراب",
+          0.9971
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_c5fdb620cdfa.wav",
+      "hypothesis": "راهرو پر از دیدارگرانی بود که برای عرض تسلیت آمده بودند.",
+      "errors": 0,
+      "ref_words": 11,
+      "wer": 0.0,
+      "window": 0.9614,
+      "words": 0.9517,
+      "min_word": 0.6586,
+      "word_scores": [
+        [
+          "راهرو",
+          0.6586
+        ],
+        [
+          "پر",
+          0.9679
+        ],
+        [
+          "از",
+          0.9988
+        ],
+        [
+          "دیدارگرانی",
+          0.9993
+        ],
+        [
+          "بود",
+          0.9953
+        ],
+        [
+          "که",
+          0.9994
+        ],
+        [
+          "برای",
+          0.9995
+        ],
+        [
+          "عرض",
+          0.8602
+        ],
+        [
+          "تسلیت",
+          0.9937
+        ],
+        [
+          "آمده",
+          0.9981
+        ],
+        [
+          "بودند.",
+          0.9978
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_08146094561a.wav",
+      "hypothesis": "بوی گلها هم حس خوبی بهم داد",
+      "errors": 0,
+      "ref_words": 7,
+      "wer": 0.0,
+      "window": 0.9621,
+      "words": 0.9499,
+      "min_word": 0.6654,
+      "word_scores": [
+        [
+          "بوی",
+          0.6654
+        ],
+        [
+          "گلها",
+          0.9923
+        ],
+        [
+          "هم",
+          0.9992
+        ],
+        [
+          "حس",
+          0.9935
+        ],
+        [
+          "خوبی",
+          0.9997
+        ],
+        [
+          "بهم",
+          0.9992
+        ],
+        [
+          "داد",
+          0.9997
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_a8a3a0db86c8.wav",
+      "hypothesis": "حلقه ایفلند که بالاترین جایزه تئاتر آلمان است",
+      "errors": 2,
+      "ref_words": 8,
+      "wer": 0.25,
+      "window": 0.9049,
+      "words": 0.8974,
+      "min_word": 0.5643,
+      "word_scores": [
+        [
+          "حلقه",
+          0.7483
+        ],
+        [
+          "ایفلند",
+          0.9561
+        ],
+        [
+          "که",
+          0.9903
+        ],
+        [
+          "بالاترین",
+          0.998
+        ],
+        [
+          "جایزه",
+          0.9994
+        ],
+        [
+          "تئاتر",
+          0.929
+        ],
+        [
+          "آلمان",
+          0.9935
+        ],
+        [
+          "است",
+          0.5643
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_55f172344f27.wav",
+      "hypothesis": "اشتباه کار انسان است و بخشش کار خدا",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.959,
+      "words": 0.9542,
+      "min_word": 0.7996,
+      "word_scores": [
+        [
+          "اشتباه",
+          0.7996
+        ],
+        [
+          "کار",
+          0.9121
+        ],
+        [
+          "انسان",
+          0.9988
+        ],
+        [
+          "است",
+          0.988
+        ],
+        [
+          "و",
+          0.9791
+        ],
+        [
+          "بخشش",
+          0.9978
+        ],
+        [
+          "کار",
+          0.9631
+        ],
+        [
+          "خدا",
+          0.9953
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_7475868e6416.wav",
+      "hypothesis": "ودیعه آن اجاره یک ماه است.",
+      "errors": 0,
+      "ref_words": 6,
+      "wer": 0.0,
+      "window": 0.9037,
+      "words": 0.9557,
+      "min_word": 0.7952,
+      "word_scores": [
+        [
+          "ودیعه",
+          0.7952
+        ],
+        [
+          "آن",
+          0.9503
+        ],
+        [
+          "اجاره",
+          0.9985
+        ],
+        [
+          "یک",
+          0.9974
+        ],
+        [
+          "ماه",
+          0.9959
+        ],
+        [
+          "است.",
+          0.9967
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_17ef7ac24d2d.wav",
+      "hypothesis": "چشمانش از شدت وحشت بهت زده شده بود.",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.956,
+      "words": 0.9626,
+      "min_word": 0.7991,
+      "word_scores": [
+        [
+          "چشمانش",
+          0.7991
+        ],
+        [
+          "از",
+          0.9993
+        ],
+        [
+          "شدت",
+          0.9991
+        ],
+        [
+          "وحشت",
+          0.9996
+        ],
+        [
+          "بهت",
+          0.9251
+        ],
+        [
+          "زده",
+          0.98
+        ],
+        [
+          "شده",
+          0.9992
+        ],
+        [
+          "بود.",
+          0.9996
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_034f87d6a03e.wav",
+      "hypothesis": "شیر طعمهی خود را از هم درید",
+      "errors": 0,
+      "ref_words": 7,
+      "wer": 0.0,
+      "window": 0.8921,
+      "words": 0.9185,
+      "min_word": 0.6666,
+      "word_scores": [
+        [
+          "شیر",
+          0.6666
+        ],
+        [
+          "طعمهی",
+          0.8237
+        ],
+        [
+          "خود",
+          0.9998
+        ],
+        [
+          "را",
+          0.9987
+        ],
+        [
+          "از",
+          0.9995
+        ],
+        [
+          "هم",
+          0.9421
+        ],
+        [
+          "درید",
+          0.9992
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_175075961d9f.wav",
+      "hypothesis": "صدای قرچ قرچ پای سربازان در ساحل شنی",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.8684,
+      "words": 0.8895,
+      "min_word": 0.6641,
+      "word_scores": [
+        [
+          "صدای",
+          0.6641
+        ],
+        [
+          "قرچ",
+          0.8302
+        ],
+        [
+          "قرچ",
+          0.9502
+        ],
+        [
+          "پای",
+          0.9186
+        ],
+        [
+          "سربازان",
+          0.8442
+        ],
+        [
+          "در",
+          0.9894
+        ],
+        [
+          "ساحل",
+          0.9969
+        ],
+        [
+          "شنی",
+          0.9224
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_afb30d91f366.wav",
+      "hypothesis": "دیوید رفته از تمرین فوتبال",
+      "errors": 1,
+      "ref_words": 5,
+      "wer": 0.2,
+      "window": 0.9372,
+      "words": 0.9394,
+      "min_word": 0.7959,
+      "word_scores": [
+        [
+          "دیوید",
+          0.7959
+        ],
+        [
+          "رفته",
+          0.968
+        ],
+        [
+          "از",
+          0.9342
+        ],
+        [
+          "تمرین",
+          0.9996
+        ],
+        [
+          "فوتبال",
+          0.9995
+        ]
+      ],
+      "same_text": true
+    },
+    {
+      "audio": "clips/cv_fa_test_40af0da0163d.wav",
+      "hypothesis": "برای تحقق تغییر باید بخشی از تغییر باشیم",
+      "errors": 0,
+      "ref_words": 8,
+      "wer": 0.0,
+      "window": 0.9178,
+      "words": 0.9287,
+      "min_word": 0.6661,
+      "word_scores": [
+        [
+          "برای",
+          0.6661
+        ],
+        [
+          "تحقق",
+          0.868
+        ],
+        [
+          "تغییر",
+          0.9995
+        ],
+        [
+          "باید",
+          0.9394
+        ],
+        [
+          "بخشی",
+          0.9981
+        ],
+        [
+          "از",
+          0.9989
+        ],
+        [
+          "تغییر",
+          0.9991
+        ],
+        [
+          "باشیم",
+          0.9606
+        ]
+      ],
+      "same_text": true
+    }
+  ],
+  "decode_seconds": {
+    "plain": 1124.9,
+    "word_timestamps": 1090.5
+  },
+  "identical_text": 37,
+  "summary": {
+    "all": {
+      "clips": 37,
+      "spearman_vs_wer": {
+        "window": -0.308,
+        "words": -0.454,
+        "min_word": -0.192
+      },
+      "flags": {
+        "window": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 1,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 2,
+            "errors": 26,
+            "clean_clips_flagged": 0,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 4,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 9,
+            "errors": 26,
+            "clean_clips_flagged": 3,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 4,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 9,
+            "errors": 26,
+            "clean_clips_flagged": 6,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 10,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 20,
+            "errors": 26,
+            "clean_clips_flagged": 11,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 12,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 24,
+            "errors": 26,
+            "clean_clips_flagged": 14,
+            "clean_clips": 23
+          }
+        ],
+        "words": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 3,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 7,
+            "errors": 26,
+            "clean_clips_flagged": 2,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 5,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 11,
+            "errors": 26,
+            "clean_clips_flagged": 4,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 9,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 19,
+            "errors": 26,
+            "clean_clips_flagged": 6,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 12,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 24,
+            "errors": 26,
+            "clean_clips_flagged": 11,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 13,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 25,
+            "errors": 26,
+            "clean_clips_flagged": 17,
+            "clean_clips": 23
+          }
+        ],
+        "min_word": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 14,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 26,
+            "errors": 26,
+            "clean_clips_flagged": 23,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 14,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 26,
+            "errors": 26,
+            "clean_clips_flagged": 23,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 14,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 26,
+            "errors": 26,
+            "clean_clips_flagged": 23,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 14,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 26,
+            "errors": 26,
+            "clean_clips_flagged": 23,
+            "clean_clips": 23
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 14,
+            "error_clips": 14,
+            "errors_in_flagged_clips": 26,
+            "errors": 26,
+            "clean_clips_flagged": 23,
+            "clean_clips": 23
+          }
+        ]
+      },
+      "word_flags": [
+        {
+          "threshold": 0.3,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 4,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.4,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 4,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.5,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 7,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.6,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 16,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.7,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 28,
+          "wrong_flagged": 2
+        },
+        {
+          "threshold": 0.8,
+          "words": 261,
+          "wrong_words": 21,
+          "flagged": 44,
+          "wrong_flagged": 7
+        }
+      ]
+    },
+    "held_out": {
+      "clips": 14,
+      "spearman_vs_wer": {
+        "window": -0.586,
+        "words": -0.887,
+        "min_word": -0.682
+      },
+      "flags": {
+        "window": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 1,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 2,
+            "errors": 22,
+            "clean_clips_flagged": 0,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 4,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 9,
+            "errors": 22,
+            "clean_clips_flagged": 0,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 4,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 9,
+            "errors": 22,
+            "clean_clips_flagged": 1,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 8,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 18,
+            "errors": 22,
+            "clean_clips_flagged": 2,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 9,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 21,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          }
+        ],
+        "words": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 3,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 7,
+            "errors": 22,
+            "clean_clips_flagged": 0,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 4,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 10,
+            "errors": 22,
+            "clean_clips_flagged": 0,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 7,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 17,
+            "errors": 22,
+            "clean_clips_flagged": 0,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 1,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          }
+        ],
+        "min_word": [
+          {
+            "threshold": 0.85,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.88,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.9,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.92,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          },
+          {
+            "threshold": 0.95,
+            "error_clips_flagged": 10,
+            "error_clips": 10,
+            "errors_in_flagged_clips": 22,
+            "errors": 22,
+            "clean_clips_flagged": 4,
+            "clean_clips": 4
+          }
+        ]
+      },
+      "word_flags": [
+        {
+          "threshold": 0.3,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 1,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.4,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 1,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.5,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 2,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.6,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 7,
+          "wrong_flagged": 0
+        },
+        {
+          "threshold": 0.7,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 12,
+          "wrong_flagged": 2
+        },
+        {
+          "threshold": 0.8,
+          "words": 98,
+          "wrong_words": 17,
+          "flagged": 19,
+          "wrong_flagged": 6
+        }
+      ]
+    }
+  }
+}

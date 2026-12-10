@@ -40,6 +40,7 @@ import math
 import sys
 import time
 from collections.abc import Iterable, Sequence
+from difflib import SequenceMatcher
 from pathlib import Path
 
 BENCHMARKS = Path(__file__).resolve().parent
@@ -47,9 +48,11 @@ sys.path.insert(0, str(BENCHMARKS.parent / "backend"))
 
 import scoring  # noqa: E402
 import stats  # noqa: E402
+from sokhan.core.persian import normalize_persian, strip_punctuation  # noqa: E402
 
 SIGNALS = ("window", "words", "min_word")
 THRESHOLDS = (0.85, 0.88, 0.9, 0.92, 0.95)
+WORD_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
 MANIFEST = BENCHMARKS / "data" / "manifest.csv"
 
 
@@ -99,10 +102,114 @@ def flag_table(records: Sequence[dict], signal: str, thresholds: Iterable[float]
     return rows
 
 
+def _word_key(token: str) -> str:
+    """Comparable form: Persian-normalized, no ZWNJ, punctuation or spaces."""
+    return "".join(strip_punctuation(normalize_persian(token)).split())
+
+
+def token_probabilities(text: str, words: Sequence[tuple[str, float]]) -> list[float | None]:
+    """The engine's probability for each whitespace token of `text`.
+
+    The scored text is not the decoded word list: normalization joins and
+    splits tokens ("می" + "کنم" -> "میکنم"). Tokens matching a decoded word
+    take its probability; a joined or split block gives each token the
+    lowest probability among the words its share covers; a token with no
+    decoded counterpart gets None. Rounded to three decimals.
+    """
+    tokens = text.split()
+    scores: list[float | None] = [None] * len(tokens)
+    word_keys = [_word_key(word) for word, _ in words]
+    token_keys = [_word_key(token) for token in tokens]
+    matcher = SequenceMatcher(None, word_keys, token_keys, autojunk=False)
+    for tag, w1, w2, t1, t2 in matcher.get_opcodes():
+        if tag == "equal":
+            for offset in range(t2 - t1):
+                scores[t1 + offset] = words[w1 + offset][1]
+        elif tag == "replace":
+            span_words, span_tokens = w2 - w1, t2 - t1
+            for index in range(span_tokens):
+                first = w1 + index * span_words // span_tokens
+                last = max(first + 1, w1 + (index + 1) * span_words // span_tokens)
+                scores[t1 + index] = min(probability for _, probability in words[first:last])
+    return [None if score is None else round(score, 3) for score in scores]
+
+
+def matched_words(reference: Sequence[str], hypothesis: Sequence[str]) -> list[bool]:
+    """For each hypothesis word: does a minimal edit alignment pair it with itself?"""
+    rows, cols = len(reference), len(hypothesis)
+    cost = [
+        [row + col if row == 0 or col == 0 else 0 for col in range(cols + 1)]
+        for row in range(rows + 1)
+    ]
+    for row in range(1, rows + 1):
+        for col in range(1, cols + 1):
+            substitution = 0 if reference[row - 1] == hypothesis[col - 1] else 1
+            cost[row][col] = min(
+                cost[row - 1][col] + 1,
+                cost[row][col - 1] + 1,
+                cost[row - 1][col - 1] + substitution,
+            )
+    matched = [False] * cols
+    row, col = rows, cols
+    while row > 0 and col > 0:
+        same = reference[row - 1] == hypothesis[col - 1]
+        if cost[row][col] == cost[row - 1][col - 1] + (0 if same else 1):
+            matched[col - 1] = same
+            row, col = row - 1, col - 1
+        elif cost[row][col] == cost[row][col - 1] + 1:
+            col -= 1  # an inserted hypothesis word stays unmatched
+        else:
+            row -= 1
+    return matched
+
+
+def scored_words(reference: str, word_scores: Sequence[Sequence]) -> list[tuple[float, bool]]:
+    """(probability, wrong?) for every word of the hypothesis, as the benchmark reads it.
+
+    The hypothesis goes through the scoring normalization; each of its words
+    takes its probability through `token_probabilities` and is wrong unless
+    a minimal edit alignment pairs it with the same reference word.
+    """
+    words = [(str(word), float(probability)) for word, probability in word_scores]
+    hypothesis = scoring.normalize_for_wer(" ".join(word for word, _ in words))
+    probabilities = token_probabilities(hypothesis, words)
+    matched = matched_words(scoring.normalize_for_wer(reference).split(), hypothesis.split())
+    return [
+        (probability, not ok)
+        for probability, ok in zip(probabilities, matched, strict=True)
+        if probability is not None
+    ]
+
+
+def word_flag_table(pairs: Sequence[tuple[float, bool]], thresholds: Iterable[float]) -> list[dict]:
+    """Per threshold: words flagged, and how many of them (and of all wrong words) are wrong."""
+    wrong = sum(1 for _, is_wrong in pairs if is_wrong)
+    rows = []
+    for threshold in thresholds:
+        flagged = [is_wrong for probability, is_wrong in pairs if probability < threshold]
+        rows.append(
+            {
+                "threshold": threshold,
+                "words": len(pairs),
+                "wrong_words": wrong,
+                "flagged": len(flagged),
+                "wrong_flagged": sum(flagged),
+            }
+        )
+    return rows
+
+
 def analyse(
-    records: Sequence[dict], held_out: set[str], thresholds: Iterable[float] = THRESHOLDS
+    records: Sequence[dict],
+    held_out: set[str],
+    thresholds: Iterable[float] = THRESHOLDS,
+    references: dict[str, str] | None = None,
 ) -> dict:
-    """Rank correlations and flag tables, on all clips and the held-out ones."""
+    """Rank correlations and flag tables, on all clips and the held-out ones.
+
+    With `references` and per-word scores in the records (sessions from
+    2026-12-10 on), it adds the word-level flag table too.
+    """
     thresholds = tuple(thresholds)
     subsets = {"all": list(records)}
     if held_out:
@@ -118,6 +225,13 @@ def analyse(
             },
             "flags": {signal: flag_table(subset, signal, thresholds) for signal in SIGNALS},
         }
+        if references and subset and all("word_scores" in record for record in subset):
+            pairs = [
+                pair
+                for record in subset
+                for pair in scored_words(references[record["audio"]], record["word_scores"])
+            ]
+            summary[name]["word_flags"] = word_flag_table(pairs, WORD_THRESHOLDS)
     return summary
 
 
@@ -161,6 +275,7 @@ def decode(model_spec: str, clips: Sequence[dict], language: str = "fa") -> dict
                 "window": round(math.exp(mean_logprob), 4),
                 "words": round(sum(word.probability for word in words) / max(1, len(words)), 4),
                 "min_word": round(min((word.probability for word in words), default=0.0), 4),
+                "word_scores": [[word.word.strip(), round(word.probability, 4)] for word in words],
                 "same_text": " ".join(segment.text.strip() for segment in plain) == hypothesis,
             }
         )
@@ -199,7 +314,8 @@ def main(argv: list[str] | None = None) -> int:
             "trained_on": args.trained_on,
             **decode(args.model, load_clips()),
         }
-    session["summary"] = analyse(session["records"], held_out)
+    references = {clip["audio"]: clip["reference"] for clip in load_clips()}
+    session["summary"] = analyse(session["records"], held_out, references=references)
     text = json.dumps(session, ensure_ascii=False, indent=2) + "\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8", newline="\n")

@@ -121,9 +121,14 @@ plus the highest-value experiments:
 - [x] **Windows cut at pauses** (1.14): no word is split between two
   windows; 81 → 74 word edits on three long recordings, 79 of 79 cuts
   between sentences
-- [ ] **Word-level review.** The word probabilities exist since 1.14;
-  storing them would let the dashboard underline the uncertain words
-  inside a flagged line instead of the whole line
+- [x] ~~**Word-level review.**~~ Measured, not shipped: underlining words
+  below a probability would mostly mark correct words (at 0.8, 7 of 44
+  underlined words were wrong; the misrecognitions scored 0.67–0.95), and
+  the first word of every segment carries an alignment artifact
+  (benchmarks/README.md)
+- [ ] **The first-word probability artifact.** One token of each segment's
+  first word comes back at about zero probability. Find where faster-whisper
+  or CTranslate2 loses it; a fixed score would rate short lines fairly
 - [ ] **Attached ezafe after a silent ه** («قلعهی» → «قلعه‌ی»): the
   engine writes it in about 3% of the benchmark transcript lines. A
   generic rule would break real words: in a sample of Persian Wikipedia

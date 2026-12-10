@@ -218,6 +218,39 @@ reference; this recomputes every figure above from it (a test does too):
         --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
         --trained-on train validation
 
+## Do word probabilities point at the wrong words? (measured 2026-12-10: no)
+
+Before underlining "uncertain words" in the dashboard, the same script
+measured whether a low word probability marks a wrong word
+([stored session](results/word-confidence-2026-12-10.json): every decoded
+word with its probability, aligned with the scored text and labelled wrong
+unless a minimal edit alignment pairs it with the same reference word).
+It does not:
+
+| Underline words below | Words underlined, 37 clips | of them wrong | Held-out: underlined | of them wrong |
+| --- | --- | --- | --- | --- |
+| 0.5 | 7 | 0 | 2 | 0 |
+| 0.6 | 16 | 0 | 7 | 0 |
+| 0.7 | 28 | 2 | 12 | 2 |
+| 0.8 | 44 | 7 | 19 | 6 |
+
+(261 scored words, 21 of them wrong; held out: 98 and 17.) The real
+misrecognitions scored 0.67–0.95 («مردم» for «معلومه», «گذارد» for
+«گذرد»), and almost every low score belongs to the **first word of a
+segment**: 36 of the 37 first words came back at 0, ½, ⅔, ¾ or ⅘, the
+mean of a word's tokens when exactly one of them scores about zero, while
+the median word scored 0.99 and only 2 of the other 227 words fell below
+0.6. That is an artifact of the word alignment, not hesitation. So the
+dashboard does not underline words. The line score (the mean of a line's
+word probabilities, previous section) keeps the artifact: it pulls a short
+correct line down (a correct four-word line scored 0.84 in a real run),
+but removing it made the review flags worse on this fixture (at 0.9 the
+flagged clips held 19 of the 26 word errors with the first word counted,
+4 without it, and 14 at a comparable number of false alarms), so the score
+is left as measured. This third decode again ranked clips by word
+probability better than by the window value: Spearman −0.45 against −0.31
+on all clips, −0.89 against −0.59 on the held-out ones.
+
 ## 12-clip results (v3 stack, measured 2026-11-27, normalization v2)
 
 These rows score punctuation as part of the word (normalization v2), like
