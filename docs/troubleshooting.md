@@ -14,7 +14,12 @@ logs`); quote the `X-Request-ID` of a failing response to find its log lines.
 | Job failed with **"the worker stopped repeatedly…"** | the file kills the worker (usually out of memory) | give the worker more RAM, use a smaller `WHISPER_MODEL_SIZE`, or split the recording |
 | Job failed with **`file_too_long`** | the audio is longer than its metadata claimed and exceeds the plan | upload the real file length; pro plans allow longer files |
 | Upload answers **402 `quota_exceeded`** with minutes remaining | queued/running jobs reserve their minutes; the new file does not fit | wait for running jobs, or grant a plan via the admin API |
-| **429** on sign-in from a new browser | too many failed attempts for that email from untrusted devices | wait `LOGIN_FAILURE_WINDOW_SECONDS`; browsers that signed in before are not blocked |
+| **429** on sign-in from a new browser | too many failed attempts for that email from untrusted devices | wait `LOGIN_FAILURE_WINDOW_SECONDS`; browsers that signed in before are not blocked, and a password reset by email lifts the lockout |
+| No "forgot password" link on the sign-in page | the server sends no email (`SMTP_HOST` empty) | configure SMTP ([deployment §7](deployment.md#7-email-password-reset-and-verification)) |
+| Reset or verification emails never arrive | wrong SMTP settings, the relay refuses the sender, or the mail landed in spam | run `sokhan send-test-email you@example.com` and read its error; the API logs `could not send ...` for each failure; set `MAIL_FROM` to an address the relay may send as (SPF/DKIM) |
+| Links in the emails point at `localhost` | `WEB_BASE_URL` is not set on the API | set it to the public dashboard origin and restart the API |
+| API refuses to start: **"SMTP_SECURITY=none would send …"** | credentials configured for an unencrypted connection | use `SMTP_SECURITY=starttls` (587) or `ssl` (465) |
+| Upload answers **403 `email_unverified`** | `REQUIRE_VERIFIED_EMAIL=true` and the address is not confirmed | open the emailed link, or resend it from the upload page |
 | Telegram bot says the file is **over 20 MB** | Telegram's Bot API download limit | upload through the dashboard instead |
 | Dashboard cannot reach a separately hosted API | CSP `connect-src` and CORS only allow the configured origins | build the web image with `NEXT_PUBLIC_API_BASE` set and list the dashboard in `SOKHAN_CORS_ORIGINS` |
 | Retry answers **410** | the recording was removed (deleted job or `AUDIO_RETENTION_DAYS`) | upload the file again |

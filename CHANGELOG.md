@@ -5,7 +5,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- **Email over SMTP: password reset, address verification and security
+  notices.** Configure any SMTP relay (`SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_SECURITY=starttls|ssl|none`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `MAIL_FROM`) and the dashboard gains "Forgot your password?", a
+  confirmation link after sign-up (with a resend button on the upload and
+  account pages) and a notice to the owner after every password change.
+  Reset links are stateless HMAC tokens bound to the current password hash:
+  valid 30 minutes, usable once, dead after any password change. A reset
+  signs every other session and API token out, signs the browser in and
+  lifts a login lockout. Links are built from `WEB_BASE_URL`, never the
+  `Host` header, and carry the token in the URL fragment, which no server
+  or log sees. "Forgot password" answers the same for unknown addresses and
+  sends at most `MAIL_MAX_PER_ADDRESS_PER_HOUR` (3) emails to one address.
+  New endpoints: `POST /auth/password/forgot`, `POST /auth/password/reset`,
+  `POST /auth/email/verify`, `POST /auth/email/verify/resend`;
+  `GET /auth/status` reports `email_enabled`, `email_verified` and
+  `email_verification_required`. Without SMTP settings nothing changes.
+- `REQUIRE_VERIFIED_EMAIL=true` holds uploads (`403 email_unverified`)
+  until the account's address is confirmed, so one person cannot multiply
+  the free tier with throwaway addresses. Telegram accounts are exempt.
+- `sokhan send-test-email ADDRESS` checks the mail settings;
+  `MAIL_BACKEND=file` writes messages to `DATA_DIR/mail-outbox` for
+  development, which the new end-to-end tests read the links from.
+- Database migration `0010` adds `users.email_verified_at` (nullable,
+  reversible).
+
 ### Fixed
+
+- The dashboard rendered its pre-paint theme script as a React `<script>`
+  element, so switching language logged "Encountered a script tag while
+  rendering React component" in the browser console. It is now a
+  `next/script` `beforeInteractive` script.
 
 - Every browser visit logged a `RangeError` in the dashboard server:
   browsers ask for `/favicon.ico` on their own, the site had none, and the

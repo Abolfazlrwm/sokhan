@@ -21,6 +21,8 @@ Set at least:
 | `ADMIN_API_KEY` | enables the plan-grant admin API (leave empty to disable it) |
 | `BOT_API_SECRET` / `TELEGRAM_BOT_TOKEN` | only for the Telegram bot |
 | `DEVICE_COOKIE_SECRET` | optional; otherwise a key is generated in the data volume |
+| `WEB_BASE_URL` | the public dashboard origin; emailed links point at it |
+| `SMTP_HOST` … `MAIL_FROM` | optional; enables password reset and email verification ([§7](#7-email-password-reset-and-verification)) |
 | `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy) |
 
 Every variable is documented inline in `.env.example`.
@@ -143,7 +145,54 @@ To run migrations as a separate step instead, set `AUTO_MIGRATE=false` and
 run `make migrate` (`sokhan migrate` inside the api container) before
 starting the new API; it refuses to serve an outdated schema.
 
-## 7. Operator commands
+## 7. Email: password reset and verification
+
+Without email the dashboard simply hides "forgot password" and the
+verification notice. Point Sokhan at any SMTP relay to turn them on:
+
+```dotenv
+WEB_BASE_URL=https://sokhan.example.com     # links in the emails point here
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls                     # or ssl on port 465
+SMTP_USERNAME=no-reply@example.com
+SMTP_PASSWORD=...
+MAIL_FROM=Sokhan <no-reply@example.com>
+```
+
+Then check the settings from the api container:
+
+```bash
+docker compose -f deploy/docker-compose.yml run --rm api sokhan send-test-email you@example.com
+```
+
+What users get:
+
+- **Forgot password** on the sign-in page mails a link that works for
+  `PASSWORD_RESET_TTL_MINUTES` (30) and only once. Using it signs every
+  other browser and API token out, signs this browser in, and lifts a login
+  lockout on the address.
+- **Address verification**: sign-up mails a confirmation link (valid
+  `EMAIL_VERIFICATION_TTL_HOURS`, 48); the upload and account pages offer to
+  resend it. With `REQUIRE_VERIFIED_EMAIL=true`, uploads wait for it, so
+  nobody multiplies the free tier with throwaway addresses. Telegram
+  accounts are exempt. Existing accounts start unverified.
+- **Security notice**: every password change mails the owner, with a reset
+  link in case it was not them.
+
+Safety properties: links are HMAC-signed and stateless (nothing to leak from
+the database), a reset link dies with any password change, links never take
+their host from the request, the token travels in the URL fragment (never
+in logs or `Referer`), "forgot password" answers the same for unknown
+addresses, and one address receives at most `MAIL_MAX_PER_ADDRESS_PER_HOUR`
+(3) emails. `SMTP_SECURITY=none` is for a relay on the same host or private
+network only; the API refuses to start if that would send credentials in
+plain text, or if `REQUIRE_VERIFIED_EMAIL=true` has no way to send mail.
+
+For development, `MAIL_BACKEND=file` writes every message as an `.eml`
+file into `DATA_DIR/mail-outbox` instead of sending it.
+
+## 8. Operator commands
 
 Inside the api container (`docker compose ... run --rm api sokhan <command>`):
 
@@ -153,5 +202,6 @@ Inside the api container (`docker compose ... run --rm api sokhan <command>`):
 | `sokhan stats` | jobs by status, accounts, transcribed hours (JSON) |
 | `sokhan purge-audio [--dry-run]` | apply `AUDIO_RETENTION_DAYS` now |
 | `sokhan recover-jobs` | re-enqueue queued and stalled jobs (after losing Redis) |
+| `sokhan send-test-email ADDRESS` | send one message with the configured email settings |
 
 See [troubleshooting.md](troubleshooting.md) when something does not work.

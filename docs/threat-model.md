@@ -40,6 +40,10 @@ endpoint (outbound, internet).
 | Tampered or drifting image dependencies | The API/worker image installs a hash-pinned lock (`--require-hashes`) and fails on `pip check` | `backend/requirements.txt`, `backend/Dockerfile` | CI compose job |
 | Retained recordings | `AUDIO_RETENTION_DAYS` purges finished jobs' audio; self-service export and account deletion | `core/retention.py`, `api/routes_account.py` | `test_privacy.py` |
 | Account enumeration by timing | Unknown emails still pay one scrypt evaluation | `api/routes_auth.login` | `test_login_throttle.py` |
+| Account takeover through password reset | Stateless HMAC-SHA256 links bound to the current password hash (single use, die with any password change), 30-minute lifetime, purpose-separated from verification links; the reset rotates the API token | `core/account_tokens.py`, `api/routes_email.py` | `test_email.py`, E2E email tests |
+| Reset-link poisoning and leaks | Links are built from `WEB_BASE_URL`, never the `Host` header; the token rides in the URL fragment (not sent to servers, not in logs or `Referer`) and is wiped from the address bar once read | `api/account_mail.py`, `web/src/lib/link-token.ts` | `test_email.py` |
+| Account enumeration and inbox flooding via "forgot password" | Same 202 for every address, mail sent after the response, at most `MAIL_MAX_PER_ADDRESS_PER_HOUR` emails per address | `api/routes_email.forgot_password` | `test_email.py` |
+| Mail credentials or header injection | STARTTLS never falls back to plain text, certificates are verified, credentials over plain SMTP refuse to start; `EmailMessage` rejects CR/LF in headers | `core/mail.py` | `test_email.py` |
 | **D**enial of service by large bodies | Body cap before parsing (`MAX_UPLOAD_MB` + 1 MB); uploads streamed to disk in 1 MB blocks | `api/body_limit.py`, `core/audio.py` | `test_body_limit.py`, `test_upload_limits.py` |
 | Quota evasion | Queued work is reserved and inline work is charged before it runs, so concurrent requests count against each other; caps are re-checked against the decoded length, not the container metadata | `api/limits.py`, `api/routes_openai.py`, `worker/pipeline.allowed_audio_seconds` | `test_quota.py`, `test_upload_limits.py`, `test_openai_endpoint.py` |
 | Thread-pool exhaustion by inline transcription | At most `INLINE_MAX_CONCURRENCY` run at once; the rest get 429 + `Retry-After` | `api/routes_openai.py` | `test_openai_endpoint.py` |
@@ -52,9 +56,11 @@ endpoint (outbound, internet).
 
 - **One active token per account.** Signing in rotates it and signing out
   revokes it everywhere; there is no per-device session list.
-- **No email verification.** Sokhan sends no email, so any address can be
-  registered. Accounts are isolated from each other; nothing is delivered to
-  the address.
+- **Email verification is opt-in.** Without SMTP settings Sokhan sends no
+  email and any address can be registered; with them, addresses are
+  verified, and `REQUIRE_VERIFIED_EMAIL=true` holds uploads until they are.
+  The per-address mail limit lives in process memory, like the login
+  throttle.
 - **Throttling is per account, not per client.** Only sign-in is
   rate-limited in the API. Put the deployment behind a reverse proxy with
   request limits (see [deployment](deployment.md)).
