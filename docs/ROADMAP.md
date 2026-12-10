@@ -124,6 +124,12 @@ plus the highest-value experiments:
 - [ ] **Word-level review.** The word probabilities exist since 1.14;
   storing them would let the dashboard underline the uncertain words
   inside a flagged line instead of the whole line
+- [ ] **Attached ezafe after a silent ه** («قلعهی» → «قلعه‌ی»): the
+  engine writes it in about 3% of the benchmark transcript lines. A
+  generic rule would break real words: in a sample of Persian Wikipedia
+  an attached «هی» was correct as written almost every time (توجهی ×77,
+  گروهی ×45, فرماندهی ×15). It needs a lexicon of silent-ه nouns, shared
+  with the browser demo's port
 - [ ] **Reproducible CPU decoding.** Within one process a decode repeats
   exactly, but in another process two of the 37 clips decoded differently
   (same 26 errors in total). Find the CTranslate2 thread or math-library
