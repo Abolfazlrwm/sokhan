@@ -52,6 +52,20 @@ test("stray root paths are a clean 404, and the site has a favicon", async ({ re
   }
 });
 
+test("switching language loads the other locale on the same page", async ({ page }) => {
+  // A full document load: swapping the root layout on the client made React
+  // re-render <html> and its theme script (a console error in development).
+  await page.goto("/fa/login");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en\/login$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.getByRole("button", { name: "فارسی" }).click();
+  await expect(page).toHaveURL(/\/fa\/login$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+});
+
 test("wrong password, sign-in, reload and sign-out behave", async ({ page }) => {
   const email = `e2e-auth-${Date.now()}@example.com`;
   await apiRegister(email);
