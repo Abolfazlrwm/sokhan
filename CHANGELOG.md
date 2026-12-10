@@ -5,7 +5,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Changed
+
+- **Long recordings are cut at pauses, not mid-word.** Whisper decodes 30
+  seconds at a time, and the pipeline cut a recording every 30 seconds with
+  a 1-second overlap, so a word spoken across a cut was garbled or written
+  twice ("معنی عدالت نمیدیم با معنی عدالت"). Each window now ends in the
+  longest pause of its last 10 seconds — the likeliest gap between two
+  sentences — and the next window starts there, so windows share no audio.
+  Measured with the default engine on three 92-106 s recordings built from
+  20 fixture clips (0.7, 0.25 and 0 s between sentences): 81 → 74 word
+  edits in 414 reference words. On recordings of all 37 clips (shuffled,
+  with and without background noise) 79 of 79 cuts fell between two
+  sentences; cutting at the latest pause instead managed 55 of 68. A window
+  without any pause (continuous speech, music, noise) keeps the 30-second
+  cut with overlap, and the streaming and full decode still produce
+  identical windows.
+
 ### Fixed
+
+- Subtitle cues could overlap where two windows met (a cue starting before
+  the previous one ended; players then show both lines or drop one). Merged
+  segments never overlap now, which a property test checks on random
+  inputs.
 
 - **Times in the dashboard were 3½ hours early for readers in Iran** (and
   off by their own offset everywhere else). On SQLite the API returned

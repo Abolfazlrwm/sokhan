@@ -16,7 +16,7 @@ flowchart LR
     api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
     api -- "job id" --> redis[("Redis broker")]
     api -- "streamed upload" --> files[("DATA_DIR/audio")]
-    redis --> worker["Celery worker<br/>decode → 30 s chunks → faster-whisper<br/>→ merge → punctuation + polish"]
+    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ faster-whisper → merge → punctuation + polish"]
     worker -- "claim · heartbeat · results" --> db
     files --> worker
     worker -- "HMAC-signed webhook" --> hook["callback_url"]
@@ -68,11 +68,18 @@ sequenceDiagram
    components, control and bidi-override characters are removed and it is
    capped at 255 characters; it never reaches the filesystem.
 2. **Process** — the worker decodes to mono 16 kHz PCM (PyAV, no external
-   ffmpeg), splits into 30-second windows with a 1-second overlap,
-   transcribes each window with faster-whisper, then merges the per-chunk
-   segments: chunk-local timestamps become file-global, duplicate boundary
-   phrases are dropped (higher-confidence variant wins), and timestamps are
-   clamped to `[0, duration]`.
+   ffmpeg) and splits it into windows of at most 30 seconds, the most
+   Whisper decodes at once. Each window ends in the longest pause of its
+   last 10 seconds (`core/chunking.py::find_pause`: 25 ms frames, level
+   smoothed over 200 ms, quiet = at most 10% of the window's speech level),
+   so no word is cut in half and the next window starts exactly there;
+   only a window without any pause (continuous speech, music, noise) is cut
+   at 30 seconds with a 1-second overlap. Each window is transcribed with
+   faster-whisper, then the per-chunk segments are merged: chunk-local
+   timestamps become file-global, duplicate boundary phrases in an overlap
+   are dropped (higher-confidence variant wins), timestamps are clamped to
+   `[0, duration]` and no segment starts before the previous one ends, so
+   subtitle cues never overlap.
 
    By default (`STREAMING_DECODE=true`) the decode and the chunking run
    while transcription proceeds: `core/audio.py` streams block-by-block and
