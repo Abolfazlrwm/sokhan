@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -75,8 +75,10 @@ def looks_like_wrong_language(text: str, language: str) -> bool:
 class Segment:
     """One transcript span with chunk-local timestamps (seconds).
 
-    `confidence` is exp(avg_logprob) in (0, 1] — the model's own probability
-    estimate for the span. `None` when the engine does not produce one.
+    `confidence` in (0, 1] is the mean probability the model gave the
+    span's words, or exp(avg_logprob) when it reported no words (a value
+    faster-whisper shares across every span of a 30-second window).
+    `None` when the engine does not produce one.
     """
 
     start: float
@@ -188,6 +190,9 @@ class FasterWhisperTranscriber:
             options["hotwords"] = settings.whisper_hotwords
         if language and language != "auto":
             options["language"] = language
+        if settings.whisper_word_confidence:
+            # Word probabilities give every segment its own confidence.
+            options["word_timestamps"] = True
         segments = self._collect(model.transcribe(samples, **options))
         chunk_seconds = len(samples) / sample_rate
         if (
@@ -235,10 +240,26 @@ class FasterWhisperTranscriber:
                     end=float(segment.end),
                     text=text,
                     avg_logprob=avg_logprob,
-                    confidence=math.exp(avg_logprob),
+                    confidence=segment_confidence(getattr(segment, "words", None), avg_logprob),
                 )
             )
         return segments
+
+
+def segment_confidence(words: Sequence[object] | None, avg_logprob: float) -> float:
+    """The mean probability of a segment's words; exp(avg_logprob) without words.
+
+    faster-whisper reports avg_logprob per 30-second window and copies it to
+    every segment the window yields, so on its own it cannot single out the
+    line that needs checking. Word probabilities can: on the 14 fixture
+    clips held out from the default engine's training data their mean
+    ranks clips by word error rate at Spearman -0.77, against -0.42 for the
+    window value (benchmarks/confidence.py, benchmarks/README.md).
+    """
+    probabilities = [float(getattr(word, "probability", 0.0)) for word in words or ()]
+    if probabilities:
+        return sum(probabilities) / len(probabilities)
+    return math.exp(avg_logprob)
 
 
 class FakeTranscriber:
@@ -262,7 +283,7 @@ class FakeTranscriber:
                     end=min(2.0, duration / 2),
                     text="سلام بر تو",
                     avg_logprob=-0.2,
-                    confidence=0.819,
+                    confidence=0.962,
                 )
             )
         if duration >= 3.0:
@@ -272,7 +293,7 @@ class FakeTranscriber:
                     end=duration,
                     text="حالت چطور است",
                     avg_logprob=-0.3,
-                    confidence=0.741,
+                    confidence=0.931,
                 )
             )
         if on_progress is not None and duration > 0:

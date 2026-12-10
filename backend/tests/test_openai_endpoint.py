@@ -77,7 +77,7 @@ def test_transcriptions_verbose_json(client, seeded_user, wav_bytes, monkeypatch
     assert body["duration"] == pytest.approx(2.0, abs=0.2)
     assert len(body["segments"]) == 1
     assert body["segments"][0]["text"] == "سلام بر تو."
-    assert body["segments"][0]["confidence"] == 0.819
+    assert body["segments"][0]["confidence"] == 0.962
 
 
 def test_transcriptions_requires_token(client, wav_bytes):

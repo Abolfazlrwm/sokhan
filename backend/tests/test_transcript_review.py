@@ -31,7 +31,9 @@ def job_id(seeded_user):
         session.add_all(
             [
                 Segment(job_id=job.id, position=0, start=0, end=1.2, text=SOURCE, confidence=0.2),
-                Segment(job_id=job.id, position=1, start=1.2, end=2.7, text=SECOND, confidence=0.8),
+                Segment(
+                    job_id=job.id, position=1, start=1.2, end=2.7, text=SECOND, confidence=0.96
+                ),
             ]
         )
         return job.id
@@ -122,10 +124,11 @@ def test_two_editors_cannot_lose_an_update(client, auth, job_id):
 def test_review_threshold_follows_operator_configuration(client, auth, job_id, monkeypatch):
     from sokhan.config import get_settings
 
-    monkeypatch.setenv("LOW_CONFIDENCE_THRESHOLD", "0.9")
+    assert client.get(f"/jobs/{job_id}", headers=auth).json()["review_threshold"] == 0.9
+    monkeypatch.setenv("LOW_CONFIDENCE_THRESHOLD", "0.97")
     get_settings.cache_clear()
     detail = client.get(f"/jobs/{job_id}", headers=auth).json()
-    assert detail["review_threshold"] == 0.9
+    assert detail["review_threshold"] == 0.97
     # The timeline and subtitle flags use the same configured threshold.
     srt = client.get(f"/jobs/{job_id}/transcript?format=srt", headers=auth).text
     assert srt.count("⚠") == sum(

@@ -141,8 +141,10 @@ class Segment(Base):
     # Set once on the first human correction, cleared when that correction is undone.
     original_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     speaker: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # exp(avg_logprob) in (0, 1] from the engine; null for rows written
-    # before the confidence pass existed or by engines that produce none.
+    # In (0, 1] from the engine: the mean probability of the segment's words
+    # (since 1.14; before, and with WHISPER_WORD_CONFIDENCE off, the
+    # exp(avg_logprob) of its 30-second window). Null for rows written before
+    # the confidence pass existed or by engines that produce none.
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     job: Mapped[Job] = relationship(back_populates="segments")

@@ -71,8 +71,8 @@ def test_segments_and_new_exports_expose_timestamps(
     assert segments[0]["position"] == 1
     assert segments[0]["start"] == 0.0
     assert "سلام بر تو" in segments[0]["text"]
-    # The engine's exp(avg_logprob) flows through to the API and the JSON export.
-    assert segments[0]["confidence"] == 0.819
+    # The engine's confidence flows through to the API and the JSON export.
+    assert segments[0]["confidence"] == 0.962
 
     vtt = client.get(f"/jobs/{job_id}/transcript?format=vtt", headers=auth)
     assert vtt.status_code == 200
@@ -87,7 +87,7 @@ def test_segments_and_new_exports_expose_timestamps(
     assert body["language"] == "fa"
     assert len(body["segments"]) == len(segments)
     assert body["segments"][0]["start"] == 0.0
-    assert body["segments"][0]["confidence"] == 0.819
+    assert body["segments"][0]["confidence"] == 0.962
     assert "سلام بر تو" in body["text"]
 
     bad = client.get(f"/jobs/{job_id}/transcript?format=yaml", headers=auth)

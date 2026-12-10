@@ -75,8 +75,10 @@ class SegmentOut(BaseModel):
     """One transcript span with absolute timestamps (seconds).
 
     `position` is a 1-based ordinal matching the SRT block numbering.
-    `confidence` is the model's exp(avg_logprob) estimate in (0, 1], or null
-    when the engine does not produce one or the text is human-edited.
+    `confidence` in (0, 1] is the mean probability the model gave the
+    segment's words (transcripts from before 1.14, or with
+    WHISPER_WORD_CONFIDENCE off: exp(avg_logprob) of its 30-second window),
+    or null when the engine does not produce one or the text is human-edited.
     """
 
     position: int
@@ -118,7 +120,7 @@ class SegmentCorrection(BaseModel):
 
 class JobDetailOut(JobOut):
     transcript_revision: int = 0
-    review_threshold: float = 0.5
+    review_threshold: float = 0.9
     summary_outdated: bool = False
     language: str
     want_summary: bool
