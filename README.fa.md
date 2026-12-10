@@ -107,7 +107,7 @@ docker pull ghcr.io/abolfazlrwm/sokhan-web:latest
 خودش نوشته: با `up -d --build` لوکال بسازید، یا با
 `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build`
 ایمیج‌های منتشرشده را اجرا کنید. نسخه‌های پین‌شده تابع تگ‌های گیت هستند
-(مثل `ghcr.io/abolfazlrwm/sokhan-api:1.13.0`). داشبورد API را از
+(مثل `ghcr.io/abolfazlrwm/sokhan-api:1.14.0`). داشبورد API را از
 مسیر `/api` روی همان origin خودش صدا می‌زند و وب‌سرور آن را به
 `API_PROXY_TARGET` (پیش‌فرض `http://api:8000`، موقع build) پراکسی می‌کند؛
 برای همین یک ایمیج روی هر هاست یا دامنه‌ای کار می‌کند.
