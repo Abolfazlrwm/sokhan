@@ -26,6 +26,15 @@ CSRF_HEADER = "X-CSRF-Token"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
+def _sent_token(
+    request: Request, credentials: HTTPAuthorizationCredentials | None
+) -> tuple[str | None, bool]:
+    """(the caller's raw token or None, whether it came from the cookie)."""
+    if credentials is not None and credentials.credentials:
+        return credentials.credentials, False
+    return request.cookies.get(SESSION_COOKIE) or None, True
+
+
 def get_request_token(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
@@ -35,23 +44,40 @@ def get_request_token(
     Cookie-authenticated unsafe requests must send the CSRF token; a
     missing or wrong one is a 403 before the token is even looked up.
     """
-    if credentials is not None and credentials.credentials:
-        return credentials.credentials
-    token = request.cookies.get(SESSION_COOKIE)
+    token, from_cookie = _sent_token(request, credentials)
     if not token:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
-    if request.method not in _SAFE_METHODS:
+    if from_cookie and request.method not in _SAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not secrets_equal(sent, csrf_token_for(token)):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "missing or invalid CSRF token")
     return token
 
 
+def get_optional_token(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> str | None:
+    """The caller's raw token if it sent one; None for a visitor.
+
+    Only for safe (read-only) routes open to visitors: it does no CSRF
+    check, which is what keeps it out of every write.
+    """
+    if request.method not in _SAFE_METHODS:
+        raise HTTPException(status.HTTP_405_METHOD_NOT_ALLOWED, "read-only route")
+    return _sent_token(request, credentials)[0]
+
+
+def find_user(session: Session, token: str) -> User | None:
+    """The account a raw token belongs to, if any."""
+    return session.scalar(select(User).where(User.token_hash == token_hash(token)))
+
+
 def get_current_user(
     token: str = Depends(get_request_token),
     session: Session = Depends(get_db),
 ) -> User:
-    user = session.scalar(select(User).where(User.token_hash == token_hash(token)))
+    user = find_user(session, token)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     return user

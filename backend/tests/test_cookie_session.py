@@ -1,8 +1,11 @@
 """httpOnly cookie sessions for the dashboard, with CSRF on writes (#33)."""
 
 import pytest
+from fastapi import HTTPException
+from sokhan.api.deps import get_optional_token
 from sokhan.auth import csrf_token_for
 from sokhan.config import get_settings
+from starlette.requests import Request
 
 CREDENTIALS = {"email": "nima@example.com", "password": "parool-1234"}
 
@@ -98,6 +101,51 @@ def test_bearer_clients_need_no_csrf_token(client):
 
 def test_session_without_any_credentials_is_401(client):
     assert client.get("/auth/session").status_code == 401
+
+
+SIGNED_OUT = {"signed_in": False, "id": None, "email": None, "csrf_token": None}
+
+
+def test_status_answers_a_visitor_without_an_error(client):
+    response = client.get("/auth/status")
+
+    assert response.status_code == 200
+    assert response.json() == SIGNED_OUT
+
+
+def test_status_reports_a_cookie_session_as_session_does(cookie_client):
+    body = _sign_in(cookie_client)
+
+    status = cookie_client.get("/auth/status").json()
+
+    assert status == {"signed_in": True, **cookie_client.get("/auth/session").json()}
+    assert status["csrf_token"] == body["csrf_token"]
+
+
+def test_status_follows_a_bearer_token_until_it_is_revoked(client):
+    token = client.post("/auth/register", json=CREDENTIALS).json()["api_token"]
+    client.cookies.clear()
+    bearer = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/auth/status", headers=bearer).json()["email"] == CREDENTIALS["email"]
+    assert client.post("/auth/logout", headers=bearer).status_code == 204
+    assert client.get("/auth/status", headers=bearer).json() == SIGNED_OUT
+
+
+def test_a_stale_session_cookie_reads_as_signed_out(cookie_client):
+    cookie_client.cookies.set("sokhan_session", "revoked-or-made-up")
+
+    assert cookie_client.get("/auth/status").json() == SIGNED_OUT
+
+
+def test_the_optional_token_serves_reads_only():
+    # It skips the CSRF check, so a write must never be routed through it.
+    post = Request({"type": "http", "method": "POST", "headers": [], "query_string": b""})
+
+    with pytest.raises(HTTPException) as raised:
+        get_optional_token(post, None)
+
+    assert raised.value.status_code == 405
 
 
 def test_telegram_flow_sets_no_cookie(client, monkeypatch):

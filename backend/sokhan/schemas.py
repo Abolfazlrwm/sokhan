@@ -47,6 +47,15 @@ class SessionOut(BaseModel):
     csrf_token: str
 
 
+class SessionStatus(BaseModel):
+    """GET /auth/status: who is signed in, if anyone (never a 401)."""
+
+    signed_in: bool
+    id: str | None = None
+    email: str | None = None
+    csrf_token: str | None = None
+
+
 class JobCreated(BaseModel):
     id: str
     status: str

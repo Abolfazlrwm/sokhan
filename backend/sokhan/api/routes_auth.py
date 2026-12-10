@@ -8,7 +8,8 @@ Deliberately lightweight for v1:
 - POST /auth/token-login lets a user paste the connect code shown by the bot
   to link their browser session
 - POST /auth/logout revokes the caller's token
-- GET /auth/session tells the dashboard who is signed in
+- GET /auth/session tells a signed-in client who it is (401 otherwise);
+  GET /auth/status answers visitors too, with `signed_in: false`
 - POST /auth/password changes the password of a signed-in web account
 
 Sign-in through the web flows (register, login, token-login) also sets the
@@ -43,7 +44,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from sokhan.api.deps import SESSION_COOKIE, get_current_user, get_request_token, require_bot
+from sokhan.api.deps import (
+    SESSION_COOKIE,
+    find_user,
+    get_current_user,
+    get_optional_token,
+    get_request_token,
+    require_bot,
+)
 from sokhan.api.responses import errors
 from sokhan.auth import (
     csrf_token_for,
@@ -57,7 +65,7 @@ from sokhan.config import get_settings
 from sokhan.core.throttle import FailureThrottle
 from sokhan.db import get_db
 from sokhan.models import User
-from sokhan.schemas import AuthResponse, SessionOut, WellFormedText
+from sokhan.schemas import AuthResponse, SessionOut, SessionStatus, WellFormedText
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -396,6 +404,25 @@ def current_session(
     reload; a 401 means signed out.
     """
     return SessionOut(id=user.id, email=user.email, csrf_token=csrf_token_for(token))
+
+
+@router.get("/status", response_model=SessionStatus)
+def session_status(
+    token: str | None = Depends(get_optional_token), session: Session = Depends(get_db)
+) -> SessionStatus:
+    """Whether anyone is signed in, with the CSRF token if so: never a 401.
+
+    The dashboard asks on every page load. GET /auth/session answers a
+    visitor with 401, which browsers log as a failed request in the console
+    of every public page; this answers `signed_in: false` instead. An
+    unknown or revoked token is the same as none.
+    """
+    user = find_user(session, token) if token else None
+    if user is None or token is None:
+        return SessionStatus(signed_in=False)
+    return SessionStatus(
+        signed_in=True, id=user.id, email=user.email, csrf_token=csrf_token_for(token)
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=errors(401, 403))
