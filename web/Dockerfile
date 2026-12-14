@@ -1,5 +1,5 @@
 # Pinned by digest (refreshed weekly by Dependabot); tag kept for readability.
-FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS build
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -20,7 +20,7 @@ ENV MAX_UPLOAD_MB=$MAX_UPLOAD_MB
 
 RUN npm run build
 
-FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 # The server only runs `node server.js`. npm, npx, corepack and yarn come
 # with the base image and bundle their own dependency trees (tar,
 # cross-spawn, brace-expansion, ...) that image scanners report as
