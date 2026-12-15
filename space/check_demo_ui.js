@@ -50,6 +50,8 @@ const staticChecks = [
   [/<select id="sample">[\s\S]*?<\/option>[\s\S]*?<\/option>[\s\S]*?<\/option>/, "sample picker has 3 options"],
   [/id="dl-txt"/, "TXT download button present"],
   [/id="dl-srt"/, "SRT download button present"],
+  [/id="dl-vtt"/, "WebVTT download button present"],
+  [/id="preview-ref"/, "recorded example has its own reference"],
   [/id="sample-run"/, "sample run button id"],
   [/demo\.js\?v=\d+/, "demo.js cache-busted"],
   [/<option value="Xenova\/whisper-small"/, "multilingual small remains available"],
@@ -124,15 +126,47 @@ assert.strictEqual(srtTime(-3), "00:00:00,000", "negative clamps to zero");
 assert.strictEqual(srtTime(1.9996), "00:00:02,000", "carry rounded milliseconds");
 assert.strictEqual(srtTime(59.9996), "00:01:00,000", "carry into next minute");
 assert.strictEqual(srtTime(3599.9996), "01:00:00,000", "carry into next hour");
-const srt = buildSrt([
+const srt = serializeCaptions(polishedCues([
   { start: 0, end: 2.5, text: "معلومه حسابی قاطی کردی" },
   { start: 2.5, end: 4, text: "خیلی خوب" },
-]);
+]), "srt");
 const lines = srt.split("\\n");
 assert.strictEqual(lines[0], "1", "block numbering");
 assert.strictEqual(lines[1], "00:00:00,000 --> 00:00:02,500", "timecodes");
 assert.ok(lines[2].includes("معلومه"), "polished text included");
 assert.ok(srt.trimEnd().includes("2\\n00:00:02,500 --> 00:00:04,000"), "second block");
+
+// The displayed preview must match the checked-in live CPU run for both models.
+assert.equal(worker, null, "browsing recorded examples does not start a worker");
+for (const [i, sample] of SAMPLES.entries()) {
+  sampleSel.value = String(i);
+  sampleSel._handlers.change();
+  assert.equal($("preview-ref").textContent, sample.ref);
+  for (const [model, field] of [["Xenova/whisper-small", "preview-small"],
+                                ["armantee/whisper-base-persian-onnx", "preview-fa"]]) {
+    const run = SAVED_BENCHMARK.results.find(item => item.model === model && item.device === "wasm");
+    const clip = run.per_clip.find(row => row.audio === "clips/" + sample.id + ".wav");
+    assert.equal(clip.reference, sample.ref);
+    assert.equal($(field).textContent, clip.hypothesis);
+  }
+}
+assert.equal(lastResult, null, "recorded hypotheses never enter live exports");
+const cues = captionCues([
+  {start: -0.4, end: 1.5, text: "یک\\n\\nدو <الف> & سه"},
+  {start: NaN, end: 1, text: "invalid"},
+  {start: 2, end: 1, text: "invalid"},
+  {start: 2, end: 2.5, text: "  "},
+  {start: 3599.9997, end: 3600.0001, text: "پایان"},
+], text => text);
+assert.equal(cues.length, 2);
+assert.equal(cues[0].from, 0);
+const vtt = serializeCaptions(cues, "vtt");
+assert.ok(vtt.startsWith("WEBVTT\\n\\n1\\n00:00:00.000 --> 00:00:01.500\\n"));
+assert.ok(vtt.includes("یک دو &lt;الف&gt; &amp; سه"));
+assert.ok(vtt.includes("2\\n01:00:00.000 --> 01:00:00.001"));
+assert.ok(serializeCaptions(cues, "srt").includes("یک دو <الف> & سه"));
+assert.equal(serializeCaptions([], "vtt"), "");
+assert.throws(() => serializeCaptions(cues, "other"), RangeError);
 
 // ---- 4. model auto-pick (incl. fine-tuned injection) ----
 const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
@@ -252,13 +286,16 @@ startWork("test");
 finish({ ...result, text: "سلام", segments: [{ start: 0, end: 1, text: "سلام" }] });
 assert.strictEqual(dlTxtBtn.style.display, "inline-block");
 assert.strictEqual(dlSrtBtn.style.display, "inline-block");
+assert.strictEqual(dlVttBtn.style.display, "inline-block");
+dlVttBtn.onclick();
+assert.equal(globalThis.__lastAnchor.download, "sokhan-transcript.vtt");
 assert.strictEqual(copyBtn.style.display, "inline-block");
 startWork("test");
 sampleRef = REF0;
 finish({ ...result, text: "", segments: [] });
 assert.ok(transcriptEl.textContent.includes("متنی تشخیص داده نشد"));
 assert.ok(refEl.innerHTML.includes(faDigits(100)), "still score all deletions");
-for (const button of [dlTxtBtn, dlSrtBtn, copyBtn]) {
+for (const button of [dlTxtBtn, dlSrtBtn, dlVttBtn, copyBtn]) {
   assert.strictEqual(button.style.display, "none", "nothing to export after an empty run");
 }
 let copied = false;
@@ -267,6 +304,7 @@ globalThis.__lastAnchor = null;
 await copyBtn.onclick();
 dlTxtBtn.onclick();
 dlSrtBtn.onclick();
+dlVttBtn.onclick();
 assert.strictEqual(copied, false, "never copy placeholder text");
 assert.strictEqual(globalThis.__lastAnchor, null, "never download placeholder text or cues");
 
@@ -275,6 +313,36 @@ download("sokhan.srt", "1\\n00:00:00,000 --> 00:00:02,500\\nمتن\\n");
 assert.ok(globalThis.__lastAnchor, "anchor created");
 assert.strictEqual(globalThis.__lastAnchor.download, "sokhan.srt", "filename set");
 assert.ok(globalThis.__lastAnchor.href.startsWith("blob:"), "blob url set");
+
+// Cancel after the headers but before the body resolves. Even a transport
+// that ignores AbortSignal cannot overwrite the replacement run.
+let releaseBody;
+const delayedBody = new Promise(resolve => { releaseBody = resolve; });
+globalThis.__fetchReply = { ok: true, arrayBuffer: () => delayedBody };
+const oldSample = sampleBtn.onclick();
+await Promise.resolve();
+const oldSignal = sampleRequest.signal;
+cancelBtn.onclick();
+assert.ok(oldSignal.aborted);
+startWork("replacement");
+const replacementId = runId;
+releaseBody(new ArrayBuffer(1));
+await oldSample;
+assert.equal(runId, replacementId);
+assert.equal(statusEl.textContent, "replacement");
+assert.equal(busy, true);
+endRun();
+
+// Terminated workers cannot write a late result into another run.
+spawnWorker();
+const previousWorker = worker;
+startWork("old");
+cancelBtn.onclick();
+startWork("new");
+previousWorker.onmessage({ data: { type: "result", payload: { ...result, text: "old" } } });
+assert.equal(lastResult, null);
+assert.equal(busy, true);
+endRun();
 
 console.log("all demo UI checks passed");
 `;
@@ -313,6 +381,10 @@ function makeEl(value) {
 `;
 
 const harness = `
+import { srtTime } from "./captions.mjs";
+const SAVED_BENCHMARK = ${fs.readFileSync(
+  path.join(__dirname, "..", "benchmarks", "results", "browser-live-37.json"), "utf8"
+)};
 // the space files are read here, in the CommonJS host, and injected as
 // string literals — the assembled temp module must stay dependency-free
 const INDEX_HTML = ${JSON.stringify(fs.readFileSync(path.join(__dirname, "index.html"), "utf8"))};
@@ -330,16 +402,17 @@ globalThis.__run()
   .catch((err) => { console.error("FAIL:", err.message); process.exit(1); });
 `;
 
-const code = `${prelude}\n${source}\n${harness}`.replace(
-  "spawnWorker();\napplyDefaultModel();",
-  "spawnWorker();\n// applyDefaultModel is driven per-case by the tests, not at load"
-);
+const sourceUnderTest = source
+  .replace("./captions.js?v=1", "./captions.mjs")
+  .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
+const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
 // A private directory (mkdtemp, mode 0700) instead of a fixed name in the
 // shared temp dir: nobody else can pre-create or swap the file we execute.
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sokhan-demo-ui-"));
 const tmp = path.join(tmpDir, "check.mjs");
 try {
+  fs.copyFileSync(path.join(__dirname, "captions.js"), path.join(tmpDir, "captions.mjs"));
   fs.writeFileSync(tmp, code, { mode: 0o600 });
   execSync(`node "${tmp}"`, { stdio: "inherit" });
 } finally {

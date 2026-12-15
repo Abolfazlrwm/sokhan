@@ -82,6 +82,38 @@
     border-radius: 10px; padding: 8px 12px; margin-bottom: 16px; }
   footer { margin-top: 26px; font-size: 0.85rem; color: var(--muted); text-align: center; }
   footer a { color: var(--accent); text-decoration: none; }
+  h2 { font-size: 1.06rem; margin: 0; color: var(--ink); }
+  .preview { border-top: 3px solid var(--accent); }
+  .preview #sample, .model-field, .model-field select { width: 100%; }
+  .comparisons { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+  .comparisons > div { background: #f6f7fb; border-radius: 10px; padding: 10px 14px; }
+  .comparisons > div:first-child { background: #e9f8f3; }
+  .comparisons span, .source { color: #4c586b; font-size: .82rem; }
+  .comparisons p { font-size: .99rem; font-weight: 600; margin: 3px 0; overflow-wrap: anywhere; }
+  .source { margin: 11px 0 0; }
+  .source a { color: #4236bf; text-underline-offset: 4px; }
+  .live .stages { margin: 10px 0 16px; }
+  .stages span { opacity: 1; }
+  .controls { gap: 10px; }
+  .row > *, .trow > *, .card > * { min-width: 0; max-width: 100%; }
+  .card { overflow-wrap: anywhere; }
+  select, input[type="file"] { min-height: 44px; max-width: 100%; }
+  input[type="file"]::file-selector-button { font: inherit; background: #eef2ff; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; color: #4338ca; }
+  button.mini { min-height: 42px; }
+  #ref b, .privacy, .stages span.done { color: #07664e; }
+  :focus-visible { outline: 3px solid #7851cc; outline-offset: 3px; }
+  @media (max-width: 610px) {
+    .wrap { padding: 12px 10px 36px; }
+    .card { padding: 14px; }
+    header h1 { font-size: 1.32rem; }
+    .comparisons { grid-template-columns: minmax(0,1fr); gap: 7px; }
+    .comparisons > div { padding: 7px 11px; }
+    .controls > button { flex: 1 0 auto; font-size: .9rem; padding: 10px; }
+    .stages span { padding: 3px 6px; }
+    select { font-size: 1rem; }
+    .note, footer { overflow-wrap: anywhere; }
+  }
+  @media (prefers-reduced-motion:reduce) { button, .bar > div { transition: none; } }
 </style>
 </head>
 <body>
@@ -91,17 +123,41 @@
     <p class="sub">دموی زنده‌ی موتور Sokhan — مدل Whisper روی دستگاهِ خودِ شما اجرا می‌شود.</p>
   </header>
 
-  <div class="privacy">🔒 حریم خصوصی کامل: صدا فقط در مرورگر شما پردازش می‌شود — به هیچ سروری ارسال نمی‌شود.</div>
+  <div class="privacy">صدا روی دستگاه شما پردازش می‌شود؛ برای اجرای زنده، مدل در مرورگر دانلود می‌شود.</div>
 
-  <div class="card">
+  <section class="card preview" aria-labelledby="preview-title">
+    <div class="trow">
+      <h2 id="preview-title">یک صدا، دو خروجی</h2>
+      <span class="badge">نمونهٔ ثبت‌شده · بدون دانلود مدل</span>
+    </div>
+      <div>
+        <label class="field" for="sample">کلیپ آماده <span style="font-weight:400">(متن مرجع انسانی دارد)</span></label>
+        <select id="sample">
+          <option value="0" selected>محاوره‌ای · «معلومه حسابی قاطی کردی» · ۳.۵ ثانیه</option>
+          <option value="1">کوتاه و روشن · «بسیار خوب، این عالیه.» · ۳.۹ ثانیه</option>
+          <option value="2">جملهٔ کامل · «شما نگران زن و بچه این نباش.» · ۳.۷ ثانیه</option>
+        </select>
+      </div>
+    <div class="comparisons" aria-live="polite" aria-atomic="true">
+      <div><span>متن مرجع انسانی</span><p id="preview-ref"></p></div>
+      <div><span>مدل ویژهٔ فارسی · <bdi>Base FA</bdi></span><p id="preview-fa"></p></div>
+      <div><span>مدل چندزبانه · <bdi>Small</bdi></span><p id="preview-small"></p></div>
+    </div>
+    <p class="source">این‌ها نتیجهٔ اجرای قبلی روی CPU هستند، نه اجرای زنده یا معیار کلی دقت.
+      <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json" target="_blank" rel="noopener">نتیجهٔ هر ۳۷ کلیپ</a>
+    </p>
+  </section>
+
+  <div class="card live">
+    <h2>اجرای زنده با مدل دلخواه</h2>
     <div class="stages" id="stages">
       <span>۱ · آماده‌سازی صدا</span>
       <span>۲ · دانلود مدل</span>
       <span>۳ · پیاده‌سازی</span>
       <span>۴ · پایان</span>
     </div>
-    <div class="row">
-      <div>
+    <div class="row controls">
+      <div class="model-field">
         <label class="field" for="model">کدام مدل؟ (اولین بار دانلود می‌شود)</label>
         <select id="model">
           <option value="onnx-community/whisper-large-v3-turbo">حداکثر دقت (large-v3-turbo) — دقیق‌ترین، دانلود ~۱.۵ گیگابایت، فقط WebGPU</option>
@@ -111,24 +167,15 @@
         </select>
         <div id="model-hint" style="font-size:.78rem;color:var(--muted);margin-top:4px;min-height:1.3em"></div>
       </div>
-      <div style="flex:1"></div>
-      <div>
-        <label class="field" for="sample">کلیپ آماده <span style="font-weight:400">(متن مرجع انسانی دارد)</span></label>
-        <select id="sample">
-          <option value="0" selected>محاوره‌ای · «معلومه حسابی قاطی کردی» · ۳.۵ ثانیه</option>
-          <option value="1">کوتاه و روشن · «بسیار خوب، این عالیه.» · ۳.۹ ثانیه</option>
-          <option value="2">جملهٔ کامل · «شما نگران زن و بچه این نباش.» · ۳.۷ ثانیه</option>
-        </select>
-      </div>
-      <button id="sample-run">اجرای نمونه</button>
+      <button class="primary" id="sample-run">اجرای نمونهٔ انتخابی</button>
       <button id="mic">ضبط با میکروفن</button>
     </div>
     <div class="row" style="margin-top:12px">
-      <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
+      <input type="file" id="file" aria-label="انتخاب فایل صوتی" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
              style="font-family:inherit;font-size:.9rem;color:var(--muted)">
     </div>
 
-    <div id="status">برای شروع، یک کلیپ آماده را اجرا کنید یا صدا ضبط/انتخاب کنید.</div>
+    <div id="status" role="status" aria-atomic="true">برای شروع، یک کلیپ آماده را اجرا کنید یا صدا ضبط/انتخاب کنید.</div>
     <div class="bar" id="bar"><div></div></div>
     <div class="row" style="margin-top:8px">
       <span class="badge" id="badge" style="display:none"></span>
@@ -139,15 +186,16 @@
 
   <div class="card">
     <div class="trow">
-      <label class="field">متن پیاده‌شده</label>
+      <h2 id="live-result">نتیجهٔ اجرای زنده</h2>
       <div class="row" style="gap:10px">
         <label class="chk"><input type="checkbox" id="stamp"> خط‌به‌خط با زمان</label>
         <button class="mini" id="copy" style="display:none">کپی متن</button>
         <button class="mini" id="dl-txt" style="display:none">دانلود متن</button>
         <button class="mini" id="dl-srt" style="display:none">دانلود SRT</button>
+        <button class="mini" id="dl-vtt" style="display:none">دانلود WebVTT</button>
       </div>
     </div>
-    <div id="transcript" dir="rtl">(اینجا نوشته می‌شود…)</div>
+    <div id="transcript" dir="rtl" role="region" aria-labelledby="live-result" tabindex="0">(اینجا نوشته می‌شود…)</div>
     <div id="meta"></div>
     <div id="ref"></div>
   </div>
@@ -175,6 +223,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=9"></script>
+<script type="module" src="demo.js?v=10"></script>
 </body>
 </html>

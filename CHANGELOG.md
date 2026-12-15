@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-15
+
+Compare Persian transcripts before downloading a model, then export your
+own recording as text or timed subtitles in the [browser demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo).
+
+### Added
+
+- Compare the human reference with recorded Persian Base and multilingual
+  Small outputs for each of the three sample clips. The examples come from
+  the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/v1.16.0/benchmarks/results/browser-live-37.json), not a fresh run or a claim about overall accuracy.
+- Download WebVTT as well as SRT for timed results. Both exports use the
+  same cues, skip blank or invalid intervals and preserve Persian text.
+
+### Fixed
+
+- Cancelling a sample or file keeps late audio and worker callbacks from
+  replacing a newer result. A late microphone grant releases its tracks.
+- Browser controls still work when preference storage is unavailable.
+- Server subtitle exports keep each speaker label inside one cue and omit
+  blank names, without changing timestamps or the source segments (#126).
+
 ## [1.15.0] - 2026-12-10
 
 Accounts can recover themselves. With an SMTP server configured, Sokhan
