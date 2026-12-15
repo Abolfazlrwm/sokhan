@@ -54,6 +54,11 @@ def _cue_text(text: str) -> str:
     return escape(" ".join(text.split()) or "...", quote=False)
 
 
+def _cue_speaker(speaker: str | None) -> str:
+    """Keep a speaker label on one line; an empty label needs no decoration."""
+    return escape(" ".join((speaker or "").split()), quote=False)
+
+
 def format_srt_timestamp(seconds: float) -> str:
     """Render seconds as an SRT timecode (HH:MM:SS,mmm).
 
@@ -87,7 +92,8 @@ def to_srt(
         start = format_srt_timestamp(segment.start)
         end = format_srt_timestamp(segment.end)
         text = _cue_text(segment.text)
-        speaker_prefix = f"[{segment.speaker}] " if segment.speaker else ""
+        speaker = _cue_speaker(segment.speaker)
+        speaker_prefix = f"[{speaker}] " if speaker else ""
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         blocks.append(f"{position}\n{start} --> {end}\n{speaker_prefix}{review}{text}\n")
     return "\n".join(blocks)
@@ -109,7 +115,8 @@ def to_vtt(
         start = format_vtt_timestamp(segment.start)
         end = format_vtt_timestamp(segment.end)
         text = _cue_text(segment.text)
-        voice = f"<v {segment.speaker}> " if segment.speaker else ""
+        speaker = _cue_speaker(segment.speaker)
+        voice = f"<v {speaker}> " if speaker else ""
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         lines.append(f"{start} --> {end}")
         lines.append(f"{voice}{review}{text}")

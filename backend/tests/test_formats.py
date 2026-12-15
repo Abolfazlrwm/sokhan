@@ -173,3 +173,29 @@ def test_blank_lines_in_recognized_text_cannot_split_a_cue():
     assert "1\n00:00:00,000 --> 00:00:01,000\nخط اول خط دوم\n" in srt
     vtt = to_vtt(segments)
     assert vtt.endswith("00:00:01.000 --> 00:00:02.000\nبعدی --&gt; پایان\n")
+
+
+def test_speaker_names_remain_on_one_line_in_both_subtitle_formats():
+    name = "  علی\r\n\n  & سارا --> <الف> "
+    segment = Segment(start=0, end=1, text="درود", speaker=name)
+    label = "علی &amp; سارا --&gt; &lt;الف&gt;"
+
+    assert to_srt([segment]).splitlines() == [
+        "1",
+        "00:00:00,000 --> 00:00:01,000",
+        f"[{label}] درود",
+    ]
+    assert to_vtt([segment]).splitlines() == [
+        "WEBVTT",
+        "",
+        "00:00:00.000 --> 00:00:01.000",
+        f"<v {label}> درود",
+    ]
+    assert segment.speaker == name
+
+
+def test_whitespace_only_speaker_is_omitted_from_subtitles():
+    named = Segment(start=0, end=1, text="سلام", speaker=" \r\n \t ")
+    plain = Segment(start=0, end=1, text="سلام")
+    assert to_srt([named]) == to_srt([plain])
+    assert to_vtt([named]) == to_vtt([plain])
