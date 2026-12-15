@@ -15,6 +15,12 @@
 
 **Measured on the live browser demo:** on 37 short Persian clips the default Persian model made 52 word edits in 265 reference words (**19.6% WER**), versus 197 (**74.3%**) for multilingual small on the same CPU runner. Its training data is not published: on the 14 clips whose sentences appear in no public Common Voice training split we checked, it scores 27.7% against 81.2%. The **server** engine is measured separately: its default Persian engine scores **22.0%** on those 14 held-out clips, against 37.0% for the multilingual `large-v3-turbo` it replaced. [Listen to each recording beside both transcripts](https://abolfazlrwm.github.io/sokhan/listen/) or [inspect the raw results](benchmarks/results/browser-live-37.json).
 
+**Why do the two error rates differ?** The browser result above uses 37 short clips.
+The server badge uses [14 held-out clips](benchmarks/README.md),
+with 100 reference words and a 95% interval of 13.2–31.5% WER.
+Different test sets mean these numbers cannot rank the browser against the server.
+Neither measures long or noisy recordings. [Noncommercial license](LICENSE).
+
 ### Hear the input, read the result
 
 [Listen to the 3.5-second Common Voice clip](https://raw.githubusercontent.com/Abolfazlrwm/sokhan/v1.8.0/benchmarks/data/clips/cv_fa_00001501_39aee6016733.wav), or choose the first sample in the demo.
