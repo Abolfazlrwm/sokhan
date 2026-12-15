@@ -21,7 +21,12 @@ is uploaded, no backend, no compute cost. Persian RTL UI, mic recording,
 file upload, and three bundled Common Voice (fa) sample clips that each
 carry a human-verified reference — every sample run ends with its own
 word error rate next to that reference, an honest per-run number instead
-of a marketing claim. Transcripts download as TXT or SRT subtitles.
+of a marketing claim. Export a live result as TXT or, when timings are
+available, as SRT or WebVTT subtitles.
+
+**Just comparing models?** Switch clips to read the human reference and two
+saved outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
+Previewing these examples does not download a model or create a live result.
 
 Speed and reliability: the demo picks the fastest backend the browser
 offers — WebGPU (fp32 encoder + q4 decoder) on Chrome/Edge, WASM q8

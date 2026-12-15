@@ -1,3 +1,5 @@
+import { captionCues, serializeCaptions } from "./captions.js?v=1";
+
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the transformers.js worker.
 // All inference happens client-side; see worker.js.
@@ -73,7 +75,40 @@ const stampChk = $("stamp");
 const copyBtn = $("copy");
 const dlTxtBtn = $("dl-txt");
 const dlSrtBtn = $("dl-srt");
+const dlVttBtn = $("dl-vtt");
 const stageEls = [...document.querySelectorAll("#stages span")];
+
+// Subset of benchmarks/results/browser-live-37.json. Never treat a recorded
+// hypothesis as a transcription, a fresh measurement or an exportable result.
+const SAVED_EXAMPLES = {
+  "cv_fa_00001501_39aee6016733": {
+    "Xenova/whisper-small": "محضوم هصابی قاتی کرده.",
+    "armantee/whisper-base-persian-onnx": "معلومه حسابی قاطی کردی."
+  },
+  "cv_fa_00007121_a8da49db59cb": {
+    "Xenova/whisper-small": "و سیار خوبین آلیر.",
+    "armantee/whisper-base-persian-onnx": "بسیار خوب این عالیه."
+  },
+  "cv_fa_00013597_38f0a9579a81": {
+    "Xenova/whisper-small": "شوانه گرانه زنوه وچه این نا باشه.",
+    "armantee/whisper-base-persian-onnx": "شما نگران زن و بچه این نباش."
+  }
+};
+
+function selectedSample() {
+  return SAMPLES[Number(sampleSel.value)] || SAMPLES[0];
+}
+
+function renderExample() {
+  const sample = selectedSample();
+  const rows = SAVED_EXAMPLES[sample.id];
+  $("preview-ref").textContent = sample.ref;
+  $("preview-fa").textContent = rows["armantee/whisper-base-persian-onnx"];
+  $("preview-small").textContent = rows["Xenova/whisper-small"];
+}
+
+sampleSel.addEventListener("change", renderExample);
+renderExample();
 
 // ---------- Persian orthographic polish ----------
 // Deterministic port of backend/sokhan/core/fa_polish.py: repairs ZWNJ
@@ -359,11 +394,20 @@ async function ensureFinetunedOption() {
   return true;
 }
 
+let modelChoiceRevision = 0;
+
 async function applyDefaultModel() {
+  const revision = modelChoiceRevision;
   const hasFinetuned = await ensureFinetunedOption();
-  const stored = localStorage.getItem(MODEL_STORE_KEY);
+  let stored = null;
+  try {
+    stored = localStorage.getItem(MODEL_STORE_KEY);
+  } catch {
+    // A browser can disallow storage for embedded Spaces. The picker still works.
+  }
   const valid = [...modelSel.options].some((o) => o.value === stored);
   const gpu = await gpuAvailable();
+  if (revision !== modelChoiceRevision || busy || modelSel.disabled) return;
   if (stored && valid && (stored !== TURBO_MODEL || gpu)) {
     modelSel.value = stored;
     modelHint.textContent =
@@ -388,7 +432,12 @@ async function applyDefaultModel() {
 }
 
 modelSel.addEventListener("change", () => {
-  localStorage.setItem(MODEL_STORE_KEY, modelSel.value);
+  modelChoiceRevision += 1;
+  try {
+    localStorage.setItem(MODEL_STORE_KEY, modelSel.value);
+  } catch {
+    // Keep this tab's choice even when it cannot be persisted.
+  }
   modelHint.textContent = "";
 });
 
@@ -434,34 +483,13 @@ function sampleWer(hypText, refText) {
   return Math.round((wordLev(ref, hyp) / ref.length) * 100);
 }
 
-// ---------- transcript downloads (TXT / SRT) ----------
-// The worker's segments already carry global timestamps, so the SRT is a
-// pure formatting job over the same polished text the UI shows.
-
-function srtTime(t) {
-  // SubRip timecode: HH:MM:SS,mmm
-  const totalMs = Math.round(Math.max(0, t) * 1000);
-  const h = Math.floor(totalMs / 3600000);
-  const m = Math.floor(totalMs / 60000) % 60;
-  const sec = Math.floor(totalMs / 1000) % 60;
-  const ms = totalMs % 1000;
-  const pad = (n, w) => String(n).padStart(w, "0");
-  return `${pad(h, 2)}:${pad(m, 2)}:${pad(sec, 2)},${pad(ms, 3)}`;
+// ---------- transcript downloads (TXT / SRT / WebVTT) ----------
+function polishedCues(segments) {
+  return captionCues(segments, text => restorePunctuation(polishTranscript(text)));
 }
 
-function buildSrt(segments) {
-  return (
-    segments
-      .map((s, i) => {
-        const text = restorePunctuation(polishTranscript(s.text));
-        return `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${text}\n`;
-      })
-      .join("\n") + "\n"
-  );
-}
-
-function download(filename, content) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+function download(filename, content, mime = "text/plain") {
+  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -495,6 +523,7 @@ function setStage(n) {
 
 let worker = null;
 let busy = false;
+let sampleRequest = null;
 let runId = 0; // generation counter: any late async callback from a
                // cancelled/stale run is dropped instead of touching the UI
 let tickerHandle = null;
@@ -549,10 +578,19 @@ function onWorkerMessage(event) {
 }
 
 function wireWorker() {
-  worker.onmessage = onWorkerMessage;
-  worker.onerror = (e) => {
+  const current = worker;
+  current.onmessage = (event) => {
+    if (current === worker && busy) onWorkerMessage(event);
+  };
+  current.onerror = (e) => {
+    if (current !== worker) return;
     console.error(e);
-    if (busy) fail("خطای worker: " + (e.message || "نامشخص"));
+    if (busy) {
+      runId += 1;
+      fail("خطای worker: " + (e.message || "نامشخص"));
+    }
+    current.terminate();
+    worker = null;
   };
 }
 
@@ -593,8 +631,7 @@ function setStatus(text) {
 }
 
 function startWork(message) {
-  // runId is owned by the entry points (sample/file/mic/cancel); startWork
-  // must not bump it — transcribeRaw compares its own id after this call.
+  // Each entry point owns its run id. Reset all results before the first await.
   busy = true;
   lock();
   downloads.clear();
@@ -605,6 +642,8 @@ function startWork(message) {
   copyBtn.style.display = "none";
   dlTxtBtn.style.display = "none";
   dlSrtBtn.style.display = "none";
+  dlVttBtn.style.display = "none";
+  lastAudioSeconds = 0;
   lastResult = null;
   sampleRef = null;
   barEl.style.display = "none";
@@ -666,8 +705,9 @@ function finish(payload) {
     return;
   }
   copyBtn.style.display = "inline-block";
-  if (lastResult.segments.length > 0) {
+  if (polishedCues(lastResult.segments).length) {
     dlSrtBtn.style.display = "inline-block";
+    dlVttBtn.style.display = "inline-block";
   }
   dlTxtBtn.style.display = "inline-block";
 }
@@ -675,17 +715,17 @@ function finish(payload) {
 function renderTranscript() {
   if (!lastResult) return;
   if (stampChk.checked && lastResult.segments.length) {
-    const lines = lastResult.segments.map(
-      (s) =>
-        `[${mmss(s.start)}–${mmss(s.end)}] ` +
-        restorePunctuation(polishTranscript(s.text))
+    const lines = polishedCues(lastResult.segments).map(
+      ({ from, to, line }) => `[${mmss(from / 1000)}–${mmss(to / 1000)}] ${line}`
     );
-    transcriptEl.textContent = lines.join("\n");
-  } else {
-    transcriptEl.textContent =
-      restorePunctuationParagraph(polishTranscriptParagraph(lastResult.text)) ||
-      "(متنی تشخیص داده نشد — شاید صدا کوتاه یا نویزی بود.)";
+    if (lines.length) {
+      transcriptEl.textContent = lines.join("\n");
+      return;
+    }
   }
+  transcriptEl.textContent =
+    restorePunctuationParagraph(polishTranscriptParagraph(lastResult.text)) ||
+    "(متنی تشخیص داده نشد — شاید صدا کوتاه یا نویزی بود.)";
 }
 
 function lock() {
@@ -793,9 +833,18 @@ function tooLong(seconds) {
   );
 }
 
-async function transcribeArrayBuffer(arrayBuffer, sourceLabel, ref) {
-  if (busy) return;
-  await transcribeRaw(arrayBuffer, sourceLabel, ref);
+async function transcribeBlob(blob, sourceLabel) {
+  if (busy || recorder) return;
+  const id = ++runId;
+  startWork("در حال خواندن صدا …");
+  setStage(1);
+  try {
+    const bytes = await blob.arrayBuffer();
+    if (id !== runId) return;
+    await transcribeRaw(bytes, sourceLabel);
+  } catch (err) {
+    if (id === runId) fail("خواندن صدا ناموفق بود: " + err.message);
+  }
 }
 
 // Core flow without the busy guard — for callers that manage `busy`
@@ -814,7 +863,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
       endRun();
       setStage(0);
       transcriptEl.textContent = "(صدا خیلی کوتاه است.)";
-      setStatus("صدا خیلی کوتاه است — حداقل نیم ثانیه لازم است.");
+      setStatus("صدا خیلی کوتاه است — حداقل ۰٫۳ ثانیه لازم است.");
       return;
     }
     lastAudioSeconds = seconds;
@@ -826,8 +875,9 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
       return;
     }
     setStage(3); // worker will drop back to stage 2 if the model needs downloading
-    setBaseStatus("در حال آماده‌سازی مدل …");
+    setBaseStatus("در حال آماده‌سازی مدل روی این دستگاه …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
+    if (!worker) spawnWorker();
     worker.postMessage(
       { kind: "transcribe", audio, modelId: modelSel.value, seconds, detailedTimes: stampChk.checked },
       [audio.buffer]
@@ -845,33 +895,27 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
 // ---------- inputs ----------
 
 sampleBtn.onclick = async () => {
-  if (busy) return;
-  const sample = SAMPLES[Number(sampleSel.value)] || SAMPLES[0];
+  if (busy || recorder) return;
+  const sample = selectedSample();
   const id = ++runId;
-  busy = true;
-  lock();
-  downloads.clear();
-  refEl.style.display = "none";
-  badgeEl.style.display = "none";
-  transcriptEl.textContent = "(در حال پردازش…)";
-  metaEl.textContent = "";
-  copyBtn.style.display = "none";
-  dlTxtBtn.style.display = "none";
-  dlSrtBtn.style.display = "none";
-  cancelBtn.style.display = "inline-block";
+  const request = new AbortController();
+  sampleRequest = request;
+  startWork("در حال دریافت کلیپ نمونه …");
   setStage(1);
-  setBaseStatus("در حال دریافت کلیپ نمونه (از فیکسچر بنچمارک پروژه) …");
-  startTicker();
   try {
-    const res = await fetch(`${SAMPLE_BASE}${sample.id}.wav`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(`${SAMPLE_BASE}${sample.id}.wav`, { signal: request.signal });
     if (id !== runId) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const ab = await res.arrayBuffer();
-    busy = false; // transcribeRaw owns the guard from here (no await between this and startWork)
+    // A cancel or a new run can happen while reading the response body.
+    if (id !== runId) return;
+    sampleRequest = null;
     await transcribeRaw(ab, "نمونه", sample.ref);
   } catch (err) {
     if (id !== runId) return;
     fail("دریافت نمونه ناموفق بود: " + err.message);
+  } finally {
+    if (sampleRequest === request) sampleRequest = null;
   }
 };
 
@@ -881,11 +925,13 @@ let recordChunks = [];
 micBtn.onclick = async () => {
   if (busy) return;
   if (recorder) {
-    recorder.stop();
+    if (recorder.state === "recording") recorder.stop();
     return;
   }
+  let stream;
+  lock();
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     recordChunks = [];
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = (e) => recordChunks.push(e.data);
@@ -895,18 +941,23 @@ micBtn.onclick = async () => {
       micBtn.classList.remove("recording");
       const blob = new Blob(recordChunks, { type: recorder.mimeType });
       recorder = null;
+      unlock();
       if (blob.size > FILE_CAP_MB * 1024 * 1024) {
         setStatus(`ضبط شما ${faDigits(Math.round(blob.size / 1048576))} مگابایت است؛ سقف دمو ${faDigits(FILE_CAP_MB)} مگابایت است.`);
         return;
       }
-      await transcribeArrayBuffer(await blob.arrayBuffer(), "ضبط میکروفن");
+      await transcribeBlob(blob, "ضبط میکروفن");
     };
     recorder.start();
+    micBtn.disabled = false;
     micBtn.textContent = "پایان ضبط";
     micBtn.classList.add("recording");
     setStatus("در حال ضبط — دکمه را دوباره بزنید تا تمام شود.");
   } catch (err) {
-    setStatus("دسترسی به میکروفن داده نشد: " + err.message);
+    stream?.getTracks().forEach((track) => track.stop());
+    recorder = null;
+    unlock();
+    setStatus("ضبط شروع نشد: " + err.message);
   }
 };
 
@@ -921,20 +972,20 @@ fileInput.onchange = async () => {
     );
     return;
   }
-  await transcribeArrayBuffer(await file.arrayBuffer(), "فایل");
+  await transcribeBlob(file, "فایل");
 };
 
 // ---------- cancel / copy / timestamp toggle ----------
 
 cancelBtn.onclick = () => {
   runId += 1;
-  worker.terminate();
-  spawnWorker(); // fresh worker; model files stay in the browser cache
-  busy = false;
-  recorder = null;
+  sampleRequest?.abort();
+  sampleRequest = null;
+  worker?.terminate();
+  worker = null; // delay creating another worker until audio is ready
   endRun();
   setStage(0);
-  setStatus("لغو شد — مدل در حافظهٔ مرورگر مانده و اجرای بعدی سریع است.");
+  setStatus("پردازش لغو شد. می‌توانید دوباره اجرا کنید یا فایل دیگری انتخاب کنید.");
   transcriptEl.textContent = "(لغو شد.)";
 };
 
@@ -958,13 +1009,14 @@ dlTxtBtn.onclick = () => {
   download("sokhan-transcript.txt", transcriptEl.textContent);
 };
 
-dlSrtBtn.onclick = () => {
+function exportCaptions(format) {
   if (!lastResult) return;
-  const segments = lastResult.segments.length
-    ? lastResult.segments
-    : [{ start: 0, end: lastAudioSeconds || 0, text: lastResult.text }];
-  download("sokhan-transcript.srt", buildSrt(segments));
-};
+  const text = serializeCaptions(polishedCues(lastResult.segments), format);
+  if (!text) return;
+  download(`sokhan-transcript.${format}`, text, format === "vtt" ? "text/vtt" : "text/plain");
+}
 
-spawnWorker();
+dlSrtBtn.onclick = () => exportCaptions("srt");
+dlVttBtn.onclick = () => exportCaptions("vtt");
+
 applyDefaultModel();

@@ -23,6 +23,8 @@ Neither measures long or noisy recordings. [Noncommercial license](LICENSE).
 
 ### Hear the input, read the result
 
+In the [browser demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo), switch between three clips to compare a human transcript with **two saved model outputs** from the [37-clip run](benchmarks/results/browser-live-37.json). No model download is needed to compare. Run the selected clip to measure a fresh result on your own device.
+
 [Listen to the 3.5-second Common Voice clip](https://raw.githubusercontent.com/Abolfazlrwm/sokhan/v1.8.0/benchmarks/data/clips/cv_fa_00001501_39aee6016733.wav), or choose the first sample in the demo.
 
 | | Persian text |
@@ -37,7 +39,7 @@ This is **one example**, not an accuracy rating. On 16 additional short Persian 
 | | Browser demo | Self-hosted service |
 | --- | --- | --- |
 | Where audio goes | Stays in the browser. The model downloads on first use. | To the API server you operate. |
-| Best for | A quick voice message, microphone recording, TXT or SRT download | Long-running jobs, searchable transcripts, optional summaries, Telegram or MCP integration |
+| Best for | A quick voice message, microphone recording, TXT, SRT or WebVTT download | Long-running jobs, searchable transcripts, optional summaries, Telegram or MCP integration |
 | Getting started | [Open the demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo); no account needed | [Docker quickstart](#quickstart-self-hosting) |
 
 On CPU, the demo uses a [Persian-tuned Whisper base model](space/README.md) by default. For messages up to 10 seconds it prioritizes **the words**: a subtitle may cover the whole clip. Select **خط‌به‌خط با زمان** *before* running it if you want phrase-level timing. The self-hosted backend uses faster-whisper; its [separate benchmarks](benchmarks/README.md) should not be read as browser results.
@@ -114,7 +116,7 @@ docker pull ghcr.io/abolfazlrwm/sokhan-web:latest
 `build:` blocks: keep `up -d --build` to build locally, or
 `docker compose -f deploy/docker-compose.yml pull` and
 `up -d --no-build` to run the published images. Pinned versions follow the
-git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.15.0`). The dashboard calls
+git tags (e.g. `ghcr.io/abolfazlrwm/sokhan-api:1.16.0`). The dashboard calls
 the API through its own `/api` path, which the web server proxies to
 `API_PROXY_TARGET` (default `http://api:8000`, baked at build time), so one
 image works on any host or domain.
