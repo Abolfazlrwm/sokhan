@@ -84,9 +84,11 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # base images track the CI toolchain (python 3.12); majors are deliberate
+      # base images track the CI toolchain (python 3.12): minors are deliberate
+      # too. On 3.15 the hash-locked install fails because PyAV publishes no
+      # cp315 wheel and the slim image cannot build it (#117).
       - dependency-name: python
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directory: /web
