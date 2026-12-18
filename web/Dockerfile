@@ -21,6 +21,12 @@ ENV MAX_UPLOAD_MB=$MAX_UPLOAD_MB
 RUN npm run build
 
 FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+# Alpine security fixes published after the base digest was pinned, e.g.
+# busybox 1.38.0-r10 for CVE-2026-38753. OS_PACKAGES_REFRESH is referenced so
+# a new value (CI passes the date) rebuilds this layer instead of restoring a
+# stale one from the build cache.
+ARG OS_PACKAGES_REFRESH=local
+RUN echo "OS package refresh: ${OS_PACKAGES_REFRESH}" && apk upgrade --no-cache
 # The server only runs `node server.js`. npm, npx, corepack and yarn come
 # with the base image and bundle their own dependency trees (tar,
 # cross-spawn, brace-expansion, ...) that image scanners report as

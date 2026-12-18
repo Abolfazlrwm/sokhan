@@ -4,7 +4,11 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 # Debian security fixes published after the base digest was pinned (the
 # digest itself is refreshed weekly by Dependabot). Without this step the
 # image shipped OpenSSL 3.5.9 although 3.5.10 fixed 13 CVEs in it.
-RUN apt-get update \
+# OS_PACKAGES_REFRESH is referenced below, so a new value (CI passes the date)
+# rebuilds this layer instead of restoring a stale one from the build cache.
+ARG OS_PACKAGES_REFRESH=local
+RUN echo "OS package refresh: ${OS_PACKAGES_REFRESH}" \
+    && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
