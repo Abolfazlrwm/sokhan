@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   API process's memory.
 - Measuring an upload that carries no container duration counts the
   decoded samples instead of keeping them all in memory.
+- Job progress moves again while a chunk is being decoded. Since 1.6.0 the
+  engine collected every segment of a chunk before reporting any progress,
+  so a recording shorter than one 30-second window sat at 0% until it was
+  done.
 
 ## [1.16.0] - 2026-12-15
 
