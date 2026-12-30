@@ -144,6 +144,11 @@ more per minute of audio than one long file.
   every Unicode punctuation mark becomes a space, so punctuation is not
   scored. The polish is product code: the tests re-score every stored
   session and fail if a change to it moves a number.
+  v3 is not idempotent in one case: a suffix written after punctuation
+  ("آیا، تر") stays a word of its own in one pass and joins the previous
+  word in a second, once the comma is gone. Sessions are scored in one pass
+  from the raw transcript and re-scored from it, so the stored numbers are
+  exact; a later version should strip punctuation before the polish.
 - **Intervals** are 95% percentile bootstraps over clips, 2,000 resamples
   with a fixed seed ([stats.py](stats.py)); the difference between two
   engines is resampled over the clips they share.
