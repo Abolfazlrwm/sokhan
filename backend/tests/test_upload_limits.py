@@ -322,13 +322,13 @@ def test_inline_transcription_holds_no_transaction_while_decoding(
     from sokhan.core.transcribe import FakeTranscriber
 
     observed = []
-    real_decode = routes_openai.decode_to_mono_16k
+    real_blocks = routes_openai.iter_mono_16k_blocks
 
-    def decode(path):
+    def blocks(path):
         observed.append(_open_transactions(request_sessions))
-        return real_decode(path)
+        return real_blocks(path)
 
-    monkeypatch.setattr(routes_openai, "decode_to_mono_16k", decode)
+    monkeypatch.setattr(routes_openai, "iter_mono_16k_blocks", blocks)
     monkeypatch.setattr(routes_openai, "get_transcriber", lambda: FakeTranscriber())
     response = client.post(
         "/v1/audio/transcriptions",
@@ -337,7 +337,9 @@ def test_inline_transcription_holds_no_transaction_while_decoding(
         headers=auth,
     )
     assert response.status_code == 200
-    assert observed == [[False]]
+    # Decoded twice, once to measure the file and once to transcribe it;
+    # neither pass may hold the account row lock or a pooled connection.
+    assert observed == [[False], [False]]
 
 
 def test_exhausted_allowance_is_still_refused_before_storing(
