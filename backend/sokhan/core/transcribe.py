@@ -193,8 +193,8 @@ class FasterWhisperTranscriber:
         if settings.whisper_word_confidence:
             # Word probabilities give every segment its own confidence.
             options["word_timestamps"] = True
-        segments = self._collect(model.transcribe(samples, **options))
         chunk_seconds = len(samples) / sample_rate
+        segments = self._collect(model.transcribe(samples, **options), on_progress, chunk_seconds)
         if (
             language
             and language != "auto"
@@ -218,18 +218,21 @@ class FasterWhisperTranscriber:
             retry_ratio = script_ratio(" ".join(s.text for s in retry_segments), blocks)
             if retry_ratio > first_ratio:
                 segments = retry_segments
-
-        # faster-whisper decodes lazily, segment by segment, so each step of
-        # this loop is real work done: report how far into the chunk it is.
-        if on_progress is not None and chunk_seconds > 0:
-            for segment in segments:
-                on_progress(min(1.0, float(segment.end) / chunk_seconds))
         return segments
 
-    def _collect(self, result) -> list[Segment]:
+    def _collect(
+        self,
+        result,
+        on_progress: ProgressCallback | None = None,
+        chunk_seconds: float = 0.0,
+    ) -> list[Segment]:
         """Materialize the lazy segment iterator into Segment records."""
         segments: list[Segment] = []
+        # faster-whisper decodes lazily, segment by segment, so each step of
+        # this loop is real work done: report how far into the chunk it is.
         for segment in result[0]:
+            if on_progress is not None and chunk_seconds > 0:
+                on_progress(min(1.0, float(segment.end) / chunk_seconds))
             text = segment.text.strip()
             if not text:
                 continue
