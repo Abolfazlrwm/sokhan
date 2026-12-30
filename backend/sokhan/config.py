@@ -26,15 +26,12 @@ class Settings(BaseSettings):
 
     # Whisper
     # Default: a Persian fine-tune of large-v3-turbo (givia v5, CC-BY-4.0)
-    # converted to CTranslate2 int8 and pinned by commit (ADR 0009). On the
-    # 14 fixture clips held out from its training data it measured 22.0%
-    # WER vs 37.0% for `large-v3-turbo`, 48.0% for `medium` and 68.0% for
-    # `small` (CPU int8, beam 5, VAD on, punctuation not scored;
-    # benchmarks/README.md), at turbo's size and speed: ~820 MB download,
-    # the memory class of medium. `large-v3` needs >3.4 GB RAM just to
-    # load, which rules out small VPS boxes.
-    # Other profiles: WHISPER_MODEL_SIZE=large-v3-turbo (the multilingual
-    # original), medium (balanced) or small (fast).
+    # converted to CTranslate2 int8 and pinned by commit (ADR 0009), the
+    # size of large-v3-turbo (825 MB to download). Its accuracy, speed and
+    # memory next to the other sizes are measured in CI and listed in
+    # benchmarks/README.md.
+    # WHISPER_MODEL_SIZE=large-v3-turbo is the multilingual original;
+    # medium and small are far less accurate on Persian.
     whisper_model_size: str = "Abol0pati/whisper-large-v3-turbo-persian-ct2"
     # Hub commit (or tag) WHISPER_MODEL_SIZE is loaded at. Pin third-party
     # repositories: an upstream push can then never change the weights a

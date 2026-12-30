@@ -15,6 +15,8 @@ import heldout  # noqa: E402
 import rescore  # noqa: E402
 from sokhan.core.persian import normalize_for_search  # noqa: E402
 
+RESULTS = BENCHMARKS_DIR / "results" / "heldout"
+
 
 def _row(path, speaker, sentence):
     return {"path": path, "client_id": speaker, "sentence": sentence}
@@ -100,3 +102,38 @@ def test_merged_session_keeps_each_run_provenance_and_pairs_with_the_first():
     assert paired["wer_delta"] == pytest.approx(0.4)
     assert paired["ci95"][0] > 0  # every clip is worse, so the interval excludes zero
     assert "| small | 4 |" in heldout.markdown_table(merged)
+
+
+def test_the_baseline_is_the_committed_session():
+    baseline = json.loads((RESULTS / "baseline.json").read_text(encoding="utf-8"))
+    session = json.loads((BENCHMARKS_DIR.parent / baseline["session"]).read_text(encoding="utf-8"))
+
+    assert baseline["run_url"] == session["run_url"]
+    assert baseline["models"] == {run["model"]: {"wer": run["wer"]} for run in session["runs"]}
+
+
+def test_the_committed_session_rescores_to_its_numbers():
+    references = rescore.load_references(BENCHMARKS_DIR / "data" / "heldout" / "manifest.csv")
+    baseline = json.loads((RESULTS / "baseline.json").read_text(encoding="utf-8"))
+    session = json.loads((BENCHMARKS_DIR.parent / baseline["session"]).read_text(encoding="utf-8"))
+
+    rescored = rescore.rescore_document(session, references)
+
+    for stored, again in zip(session["runs"], rescored["runs"], strict=True):
+        assert len(stored["per_clip"]) == len(references)
+        assert (again["wer"], again["wer_ci95"], again["cer"]) == (
+            stored["wer"],
+            stored["wer_ci95"],
+            stored["cer"],
+        )
+
+
+def test_the_default_engine_is_measured_at_its_pinned_commit():
+    from sokhan.core.transcribe import DEFAULT_ENGINE, PINNED_MODEL_REVISIONS
+
+    spec = f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}"
+    baseline = json.loads((RESULTS / "baseline.json").read_text(encoding="utf-8"))
+    workflow = BENCHMARKS_DIR.parent / ".github" / "workflows" / "benchmark-heldout.yml"
+
+    assert spec in baseline["models"]
+    assert spec in workflow.read_text(encoding="utf-8")

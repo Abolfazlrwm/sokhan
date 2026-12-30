@@ -13,13 +13,11 @@ anyone transcribe the same clip through the fine-tuned model and the
 untuned baseline, which is the honest way to hear what a fine-tune changes.
 Downloads: the polished transcript as SRT subtitles alongside the text.
 
-Numbers first: under the repo's v3 measurement stack the fine-tuned
-checkpoint measures WER 68.8% vs 72.5% for untuned small on the 12-clip
-Common Voice (fa) fixture (benchmarks/README.md) — the backend's default
-engine, a Persian fine-tune of large-v3-turbo, is far ahead: 22.0% on the
-14 fixture clips held out from its training data. Persian Common Voice is
-colloquial and noisy, so every model still makes mistakes; this demo exists
-so people can try the engine without self-hosting anything.
+The backend's default engine is a Persian fine-tune of large-v3-turbo, not
+this checkpoint; the measured numbers of both families are in
+benchmarks/README.md. Persian Common Voice is colloquial and noisy, so every
+model still makes mistakes; this app lets people try the engine without
+self-hosting the whole service.
 """
 
 from __future__ import annotations
@@ -152,11 +150,9 @@ Common Voice فارسی (آموزش رایگان روی T4 کولب) و با ه�
 نسخهٔ سرور: پولیش ارتوگرافی فارسی (نیم‌فاصله، حروف عربی، فعل‌های شکسته) و
 بازگردانی نشانه‌گذاری.
 
-مدل ریزتنظیم‌شده در اندازه‌گیری ثابت پروژه به **WER 68.8%** رسیده
-(پایه‌ی بدون تنظیم روی همان ۱۲ کلیپ: ۷۲٫۵٪؛ موتور فارسی پیش‌فرض محصول،
-روی ۱۴ کلیپی که در آموزشش نبوده: ۲۲٫۰٪) —
-اما داده‌ی آموزش کم است و Common Voice فارسی محاوره‌ای و پرنویز است؛
-همه‌ی مدل‌ها اشتباه می‌کنند. برای مقایسه، همان صدا را با هر دو مدل اجرا کنید.
+داده‌ی آموزش این مدل کم است و Common Voice فارسی محاوره‌ای و پرنویز است؛
+همه‌ی مدل‌ها اشتباه می‌کنند. موتور پیش‌فرض محصول مدل دیگری است و عددهای
+سنجیده‌شده‌ی هر دو در benchmarks/README.md آمده‌اند. برای مقایسه، همان صدا را با هر دو مدل اجرا کنید.
 متن و زیرنویس SRT را می‌توانید دانلود کنید.
 کد کامل: [github.com/Abolfazlrwm/sokhan](https://github.com/Abolfazlrwm/sokhan)
 """

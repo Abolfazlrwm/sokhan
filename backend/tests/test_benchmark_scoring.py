@@ -25,7 +25,7 @@ def _sessions() -> list[Path]:
     for path in sorted(RESULTS_DIR.rglob("*.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
         runs = document.get("runs")
-        if isinstance(runs, list) and runs and "compute_type" in runs[0]:
+        if isinstance(runs, list) and runs and "per_clip" in runs[0] and "compute_type" in runs[0]:
             sessions.append(path)
     return sessions
 
@@ -107,13 +107,24 @@ def test_edit_counts_reproduce_every_stored_session(path):
 
 @pytest.mark.parametrize("path", _sessions(), ids=lambda path: path.name)
 def test_v3_normalizer_is_idempotent_over_stored_output(path):
-    """What makes re-scoring a session from its stored strings exact."""
+    """What makes re-scoring a session from its stored strings exact.
+
+    A v3 session is re-scored from its raw transcripts, so one pass over them
+    must give the stored text. Older sessions stored text normalized by an
+    earlier version, which a v3 pass must turn into a fixed point. v3 is not
+    idempotent everywhere: a suffix written after punctuation ("آیا، تر")
+    stays a word of its own in one pass and joins in a second.
+    """
     references = rescore.load_references()
     document = json.loads(path.read_text(encoding="utf-8"))
+    current = document.get("normalization") == scoring.NORMALIZATION
     for run in document["runs"]:
         for clip in run["per_clip"]:
-            stored = scoring.normalize_for_wer(clip["hypothesis"])
-            assert scoring.normalize_for_wer(stored) == stored
+            if current:
+                stored = clip["hypothesis"]
+            else:
+                stored = scoring.normalize_for_wer(clip["hypothesis"])
+                assert scoring.normalize_for_wer(stored) == stored
             if "raw_hypothesis" in clip:
                 assert scoring.normalize_for_wer(clip["raw_hypothesis"]) == stored
             if clip["audio"] in references:
