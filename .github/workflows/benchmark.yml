@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # The same CPU kernels on every runner (see benchmark-heldout.yml).
+  CT2_USE_MKL: "0"
+  CT2_FORCE_CPU_ISA: AVX2
+  ONEDNN_MAX_CPU_ISA: AVX2
+
 jobs:
   benchmark:
     runs-on: ubuntu-latest
@@ -32,9 +38,10 @@ jobs:
           python -m pip install --require-hashes -r backend/requirements.txt
           python -m pip install -r benchmarks/requirements.txt
 
-      # The default engine is gated at the commit it is pinned to; its
-      # full-fixture WER is inflated by training overlap, but a regression
-      # gate only compares it with itself.
+        # The default engine is gated at the commit it is pinned to. It
+        # trained on 23 of the 37 fixture sentences, so its full-fixture WER
+        # looks better than it is, but a regression gate only compares it
+        # with itself.
       - name: Run the fixture benchmark with the regression gate
         run: |
           python benchmarks/benchmark_wer.py \

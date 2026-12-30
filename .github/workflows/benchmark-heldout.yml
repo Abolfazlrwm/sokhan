@@ -1,0 +1,173 @@
+name: Held-out benchmark
+
+# Scores the Persian engines on the held-out Common Voice set built by
+# benchmarks/heldout.py: clips whose speakers and sentences appear in none of
+# the default engine's published training data. The select job rebuilds the
+# selection from pinned dataset commits and fails if it no longer matches the
+# committed manifest, so the set cannot drift silently.
+on:
+  pull_request:
+    paths:
+      - benchmarks/heldout.py
+      - benchmarks/benchmark_wer.py
+      - benchmarks/data/heldout/**
+      - .github/workflows/benchmark-heldout.yml
+  schedule:
+    # Mondays, an hour after the fixture gate.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heldout-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The same CPU kernels on every runner. Left alone, CTranslate2 uses Intel
+  # MKL on Intel CPUs and oneDNN on AMD ones, and some int8 transcripts
+  # change with the machine GitHub assigns.
+  CT2_USE_MKL: "0"
+  CT2_FORCE_CPU_ISA: AVX2
+  ONEDNN_MAX_CPU_ISA: AVX2
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - name: Rebuild the selection from the pinned datasets
+        run: python benchmarks/heldout.py select
+      - name: The selection matches the committed one
+        run: |
+          if git ls-files --error-unmatch benchmarks/data/heldout/manifest.csv >/dev/null 2>&1; then
+            git diff --exit-code -- benchmarks/data/heldout
+          else
+            echo "no committed selection yet: commit the uploaded manifest.csv and selection.json"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heldout-selection
+          path: |
+            benchmarks/data/heldout/manifest.csv
+            benchmarks/data/heldout/selection.json
+
+  fetch:
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: heldout-selection
+          path: benchmarks/data/heldout
+      - name: Write the selected clips as 16 kHz WAV
+        run: python benchmarks/heldout.py fetch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heldout-clips
+          path: benchmarks/data/heldout/clips
+          retention-days: 7
+
+  measure:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: default
+            model: Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe
+          - label: large-v3-turbo
+            model: large-v3-turbo
+          - label: medium
+            model: medium
+          - label: small
+            model: small
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: heldout-selection
+          path: benchmarks/data/heldout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: heldout-clips
+          path: benchmarks/data/heldout/clips
+      - name: Decode and score ${{ matrix.label }}
+        env:
+          MODEL: ${{ matrix.model }}
+          LABEL: ${{ matrix.label }}
+          # Logs the CPU, the selected ISA and whether MKL is in use.
+          CT2_VERBOSE: "1"
+        run: |
+          mkdir -p runs
+          python benchmarks/benchmark_wer.py \
+            --manifest benchmarks/data/heldout/manifest.csv \
+            --models "$MODEL" \
+            --output "runs/$LABEL.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heldout-run-${{ matrix.label }}
+          path: runs/${{ matrix.label }}.json
+
+  report:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: heldout-run-*
+          merge-multiple: true
+          path: runs
+      # The default engine goes first: the paired intervals are against it.
+      - name: Merge the runs, compare with the baseline
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python benchmarks/heldout.py report \
+            runs/default.json runs/large-v3-turbo.json runs/medium.json runs/small.json \
+            --out heldout-session.json \
+            --run-url "$RUN_URL" \
+            --baseline benchmarks/results/heldout/baseline.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: heldout-session
+          path: heldout-session.json
+          retention-days: 90
