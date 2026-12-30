@@ -1,4 +1,4 @@
-"""Schema management regression tests (audit COR-01).
+"""Schema management regression tests.
 
 Before 1.6 the API bootstrapped tables with ``create_all()`` and never stamped
 ``alembic_version``: the documented ``alembic upgrade head`` then failed with

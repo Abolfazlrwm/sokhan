@@ -1,4 +1,4 @@
-"""Media intake and event-loop hygiene in the bot handlers (audit BOT-01..03)."""
+"""Media intake and event-loop hygiene in the bot handlers."""
 
 import asyncio
 import threading

@@ -57,7 +57,6 @@ code {
   color: #a5f3eb;
 }
 
-/* ---------- nav ---------- */
 .nav {
   position: sticky;
   top: 0;
@@ -96,7 +95,6 @@ code {
   color: var(--accent) !important;
 }
 
-/* ---------- hero ---------- */
 .hero {
   padding: 84px 0 56px;
   text-align: center;
@@ -206,7 +204,6 @@ code {
 }
 .hero-note { color: var(--muted); font-size: 0.88rem; }
 
-/* ---------- stats ---------- */
 .stats { padding: 20px 0 8px; }
 .stats-grid {
   display: grid;
@@ -229,7 +226,6 @@ code {
 .stat-label { color: var(--muted); font-size: 0.9rem; }
 .stat-label small { display: block; font-size: 0.78rem; margin-top: 2px; }
 
-/* ---------- sections ---------- */
 .section { padding: 72px 0; }
 .section.alt { background: var(--bg-alt); border-block: 1px solid var(--line); }
 .sec-en {
@@ -242,7 +238,6 @@ code {
 h2 { font-size: 1.7rem; font-weight: 700; margin-bottom: 16px; }
 .lead { color: #b8c4d6; max-width: 780px; margin-bottom: 26px; }
 
-/* ---------- feature cards ---------- */
 .cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -258,7 +253,6 @@ h2 { font-size: 1.7rem; font-weight: 700; margin-bottom: 16px; }
 .card h3 { font-size: 1.05rem; margin-bottom: 10px; color: var(--text); }
 .card p { color: var(--muted); font-size: 0.93rem; }
 
-/* ---------- screenshots ---------- */
 .shots {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -279,7 +273,6 @@ h2 { font-size: 1.7rem; font-weight: 700; margin-bottom: 16px; }
   border-top: 1px solid var(--line);
 }
 
-/* ---------- benchmark table ---------- */
 .table-wrap {
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -294,7 +287,6 @@ tr.best { background: rgba(45, 212, 191, 0.07); }
 tr.best td { color: #a5f3eb; }
 .fineprint { color: var(--muted); font-size: 0.86rem; max-width: 780px; }
 
-/* ---------- quickstart ---------- */
 .code {
   background: #0a1120;
   border: 1px solid var(--line);
@@ -328,7 +320,6 @@ tr.best td { color: #a5f3eb; }
 .chip-strong { border-color: var(--accent); color: var(--accent); }
 .arrow { color: var(--muted); }
 
-/* ---------- footer ---------- */
 .footer {
   border-top: 1px solid var(--line);
   padding: 36px 0 44px;
@@ -341,7 +332,6 @@ tr.best td { color: #a5f3eb; }
 .footer nav a:hover { color: var(--accent); }
 .footer-en { color: #64748b; font-size: 0.82rem; }
 
-/* ---------- responsive ---------- */
 @media (max-width: 860px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .cards { grid-template-columns: 1fr; }

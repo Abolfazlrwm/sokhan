@@ -1,9 +1,8 @@
 """Uncertainty for the WER benchmark: bootstrap confidence intervals.
 
-The fixture is small (a dozen clips, about a minute of audio), so a WER
-difference of a few points between two engines can be noise. This module
-puts numbers on that, using only the per-clip results every run already
-stores:
+On a small test set a WER difference of a few points between two engines
+can be noise. This module puts numbers on that, using only the per-clip
+results every run already stores:
 
 - ``bootstrap_ci`` resamples clips with replacement and reports the
   percentile interval of the *corpus* WER (total errors / total reference

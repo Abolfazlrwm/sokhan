@@ -40,9 +40,6 @@ def retention(monkeypatch):
     get_settings.cache_clear()
 
 
-# --- retention -----------------------------------------------------------------
-
-
 def test_retention_is_off_by_default(app, seeded_user, wav_factory):
     path = _stored_job(seeded_user["id"], wav_factory, age_days=400)
     assert purge_expired_audio() == 0
@@ -98,9 +95,6 @@ def test_cli_migrate_reports_head(app, capsys):
     assert head_revision() in capsys.readouterr().out
 
 
-# --- export --------------------------------------------------------------------
-
-
 def test_export_contains_everything_but_secrets(app, seeded_user, wav_factory, client, auth):
     _stored_job(seeded_user["id"], wav_factory, age_days=1)
     with db.session_scope() as session:
@@ -121,9 +115,6 @@ def test_export_contains_everything_but_secrets(app, seeded_user, wav_factory, c
 
 def test_export_requires_authentication(client):
     assert client.get("/account/export").status_code == 401
-
-
-# --- deletion ------------------------------------------------------------------
 
 
 def _delete(client, headers, **body):

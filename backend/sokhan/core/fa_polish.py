@@ -25,7 +25,6 @@ import re
 
 _ZWNJ = "\u200c"
 
-# ---------------------------------------------------------------- characters
 
 # Arabic-block look-alikes -> Persian. Deliberately does NOT touch alef
 # variants (آ أ إ) — polish is for display, unlike the search normalizer.
@@ -51,7 +50,6 @@ _ARABIC_CHARS = {
 # Latin digits -> Persian digits (Persian-first product).
 _LATIN_DIGITS = {d: chr(0x06F0 + i) for i, d in enumerate("0123456789")}
 
-# ------------------------------------------------------------------- lexicon
 
 # می/نمی verb forms Whisper writes without the ZWNJ ("میکنم" -> "می‌کنم"),
 # generated from verb stems and person endings, formal and colloquial. A
@@ -140,8 +138,6 @@ _CLITIC_TOKENS = ("ام", "ای", "ایم", "اید", "اند", "ی")
 # Punctuation marks that swallow the space BEFORE them (closing marks only —
 # opening « and ( keep their leading space).
 _CLOSING_PUNCT = "،؛:.!?؟…»)"
-
-# ----------------------------------------------------------------- pipeline
 
 
 def _fix_chars(text: str) -> str:

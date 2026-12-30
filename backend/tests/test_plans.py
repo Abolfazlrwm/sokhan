@@ -26,10 +26,12 @@ def _audio_dir() -> Path:
 
 def _fake_long_decode(monkeypatch) -> None:
     """Pretend the decoded audio is 700 seconds long."""
-    monkeypatch.setattr(
-        "sokhan.api.routes_openai.decode_to_mono_16k",
-        lambda path: np.zeros(700 * 16000, dtype="float32"),
-    )
+
+    def blocks(path):
+        for _ in range(70):
+            yield np.zeros(10 * 16000, dtype="float32")
+
+    monkeypatch.setattr("sokhan.api.routes_openai.iter_mono_16k_blocks", blocks)
 
 
 @pytest.fixture()
@@ -38,9 +40,6 @@ def admin_headers(monkeypatch):
     get_settings.cache_clear()
     yield {"X-Admin-Key": ADMIN_KEY}
     get_settings.cache_clear()
-
-
-# --- plan resolution -------------------------------------------------------
 
 
 def test_default_plan_is_free(app, seeded_user):
@@ -68,9 +67,6 @@ def test_expired_pro_falls_back_to_free(app, seeded_user):
         user = session.get(User, seeded_user["id"])
         resolved = plan_for_user(user, get_settings(), utcnow())
     assert resolved.code == "free"
-
-
-# --- per-file cap on POST /jobs --------------------------------------------
 
 
 def test_jobs_reject_file_over_free_cap(client, seeded_user, monkeypatch, wav_bytes):
@@ -150,9 +146,6 @@ def test_jobs_reject_file_over_pro_cap(client, seeded_user, monkeypatch, wav_byt
     assert response.json()["detail"]["max_file_minutes"] == 180
 
 
-# --- per-file cap on the OpenAI-compatible endpoint ------------------------
-
-
 def test_openai_rejects_file_over_free_cap(client, seeded_user, monkeypatch, wav_bytes):
     _fake_long_decode(monkeypatch)
 
@@ -186,9 +179,6 @@ def test_openai_accepts_long_file_for_pro(client, seeded_user, monkeypatch, wav_
     assert response.status_code == 200
 
 
-# --- monthly allowance per plan ---------------------------------------------
-
-
 def test_pro_monthly_allowance_enforced(client, seeded_user, wav_bytes):
     _set_plan(seeded_user["id"], "pro", utcnow() + timedelta(days=30))
     with session_scope() as session:
@@ -206,9 +196,6 @@ def test_pro_monthly_allowance_enforced(client, seeded_user, wav_bytes):
     assert detail["code"] == "quota_exceeded"
     assert detail["limit_minutes"] == 1200
     assert detail["plan"] == "pro"
-
-
-# --- quota + catalogue endpoints --------------------------------------------
 
 
 def test_quota_reports_plan_fields(client, seeded_user):
@@ -270,9 +257,6 @@ def test_plans_catalogue_is_public(client):
     assert plans[1]["max_file_minutes"] == 180
     assert plans[1]["monthly_minutes"] == 1200
     assert plans[1]["title_fa"] == "حرفه‌ای"
-
-
-# --- admin surface -----------------------------------------------------------
 
 
 def test_admin_disabled_without_key(client, seeded_user):

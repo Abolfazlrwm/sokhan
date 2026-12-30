@@ -110,7 +110,7 @@ function renderExample() {
 sampleSel.addEventListener("change", renderExample);
 renderExample();
 
-// ---------- Persian orthographic polish ----------
+// Persian orthographic polish
 // Deterministic port of backend/sokhan/core/fa_polish.py: repairs ZWNJ
 // placement ("می کنی" / "میکنی" -> "می‌کنی", "جادههای" -> "جاده‌های",
 // "کرده ایم" -> "کرده‌ایم"), split imperatives ("بی پوش" -> "بپوش"), Arabic
@@ -315,7 +315,7 @@ function polishTranscriptParagraph(text) {
   return text.split("\n").map((line) => polishTranscript(line)).join("\n");
 }
 
-// ---------- Persian punctuation restoration ----------
+// Persian punctuation restoration
 // Same rule family as backend/sokhan/core/punctuation.py (the worker
 // pipeline's post-pass), ported verbatim so the browser demo shows the
 // transcript in the same publishable shape the product ships: Latin
@@ -355,7 +355,7 @@ function restorePunctuationParagraph(text) {
     .join("\n");
 }
 
-// ---------- model auto-pick ----------
+// Model auto-pick
 // Use turbo with WebGPU, Persian-tuned base otherwise. Restore a deliberate
 // earlier selection when supported. The optional Sokhan checkpoint remains
 // available for comparison if published.
@@ -441,7 +441,7 @@ modelSel.addEventListener("change", () => {
   modelHint.textContent = "";
 });
 
-// ---------- sample WER (one clip, approximate) ----------
+// Sample WER (one clip, approximate)
 // Each bundled sample carries a human-verified reference, so after it is
 // transcribed we can show an honest per-run word error rate. Both sides go
 // through the same polish pass, punctuation is ignored — the same
@@ -483,7 +483,7 @@ function sampleWer(hypText, refText) {
   return Math.round((wordLev(ref, hyp) / ref.length) * 100);
 }
 
-// ---------- transcript downloads (TXT / SRT / WebVTT) ----------
+// Transcript downloads (TXT / SRT / WebVTT)
 function polishedCues(segments) {
   return captionCues(segments, text => restorePunctuation(polishTranscript(text)));
 }
@@ -497,7 +497,7 @@ function download(filename, content, mime = "text/plain") {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-// ---------- small formatting helpers ----------
+// Small formatting helpers
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const faDigits = (s) => String(s).replace(/\d/g, (d) => FA_DIGITS[d]);
@@ -510,7 +510,7 @@ function mmss(t) {
 
 const DEVICE_LABELS = { webgpu: "WebGPU", wasm: "CPU (WASM)" };
 
-// ---------- stage pills ----------
+// Stage pills
 
 function setStage(n) {
   stageEls.forEach((el, i) => {
@@ -519,7 +519,7 @@ function setStage(n) {
   });
 }
 
-// ---------- worker plumbing ----------
+// Worker plumbing
 
 let worker = null;
 let busy = false;
@@ -744,7 +744,7 @@ function unlock() {
   modelSel.disabled = false;
 }
 
-// ---------- audio -> 16 kHz mono Float32 ----------
+// Audio -> 16 kHz mono Float32
 
 // Check both stereo channels before the browser downmixes them. A recorder
 // or adapter can put the same voice on L and R with opposite polarity. The
@@ -892,7 +892,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
   }
 }
 
-// ---------- inputs ----------
+// Inputs
 
 sampleBtn.onclick = async () => {
   if (busy || recorder) return;
@@ -975,7 +975,7 @@ fileInput.onchange = async () => {
   await transcribeBlob(file, "فایل");
 };
 
-// ---------- cancel / copy / timestamp toggle ----------
+// Cancel / copy / timestamp toggle
 
 cancelBtn.onclick = () => {
   runId += 1;

@@ -1,5 +1,3 @@
-"""Readiness probe (audit COR-05)."""
-
 import sokhan.db as db
 from sqlalchemy import text
 

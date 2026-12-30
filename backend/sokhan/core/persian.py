@@ -22,7 +22,7 @@ _TATWEEL = "\u0640"
 # the punctuation-restoration pass adds.
 _PUNCTUATION_CHARS = frozenset("،؛:.!?؟…«»()\"'-–—,")
 
-# Search-only folding (audit ASR-01). Arabic diacritics (harakat, tanvin,
+# Search-only folding. Arabic diacritics (harakat, tanvin,
 # shadda, sukun, superscript alef and Quranic annotation marks) are optional
 # in Persian writing, so "کِتاب" must find "کتاب".
 _DIACRITICS = re.compile("[\u064b-\u065f\u0670\u06d6-\u06ed]")

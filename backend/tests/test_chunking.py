@@ -50,9 +50,6 @@ def test_invalid_overlap_rejected():
         chunk_samples(samples_for(10), SR, window_seconds=1, overlap_seconds=1)
 
 
-# ---------------------------------------------------------------- pause cuts
-
-
 def speech_like(seconds, seed=7, gaps=(0.3, 0.8), words=(1.5, 4.0)):
     """Noise bursts ("utterances") separated by silences, like a recording."""
     rng = np.random.default_rng(seed)
