@@ -10,8 +10,7 @@ rules were fixed before any model ran on it:
 1. drop a clip whose speaker (``client_id``) is in that mirror's train or
    validation split;
 2. drop a clip whose sentence, after ``normalize_for_search``, occurs in any
-   of ``TEXT_SOURCES``: every dataset on the engine's model card, and the
-   Common Voice mirror Sokhan's own fine-tunes trained on;
+   of ``TEXT_SOURCES``, the datasets on the engine's model card;
 3. keep one clip per speaker, so a few prolific speakers cannot dominate the
    score and clip-level bootstrap intervals stay meaningful;
 4. take the first ``--size`` clips in SHA-256 order of their file name.
@@ -23,6 +22,12 @@ rules were fixed before any model ran on it:
 ``select`` reads text columns only; ``fetch`` downloads the test split once
 (about 376 MB). givia also trained on YouTube subtitles that are not public;
 those sentences cannot be checked.
+
+The other Common Voice 26.0 mirror, the one Sokhan's own fine-tunes trained
+on, is deliberately not a filter: it is a cleaned subset whose train split
+holds most of these test sentences, so filtering on it would keep mainly
+what its cleaning removed. To score those fine-tunes, restrict a session
+with ``overlap.py --manifest`` and ``stats.py --overlap``.
 """
 
 from __future__ import annotations
@@ -72,13 +77,6 @@ TEXT_SOURCES = (
         SOURCE_REVISION,
         ("data/train-", "data/validation-"),
         ("sentence",),
-    ),
-    TextSource(
-        "common voice 26 (pymmdrza) train+validation",
-        "pymmdrza/Common-Voice-Speech-26.0-Persian-Clean",
-        "142e9bb40b56d9491faa0ec0987ee8d408bd9c05",
-        ("data/train-", "data/validation-"),
-        ("text",),
     ),
     TextSource(
         "fleurs fa_ir",

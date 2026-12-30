@@ -18,8 +18,7 @@ fixed before any model ran on it:
 1. the clip's speaker (`client_id`) is in neither of those splits;
 2. the clip's sentence, after `normalize_for_search`, occurs in none of the
    text sources on the engine's model card (FLEURS fa_ir, Neyshekar,
-   Mana-TTS, the Persian part of YODAS2, the same Common Voice mirror), nor
-   in the mirror Sokhan's own fine-tunes trained on;
+   Mana-TTS, the Persian part of YODAS2, the same Common Voice mirror);
 3. one clip per speaker, so a few prolific speakers cannot dominate the
    score and the clip-level bootstrap stays meaningful;
 4. the first 500 clips in SHA-256 order of their file names.
@@ -30,6 +29,14 @@ unlike the fixture's, they were not checked by listening. The clips are
 short read sentences, so the set says nothing about long, conversational or
 noisy recordings (#61). Scoring and decoding follow the fixture exactly
 (normalization v3, beam 5, VAD, drift guard).
+
+The mirror Sokhan's own fine-tunes trained on
+(`pymmdrza/Common-Voice-Speech-26.0-Persian-Clean`) is not a filter. It is
+a cleaned subset whose train split holds most of these test sentences (a
+first selection that excluded them kept 1,426 of 10,752 clips, mostly ones
+its cleaning had dropped), so filtering on it would skew the set. Those
+fine-tunes can be scored on the clips they never saw with `overlap.py
+--manifest benchmarks/data/heldout/manifest.csv` and `stats.py --overlap`.
 
 The [Held-out benchmark](../.github/workflows/benchmark-heldout.yml)
 workflow rebuilds the selection from the pinned datasets on every run and
