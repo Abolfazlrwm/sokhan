@@ -1,4 +1,4 @@
-"""Upload-path abuse regressions (audit SEC-01, SEC-02, SEC-03, SEC-04, SEC-09).
+"""Upload-path abuse regressions.
 
 - uploads are streamed to disk instead of read into memory
 - queued and processing jobs reserve their minutes, so the monthly

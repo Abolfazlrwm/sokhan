@@ -1,7 +1,4 @@
-"""Status-code mapping, job-id validation and plan parsing in the backend client.
-
-Restored after the file was emptied by accident in b3b43e3 (audit COR-08).
-"""
+"""Status-code mapping, job-id validation and plan parsing in the backend client."""
 
 import httpx
 import pytest

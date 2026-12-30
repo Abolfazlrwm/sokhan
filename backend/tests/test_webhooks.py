@@ -288,7 +288,7 @@ def test_failed_job_fires_failure_webhook(
 
     detail = wait_for_job(client, auth, job_id)
     assert detail["status"] == "failed"
-    # Raw exception text stays in the server log (audit SEC-09).
+    # Raw exception text stays in the server log.
     assert detail["error"] == GENERIC_FAILURE
     assert "exploded" not in detail["error"]
 
@@ -395,7 +395,7 @@ def test_delivery_refuses_hosts_that_resolve_privately(monkeypatch):
 
 
 def test_events_carry_a_delivery_id_in_body_and_header(monkeypatch):
-    """Receivers dedupe on a per-event id that retries keep (audit SEC-11)."""
+    """Receivers dedupe on a per-event id that retries keep."""
     from types import SimpleNamespace
 
     sent = []

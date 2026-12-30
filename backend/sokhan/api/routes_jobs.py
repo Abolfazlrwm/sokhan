@@ -91,7 +91,7 @@ def create_job(
     session.commit()
 
     job_id = str(uuid.uuid4())
-    # Streamed to disk block by block under MAX_UPLOAD_MB (audit SEC-01).
+    # Streamed to disk block by block under MAX_UPLOAD_MB.
     path = store_upload(file, job_id)
     try:
         duration = probe_duration_seconds(path)
@@ -103,9 +103,9 @@ def create_job(
         ) from exc
 
     # Per-file cap, then the file itself must fit in what is left of the
-    # month after completed usage and pending reservations (audit SEC-02).
+    # month after completed usage and pending reservations.
     # The probed duration comes from container metadata the uploader
-    # controls; the worker re-checks the decoded length (audit SEC-03).
+    # controls; the worker re-checks the decoded length.
     # The stored file must not leak on rejection.
     try:
         ensure_file_cap(plan, duration)

@@ -1,4 +1,4 @@
-"""Benchmark statistics: per-utterance aggregation and bootstrap intervals (ASR-02/04)."""
+"""Benchmark statistics: per-utterance aggregation and bootstrap intervals."""
 
 import json
 import os

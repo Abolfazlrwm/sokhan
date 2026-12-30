@@ -1,4 +1,4 @@
-# Build context hygiene (audit SEC-06): a local node_modules/.next or an
+# Build context hygiene: a local node_modules/.next or an
 # .env.local must never be copied into the image by `COPY . .`.
 node_modules/
 .next/

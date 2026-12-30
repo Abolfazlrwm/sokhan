@@ -4,7 +4,7 @@ Usage rows are appended when a transcription finishes; the quota is the sum
 of the current calendar month **plus the work already reserved** by the
 user's queued and processing jobs. Without the reservation a free user
 could queue any number of files while the recorded usage was still zero,
-because usage only lands when a job completes (audit SEC-02).
+because usage only lands when a job completes.
 
 A new upload is admitted only if it fits in what is left:
 ``used + reserved + incoming <= limit``. Exceeding the limit raises

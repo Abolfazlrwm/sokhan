@@ -1,7 +1,7 @@
 """recompute jobs.text_normalized with the v2 search normalization
 
 Search keys now fold diacritics, digits, presentation forms and hamza
-carriers (audit ASR-01). Stored keys are derived data: they are recomputed
+carriers. Stored keys are derived data: they are recomputed
 from jobs.text in batches; no user-written column is touched. The
 downgrade is a no-op on purpose - v1 keys are a subset of what v2 matches,
 and recomputing them would need the old function.

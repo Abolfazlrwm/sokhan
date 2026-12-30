@@ -109,7 +109,7 @@ def test_device_cookie_never_echoes_request_input(app, client, tight_login_limit
 
 
 def test_unknown_email_costs_a_password_hash(client, monkeypatch):
-    """No fast path for unknown accounts (SEC-10 timing oracle)."""
+    """No fast path for unknown accounts that response timing could reveal."""
     from sokhan.api import routes_auth
 
     calls = []

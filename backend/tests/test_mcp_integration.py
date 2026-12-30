@@ -1,4 +1,4 @@
-"""End-to-end: the MCP server's client against the real API (audit MCP-01).
+"""End-to-end: the MCP server's client against the real API.
 
 Runs when the optional ``sokhan-mcp`` package is installed (CI installs it):
 upload through the MCP client, wait for the inline pipeline, fetch an SRT,

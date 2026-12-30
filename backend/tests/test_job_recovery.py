@@ -1,4 +1,4 @@
-"""Crash recovery for the job pipeline (audit COR-04, COR-07).
+"""Crash recovery for the job pipeline.
 
 A worker killed mid-job used to leave the row in ``processing`` forever.
 Now the row is claimed with a compare-and-set, kept alive by a heartbeat,

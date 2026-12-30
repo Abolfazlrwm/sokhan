@@ -15,14 +15,14 @@ Durations come from the TSV's ``duration`` column when the release ships one;
 Common Voice releases do not, so the script falls back to reading audio
 headers with soundfile (no full decode - fast enough for the whole corpus).
 
-No evaluation leakage (audit TRN-01): ``validated.tsv`` also lists every clip
+No evaluation leakage: ``validated.tsv`` also lists every clip
 of Common Voice's official ``test``/``dev`` splits. When those TSVs are present
 the script drops their clips, every clip of their speakers, and every
 recording of their sentences, so a model trained on the manifest can be
 evaluated on the official splits honestly. ``--allow-eval-overlap`` turns the
 guard off (not recommended).
 
-Duplicate sentences (TRN-03): popular prompts are recorded by many speakers;
+Duplicate sentences: popular prompts are recorded by many speakers;
 ``--max-per-sentence`` (default 2) caps how often one sentence enters the
 manifest so the model does not overfit the text. Records carry ``client_id``
 for the speaker-disjoint eval split in ``train_whisper_lora.py``.

@@ -1,4 +1,4 @@
-"""Dataset splits for fine-tuning that do not leak speakers (audit TRN-02).
+"""Dataset splits for fine-tuning that do not leak speakers.
 
 Common Voice speakers record many clips. Splitting a manifest by position
 (the previous behaviour: the unshuffled tail became the eval set) puts the
