@@ -1,0 +1,19 @@
+{
+  "session": "benchmarks/results/heldout/2026-12-30.json",
+  "run_url": "https://github.com/Abolfazlrwm/sokhan/actions/runs/52832979658",
+  "normalization": "v3: polish + normalize_persian + Unicode punctuation removed, applied to both reference and hypothesis",
+  "models": {
+    "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe": {
+      "wer": 0.1397
+    },
+    "large-v3-turbo": {
+      "wer": 0.354
+    },
+    "medium": {
+      "wer": 0.4557
+    },
+    "small": {
+      "wer": 0.7144
+    }
+  }
+}
