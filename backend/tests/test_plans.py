@@ -26,10 +26,12 @@ def _audio_dir() -> Path:
 
 def _fake_long_decode(monkeypatch) -> None:
     """Pretend the decoded audio is 700 seconds long."""
-    monkeypatch.setattr(
-        "sokhan.api.routes_openai.decode_to_mono_16k",
-        lambda path: np.zeros(700 * 16000, dtype="float32"),
-    )
+
+    def blocks(path):
+        for _ in range(70):
+            yield np.zeros(10 * 16000, dtype="float32")
+
+    monkeypatch.setattr("sokhan.api.routes_openai.iter_mono_16k_blocks", blocks)
 
 
 @pytest.fixture()
