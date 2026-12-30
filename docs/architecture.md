@@ -84,10 +84,9 @@ sequenceDiagram
    By default (`STREAMING_DECODE=true`) the decode and the chunking run
    while transcription proceeds: `core/audio.py` streams block-by-block and
    `core/chunking.py::iter_chunks` emits windows from the block stream.
-   Peak worker RAM tracks one 30-second window, not the file — measured on
-   identical 16 kHz mono WAVs, the full decode peaks at 355.6 MB for a
-   30-minute file while the streaming path stays at 86.4 MB (10-minute
-   file: 169.6 MB vs 84.9 MB; ~28 MB of that is interpreter baseline).
+   Peak worker RAM tracks one 30-second window, not the file: a full decode
+   holds the whole recording as 16 kHz float32 samples (about 230 MB per
+   hour of audio), the streaming path one window and a block buffer.
    Diarization engines that need the whole signal (`energy`, `pyannote`
    — every engine whose `requires_full_audio` is true) automatically take
    the legacy full decode; `test_streaming.py` proves both paths produce
@@ -118,8 +117,8 @@ sequenceDiagram
 
 - With `STREAMING_DECODE=true` (default) the worker never holds the whole
   recording in memory — peak RAM is one 30-second window plus a block
-  buffer (measured: 86.4 MB total process peak for a 30-minute file,
-  versus 355.6 MB for the legacy full decode; see Request flow step 2).
+  buffer (see Request flow step 2). The OpenAI-compatible route decodes the
+  same way.
   Diarization engines that need the full signal still use the one-shot
   decode.
 - Uploaded audio lives on the `sokhan-data` docker volume; exports are

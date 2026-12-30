@@ -60,16 +60,15 @@ and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **l
 ([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
 fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU.
 The server numbers belong to the self-hosted **faster-whisper** engines,
-not to the WebGPU export: the multilingual turbo measures 31.6% WER on the
-37 clips, and the server's default Persian fine-tune of it 22.0% on the 14
-clips held out from its training data. On the same 37 clips in the **live CPU browser demo**,
+not to the WebGPU export; they are in the
+[main README](https://github.com/Abolfazlrwm/sokhan#accuracy). On the 37 fixture clips in the **live CPU browser demo**,
 the Persian default measured 19.6% WER versus 74.3% for multilingual small;
 on the 14 clips held out from the public Common Voice training splits,
 27.7% versus 81.2% (its own training data is not published).
 [Inspect both browser transcripts for every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
 The **fine-tuned** browser build
-(`Abol0pati/whisper-small-fa-sokhan-web`, WER 68.8% vs 72.5% untuned small
-under the v3 decode stack) is wired in but never shown until it exists:
+(`Abol0pati/whisper-small-fa-sokhan-web`) is wired in but never shown until
+it exists:
 on every visit the page probes the Hub for that repo's `config.json`, and
 only when the ONNX export (produced by notebook cell 11 via
 `training/export_web_onnx.py`) is actually published does the option

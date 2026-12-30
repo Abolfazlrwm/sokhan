@@ -19,6 +19,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   processing per minute of audio and peak memory on CPU for the default
   engine and `small`, through the same steps as the OpenAI-compatible route.
 
+### Changed
+
+- The README's accuracy numbers come from the held-out set, measured in CI:
+  13.97% WER for the default engine against 35.40% for `large-v3-turbo` on
+  500 clips (3,421 words). They replace 22.0% on 14 clips (100 words), which
+  came from a local run that the weekly CI never reproduced (23.0% in three
+  runs, 26.0% on 2026-12-28). The README also shows the CPU speed and memory
+  measured in CI, and no longer quotes the locally measured memory figures.
+- `benchmarks/README.md` holds only the protocol and the CI results; earlier
+  measurements moved, unchanged, to `benchmarks/HISTORY.md`.
+- The weekly held-out run compares each engine with
+  `benchmarks/results/heldout/baseline.json` and fails above one WER point.
+
 ### Fixed
 
 - `POST /v1/audio/transcriptions` no longer holds the whole recording in

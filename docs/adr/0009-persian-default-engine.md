@@ -72,3 +72,13 @@
   the benchmark on held-out clips, move the pin.
 - The 14 held-out clips (100 words) give wide intervals; no claim about
   long interviews or noisy meetings follows from them (issue #61).
+
+## Update, 2026-12-30
+
+The 22.0% above came from a local Windows run. The weekly CI decodes on
+Linux measured 23.0% on the same 14 clips in three runs and 26.0% on
+2026-12-28, when the runner's CPU changed; the paired gap to
+`large-v3-turbo` stayed below zero in every run, so the decision stands.
+The engine's numbers now come from the held-out set of 500 clips, measured
+in CI with the CPU kernels pinned (benchmarks/README.md): 13.97% WER
+against 35.40% for `large-v3-turbo`.

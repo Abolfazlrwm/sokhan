@@ -28,11 +28,10 @@ when v1.4.0 shipped.
 ## v1.4 — engine quality (shipped, v1.4.0)
 
 - [x] Streaming/chunked decode in the worker: the pipeline streams PyAV
-  blocks and emits the same 30-second windows from the block stream —
-  measured peak RSS 86.4 MB for a 30-minute file vs 355.6 MB fully decoded
-  (10-minute: 84.9 MB vs 169.6 MB), and both paths produce identical chunks
-  by test. Diarization engines that need the whole signal keep the full
-  decode automatically
+  blocks and emits the same 30-second windows from the block stream, so
+  peak memory follows one window instead of the file; both paths produce
+  identical chunks by test. Diarization engines that need the whole signal
+  keep the full decode automatically
 - [x] Persian punctuation restoration as a post-pass: a deterministic,
   rule-based pass (no LLM dependency) ships behind `PUNCTUATION_ENABLED` —
   Persian `؟` on question sentences, sentence periods, spacing fixed around
@@ -101,19 +100,18 @@ plus the highest-value experiments:
 - [x] ~~**Fine-tuned checkpoint in the browser.**~~ Superseded: the demo's
   CPU default became a Persian-tuned base checkpoint (1.8), measured live
   at 19.6% WER on the 37 clips and 27.7% on the 14 held out from public
-  Common Voice training splits, far ahead of the small fine-tune (68.8%
-  on 12 clips). If the `-web` export is ever published, the demo offers
-  it as an option without changing the default
-- [x] **A Persian-tuned server engine** (shipped in 1.13.0, ADR 0009). On
-  the 14 held-out clips the CTranslate2 int8 conversion of
-  `givia/whisper-large-v3-turbo-persian` (v5) measured 22.0% WER against
-  37.0% for `large-v3-turbo`, a paired −15.0 points (95 % CI −25.6 to
-  −5.9) at the same size and speed. Published with its provenance by the
-  *Publish engine* workflow, pinned by commit, gated weekly
-- [ ] **A larger held-out evaluation.** 14 clips (100 words) give wide
-  intervals. Next: more Common Voice clips whose sentences appear in no
-  public training split (`benchmarks/overlap.py` checks it), plus the
-  consented recordings of issue #61 for long-form and noisy speech
+  Common Voice training splits (Browser ASR benchmark workflow). If the
+  `-web` export is ever published, the demo offers it as an option without
+  changing the default
+- [x] **A Persian-tuned server engine** (shipped in 1.13.0, ADR 0009): the
+  CTranslate2 int8 conversion of `givia/whisper-large-v3-turbo-persian`
+  (v5), published with its provenance by the *Publish engine* workflow,
+  pinned by commit, gated weekly
+- [x] **A larger held-out evaluation**: 500 Common Voice 26.0 test clips
+  from 500 speakers, none of whose speakers or sentences are in the default
+  engine's published training data (`benchmarks/heldout.py`). Measured in
+  CI: 13.97% WER against 35.40% for `large-v3-turbo`. Long-form and noisy
+  speech still need the consented recordings of issue #61
 - [x] **Review flags that find the errors** (1.14): a segment's
   confidence is the mean probability of its words, not its 30-second
   window's `exp(avg_logprob)`; on the 14 held-out clips it ranks clips by
@@ -187,7 +185,7 @@ plus the highest-value experiments:
 - [x] Coverage is measured in CI (branch coverage over `sokhan` +
       `sokhan_bot`, per-file table in the job summary) so untested paths
       are visible instead of guessed
-- [x] A GitHub Pages landing page ([site/](site/)) auto-deploys from
+- [x] A GitHub Pages landing page ([site/](../site/)) auto-deploys from
       `main` — the shareable, always-current product face at
       https://abolfazlrwm.github.io/sokhan/
 - [x] Dependabot version updates (pip/npm/actions/docker) on a weekly

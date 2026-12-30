@@ -37,7 +37,6 @@
 
 <main id="top">
 
-  <!-- ============ hero ============ -->
   <section class="hero">
     <div class="container">
       <p class="eyebrow">Source-available · free for noncommercial use · v1.16.0</p>
@@ -68,29 +67,27 @@
     </div>
   </section>
 
-  <!-- ============ stats ============ -->
   <section class="stats">
     <div class="container stats-grid">
       <div class="stat">
-        <div class="stat-num">22.0٪</div>
-        <div class="stat-label">خطای واژه‌ای موتور فارسی پیش‌فرض سرور <small>(۱۴ کلیپ کنارگذاشته؛ large-v3-turbo: 37.0٪)</small></div>
+        <div class="stat-num">13.97٪</div>
+        <div class="stat-label">خطای واژه‌ای موتور فارسی پیش‌فرض سرور <small>(۵۰۰ کلیپ کنارگذاشته؛ large-v3-turbo: 35.40٪)</small></div>
       </div>
       <div class="stat">
-        <div class="stat-num">4.1×</div>
-        <div class="stat-label">حافظهٔ کمتر با decode جریانی <small>(فایل ۳۰ دقیقه‌ای: 86.4 در برابر 355.6 مگابایت)</small></div>
+        <div class="stat-num">24.01</div>
+        <div class="stat-label">ثانیه پردازش برای هر دقیقه صدا <small>(موتور پیش‌فرض، runner گیت‌هاب با ۴ هستهٔ مجازی Intel)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">۵</div>
         <div class="stat-label">فرمت خروجی <small>TXT · SRT · VTT · JSON · DOCX</small></div>
       </div>
       <div class="stat">
-        <div class="stat-num">100٪</div>
-        <div class="stat-label">سلف‌هاست <small>یک دستور docker compose</small></div>
+        <div class="stat-num">۵۰۰</div>
+        <div class="stat-label">گویندهٔ متفاوت در سنجش دقت <small>هر کدام یک کلیپ</small></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ features ============ -->
   <section id="features" class="section">
     <div class="container">
       <p class="sec-en" dir="ltr">Features</p>
@@ -128,7 +125,6 @@
     </div>
   </section>
 
-  <!-- ============ demo / screenshots ============ -->
   <section id="demo" class="section alt">
     <div class="container">
       <p class="sec-en" dir="ltr">Live demo</p>
@@ -156,42 +152,40 @@
     </div>
   </section>
 
-  <!-- ============ benchmark ============ -->
   <section id="benchmark" class="section">
     <div class="container">
       <p class="sec-en" dir="ltr">Benchmark</p>
-      <h2>نتایج موتور سرور؛ جدا از آزمون مرورگر</h2>
+      <h2>دقت موتورهای سرور روی کلیپ‌هایی که ندیده‌اند</h2>
       <p class="lead">
-        ۳۷ کلیپ واقعی Common Voice (فارسی) — ۱۶۹.۴ ثانیه صدا با مرجعِ تأییدشده با
-        گوش دادن، همگی در یک نشست و با همان نسخه‌های کتابخانه اندازه‌گیری شده‌اند؛
-        علائم نگارشی خطای واژه حساب نمی‌شوند. کلیپ‌ها و مرجع‌ها داخل ریپازیتوری
-        هستند و هر کسی می‌تواند دقیقاً همان ارزیابی را دوباره اجرا کند.
+        ۵۰۰ کلیپ از بخش آزمون Common Voice 26.0 فارسی، از ۵۰۰ گویندهٔ متفاوت
+        (۲٬۴۹۹٫۷۸ ثانیه صدا، ۳٬۴۲۱ واژهٔ مرجع). هیچ گوینده‌ای در دادهٔ Common Voice
+        آموزش موتور پیش‌فرض نیست و هیچ جمله‌ای در دیتاست‌هایی که کارت مدلش نام برده
+        نیامده است. علائم نگارشی خطا حساب نمی‌شوند و عددها از اجرای workflow روی
+        main آمده‌اند؛ هر کسی می‌تواند همان اجرا را تکرار کند.
       </p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>مدل</th><th>پارامتر</th><th>WER روی ۳۷ کلیپ</th><th>WER روی ۱۴ کلیپ کنارگذاشته</th></tr>
+            <tr><th>مدل</th><th>پارامتر</th><th>WER</th><th>بازهٔ اطمینان ۹۵٪</th><th>CER</th></tr>
           </thead>
           <tbody>
-            <tr><td>small</td><td>244M</td><td>65.0٪</td><td>68.0٪</td></tr>
-            <tr><td>medium</td><td>769M</td><td>44.9٪</td><td>48.0٪</td></tr>
-            <tr><td>large-v3-turbo</td><td>809M</td><td>31.6٪</td><td>37.0٪</td></tr>
-            <tr class="best"><td><strong>موتور فارسی (پیش‌فرض)</strong></td><td>809M</td><td>—*</td><td><strong>22.0٪</strong></td></tr>
+            <tr><td>small</td><td>244M</td><td>71.44٪</td><td>68.65–74.12</td><td>25.14٪</td></tr>
+            <tr><td>medium</td><td>769M</td><td>45.57٪</td><td>43.07–48.20</td><td>15.03٪</td></tr>
+            <tr><td>large-v3-turbo</td><td>809M</td><td>35.40٪</td><td>32.63–38.44</td><td>12.53٪</td></tr>
+            <tr class="best"><td><strong>موتور فارسی (پیش‌فرض)</strong></td><td>809M</td><td><strong>13.97٪</strong></td><td>12.21–15.77</td><td><strong>3.85٪</strong></td></tr>
           </tbody>
         </table>
       </div>
       <p class="fineprint">
-        صادقانه: * موتور فارسی (ریزتنظیم givia روی large-v3-turbo، مجوز CC-BY-4.0)
-        روی ۲۳ جملهٔ این مجموعه آموزش دیده است، پس عدد ۳۷ کلیپی‌اش (9.9٪) حفظ‌کردن است
-        نه دقت؛ فقط ۱۴ کلیپی که هرگز ندیده معتبرند. روی همین ۱۴ کلیپ اختلافش با
-        large-v3-turbo برابر −15.0 واحد با بازهٔ اطمینان ۹۵٪ از −25.6 تا −5.9 است، یعنی
-        معنادار؛ ولی ۱۴ کلیپ (۱۰۰ واژه) نمونهٔ کوچکی است. روش کامل و خروجیِ هر کلیپ در
+        موتور فارسی، ریزتنظیم givia روی large-v3-turbo با مجوز CC-BY-4.0 است. روی همین
+        کلیپ‌ها WER آن ۲۱٫۴۳ واحد کمتر از large-v3-turbo است (بازهٔ جفتی ۹۵٪: ۱۹٫۲۱ تا
+        ۲۳٫۸۷). این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند، نه ضبط طولانی یا پرنویز. روش،
+        اجرای CI و نتیجهٔ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
       </p>
     </div>
   </section>
 
-  <!-- ============ quickstart ============ -->
   <section id="quickstart" class="section alt">
     <div class="container">
       <p class="sec-en" dir="ltr">Quickstart</p>
