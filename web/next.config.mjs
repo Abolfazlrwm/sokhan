@@ -24,7 +24,7 @@ function apiOrigin() {
   }
 }
 
-// Security headers for every page (audit SEC-05). Next.js hydration and the
+// Security headers for every page. Next.js hydration and the
 // pre-paint theme script are inline, so scripts allow 'unsafe-inline' (no
 // nonce plumbing, which would force dynamic rendering of every page); the
 // policy still pins every fetch, frame, form and plugin to this origin.

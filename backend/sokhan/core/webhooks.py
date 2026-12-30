@@ -249,7 +249,7 @@ def build_payload(
     completed_at = as_aware(job.completed_at)
     return {
         # Unique per event and stable across retries: receivers dedupe on it
-        # instead of (job_id, event), which a retried job repeats (SEC-11).
+        # instead of (job_id, event), which a retried job repeats.
         "delivery_id": str(uuid.uuid4()),
         "event": event,
         "job_id": job.id,

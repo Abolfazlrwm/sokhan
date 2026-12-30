@@ -43,9 +43,6 @@ def _upload(client, headers, wav_bytes, **fields):
     )
 
 
-# --- signature scheme -------------------------------------------------------
-
-
 def test_signature_roundtrip():
     headers = signature_headers(SECRET, BODY)
     stamp = headers["X-Sokhan-Timestamp"]
@@ -96,9 +93,6 @@ def test_signature_matches_manual_hmac():
     headers = signature_headers(SECRET, BODY, timestamp=1700000000)
     expected = hmac.new(SECRET.encode(), b"1700000000." + BODY, hashlib.sha256).hexdigest()
     assert headers["X-Sokhan-Signature"] == f"t=1700000000,v1={expected}"
-
-
-# --- delivery ---------------------------------------------------------------
 
 
 def test_deliver_posts_signed_body_first_try():
@@ -165,9 +159,6 @@ def test_deliver_gives_up_after_attempts():
         post=dead,
     )
     assert len(attempts) == 2
-
-
-# --- API surface ------------------------------------------------------------
 
 
 def test_callback_url_validation(client, auth, wav_bytes):
@@ -288,7 +279,7 @@ def test_failed_job_fires_failure_webhook(
 
     detail = wait_for_job(client, auth, job_id)
     assert detail["status"] == "failed"
-    # Raw exception text stays in the server log (audit SEC-09).
+    # Raw exception text stays in the server log.
     assert detail["error"] == GENERIC_FAILURE
     assert "exploded" not in detail["error"]
 
@@ -395,7 +386,7 @@ def test_delivery_refuses_hosts_that_resolve_privately(monkeypatch):
 
 
 def test_events_carry_a_delivery_id_in_body_and_header(monkeypatch):
-    """Receivers dedupe on a per-event id that retries keep (audit SEC-11)."""
+    """Receivers dedupe on a per-event id that retries keep."""
     from types import SimpleNamespace
 
     sent = []

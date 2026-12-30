@@ -5,7 +5,7 @@ single `uvicorn` process can serve the full product without Redis. That mode
 is meant for development and tiny self-hosted setups; production should run
 the Celery worker.
 
-Crash safety (audit COR-04, ADR 0006): the task is acknowledged only after
+Crash safety (ADR 0006): the task is acknowledged only after
 it returns (``task_acks_late``) and redelivered when the worker process dies
 (``task_reject_on_worker_lost``); ``process_job`` claims the row with a
 compare-and-set, so a redelivery takes over only a job whose heartbeat went

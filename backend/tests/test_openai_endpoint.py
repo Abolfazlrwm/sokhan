@@ -193,9 +193,6 @@ def test_decoding_stops_past_the_cap_when_metadata_understates_it(
     assert engine.calls == 0
 
 
-# --- concurrency: allowance and capacity ---------------------------------------
-
-
 class _BlockingTranscriber(FakeTranscriber):
     """Holds the first transcription until released, so requests overlap."""
 

@@ -9,7 +9,7 @@ ADR 0003 shipped only the diarization *contract*. The month-two roadmap calls
 for real speaker diarization, but the two viable paths have very different
 costs:
 
-- **pyannote.audio** produces state-of-the-art speaker labels, but needs
+- **pyannote.audio** is the established open-source diarizer, but needs
   `torch` (a multi-gigabyte dependency), the gated
   `pyannote/speaker-diarization-3.1` weights, and an operator-generated
   Hugging Face token. Most self-hosters will not have all three, and CI must

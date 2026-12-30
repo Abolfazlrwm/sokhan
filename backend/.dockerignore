@@ -1,4 +1,4 @@
-# Build context hygiene (audit SEC-06): only what the image needs.
+# Build context hygiene: only what the image needs.
 **/__pycache__/
 **/*.py[cod]
 *.egg-info/

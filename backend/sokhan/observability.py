@@ -68,9 +68,6 @@ def _accept_request_id(raw: str | None) -> str:
     return uuid.uuid4().hex
 
 
-# --- logging ------------------------------------------------------------------
-
-
 class RequestIdFilter(logging.Filter):
     """Stamp the active request id (or "-") on every record."""
 
@@ -126,9 +123,6 @@ def configure_logging(level: str = "INFO", fmt: str = "text") -> None:
     logger.addHandler(handler)
     logger.setLevel(level.upper())
     logger.propagate = False
-
-
-# --- metrics ------------------------------------------------------------------
 
 
 class DatabaseCollector(Collector):

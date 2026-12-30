@@ -3,7 +3,7 @@
 Every backend call goes through ``asyncio.to_thread``: the HTTP client is
 synchronous (30 s timeout, multi-MB uploads), and calling it directly from
 an ``async`` handler froze the whole bot for every chat while one request
-was in flight (audit BOT-01).
+was in flight.
 """
 
 import asyncio

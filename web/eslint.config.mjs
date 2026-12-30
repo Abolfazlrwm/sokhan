@@ -1,4 +1,4 @@
-// ESLint flat config (audit WEB-01): Next.js core-web-vitals and TypeScript
+// ESLint flat config: Next.js core-web-vitals and TypeScript
 // rules. eslint-config-next 16 ships native flat configs, so no
 // FlatCompat/eslintrc bridge is needed. Run with `npm run lint`;
 // `npm run check` adds type-checking and the message-catalogue parity check.

@@ -17,14 +17,14 @@ Signed webhooks: when a job carries a callback_url, a completion/failure
 event is POSTed after the database session closes, so a slow endpoint can
 never hold a transaction open.
 
-Limits are re-checked against the **decoded** audio (audit SEC-03): the
+Limits are re-checked against the **decoded** audio: the
 upload route only sees the container's metadata duration, which the uploader
 controls. Decoding stops as soon as the real length passes what the user's
 plan and remaining allowance admit, and the job fails with a clear reason.
 
 Failure messages stored on the job (and sent in webhooks) are public text:
 known rejections keep their explanation, anything unexpected is reported
-generically while the full traceback goes to the server log (audit SEC-09).
+generically while the full traceback goes to the server log.
 """
 
 import logging

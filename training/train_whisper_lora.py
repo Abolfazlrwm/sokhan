@@ -122,7 +122,7 @@ def main() -> int:
 
     rows = load_manifest(args.manifest, args.max_samples)
     set_seed(args.seed)
-    # Whole speakers go to eval, in a seeded order (audit TRN-02): the old
+    # Whole speakers go to eval, in a seeded order: the old
     # unshuffled tail shared voices with training and flattered eval WER.
     train_rows, eval_rows = speaker_disjoint_split(rows, args.eval_fraction, args.seed)
     held_out = {row.get("client_id") or "" for row in eval_rows}
