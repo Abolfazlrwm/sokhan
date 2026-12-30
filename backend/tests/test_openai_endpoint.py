@@ -128,6 +128,71 @@ def test_transcriptions_records_usage(client, seeded_user, wav_bytes, monkeypatc
     assert total == pytest.approx(2.0, abs=0.2)
 
 
+class _CountingTranscriber(FakeTranscriber):
+    def __init__(self):
+        self.calls = 0
+
+    def transcribe(self, samples, sample_rate, language):
+        self.calls += 1
+        return super().transcribe(samples, sample_rate, language)
+
+
+def _count_decoded_seconds(monkeypatch):
+    """Total audio the route decodes, over every pass."""
+    import sokhan.api.routes_openai as routes_openai
+
+    real_blocks = routes_openai.iter_mono_16k_blocks
+    decoded = {"seconds": 0.0}
+
+    def blocks(path):
+        for block in real_blocks(path):
+            decoded["seconds"] += block.size / 16000
+            yield block
+
+    monkeypatch.setattr(routes_openai, "iter_mono_16k_blocks", blocks)
+    return decoded
+
+
+def test_a_file_over_the_plan_cap_is_refused_from_its_metadata(
+    app_factory, seeded_user, wav_factory, monkeypatch
+):
+    app = app_factory(PLAN_FREE_MAX_FILE_MINUTES="1")
+    engine = _CountingTranscriber()
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: engine)
+    decoded = _count_decoded_seconds(monkeypatch)
+
+    with TestClient(app) as client:
+        response = _post(client, seeded_user, wav_factory(180.0))
+
+    assert response.status_code == 402
+    detail = response.json()["detail"]
+    assert detail["code"] == "file_too_long"
+    assert detail["file_minutes"] == pytest.approx(3.0, abs=0.1)
+    assert decoded["seconds"] == 0
+    assert engine.calls == 0
+
+
+def test_decoding_stops_past_the_cap_when_metadata_understates_it(
+    app_factory, seeded_user, wav_factory, monkeypatch
+):
+    app = app_factory(PLAN_FREE_MAX_FILE_MINUTES="1")
+    engine = _CountingTranscriber()
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: engine)
+    monkeypatch.setattr(
+        "sokhan.api.routes_openai.probe_duration_seconds", lambda path, allow_full_decode: 5.0
+    )
+    decoded = _count_decoded_seconds(monkeypatch)
+
+    with TestClient(app) as client:
+        response = _post(client, seeded_user, wav_factory(180.0))
+
+    assert response.status_code == 402
+    assert response.json()["detail"]["code"] == "file_too_long"
+    # 30-second blocks: counting ends in the block that crosses one minute.
+    assert decoded["seconds"] == pytest.approx(90.0)
+    assert engine.calls == 0
+
+
 # --- concurrency: allowance and capacity ---------------------------------------
 
 

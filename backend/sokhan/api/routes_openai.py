@@ -18,13 +18,18 @@ And at most ``INLINE_MAX_CONCURRENCY`` transcriptions run at once, because
 they occupy the request thread pool every other synchronous route shares;
 past that the client gets 429 with ``Retry-After`` and should use
 ``POST /jobs``.
+
+The upload is decoded block by block, never as one array: once to measure
+it against the plan, once more while it is transcribed. Memory stays at
+one window however long the file is, and a file over the plan's cap is
+refused after at most one block past the cap.
 """
 
 import logging
 import threading
 import uuid
+from pathlib import Path
 
-import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from faster_whisper.tokenizer import _LANGUAGE_CODES
@@ -41,8 +46,13 @@ from sokhan.api.limits import (
 from sokhan.api.responses import errors
 from sokhan.api.uploads import store_upload
 from sokhan.config import get_settings
-from sokhan.core.audio import SAMPLE_RATE, decode_to_mono_16k, delete_audio
-from sokhan.core.chunking import DEFAULT_OVERLAP_SECONDS, chunk_samples
+from sokhan.core.audio import (
+    SAMPLE_RATE,
+    delete_audio,
+    iter_mono_16k_blocks,
+    probe_duration_seconds,
+)
+from sokhan.core.chunking import DEFAULT_OVERLAP_SECONDS, iter_chunks
 from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan.core.merge import merge_chunks
 from sokhan.core.postprocess import postprocess_segments
@@ -69,18 +79,31 @@ def _inline_slots() -> threading.BoundedSemaphore:
         return _slots[1]
 
 
-def _transcribe(samples: np.ndarray, duration: float, language: str) -> list[Segment]:
-    chunks = chunk_samples(samples, SAMPLE_RATE, overlap_seconds=DEFAULT_OVERLAP_SECONDS)
+def _decoded_seconds(path: Path, stop_after: float) -> float:
+    """Length of the decoded audio, counted block by block.
+
+    Counting stops in the first block past `stop_after`: the request is
+    refused at that point anyway.
+    """
+    samples = 0
+    for block in iter_mono_16k_blocks(path):
+        samples += block.size
+        if samples / SAMPLE_RATE > stop_after:
+            break
+    return samples / SAMPLE_RATE
+
+
+def _transcribe(path: Path, duration: float, language: str) -> list[Segment]:
     transcriber = get_transcriber()
-    chunk_segments = [
-        transcriber.transcribe(chunk.samples, SAMPLE_RATE, language) for chunk in chunks
-    ]
-    merged = merge_chunks(
-        chunk_segments,
-        [chunk.start for chunk in chunks],
-        DEFAULT_OVERLAP_SECONDS,
-        duration,
+    chunk_segments: list[list[Segment]] = []
+    chunk_starts: list[float] = []
+    chunks = iter_chunks(
+        iter_mono_16k_blocks(path), SAMPLE_RATE, overlap_seconds=DEFAULT_OVERLAP_SECONDS
     )
+    for chunk in chunks:
+        chunk_segments.append(transcriber.transcribe(chunk.samples, SAMPLE_RATE, language))
+        chunk_starts.append(chunk.start)
+    merged = merge_chunks(chunk_segments, chunk_starts, DEFAULT_OVERLAP_SECONDS, duration)
     return postprocess_segments(merged, get_settings())
 
 
@@ -137,13 +160,14 @@ def transcribe_audio(
     try:
         path = store_upload(file, f"inline-{uuid.uuid4()}")
         try:
+            # Honest metadata refuses a long file without decoding any of it;
+            # the decoded count below decides for files that understate it.
+            ensure_file_cap(plan, probe_duration_seconds(path, allow_full_decode=False))
             try:
-                samples = decode_to_mono_16k(path)
+                duration = _decoded_seconds(path, stop_after=plan.max_file_minutes * 60.0)
             except Exception as exc:
                 raise HTTPException(422, "unsupported or corrupted audio file") from exc
 
-            # The decoded length is authoritative here (no metadata to forge).
-            duration = len(samples) / SAMPLE_RATE
             ensure_file_cap(plan, duration)
             ensure_monthly_quota(session, user, plan, incoming_seconds=duration)
             # Charge in the transaction that holds the user-row lock, then
@@ -151,7 +175,7 @@ def transcribe_audio(
             charge = record_usage(session, user.id, None, duration)
             session.commit()
             try:
-                merged = _transcribe(samples, duration, language)
+                merged = _transcribe(path, duration, language)
             except BaseException:
                 _refund(session, charge.id)
                 raise
