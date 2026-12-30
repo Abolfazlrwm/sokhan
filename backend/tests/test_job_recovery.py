@@ -151,9 +151,6 @@ def test_celery_is_configured_for_crash_safety():
     assert conf.worker_prefetch_multiplier == 1
 
 
-# --- retry endpoint -----------------------------------------------------------
-
-
 @pytest.fixture()
 def failed_job(app, seeded_user, tmp_path, wav_factory):
     from sokhan.core.audio import audio_dir
@@ -214,9 +211,6 @@ def test_retry_is_owner_only(client, failed_job):
     assert client.post(f"/jobs/{failed_job}/retry", headers=headers).status_code == 404
 
 
-# --- broker outages ---------------------------------------------------------
-
-
 def _broker_down(monkeypatch):
     def refuse(job_id):
         raise ConnectionError("Error 111 connecting to redis:6379. Connection refused.")
@@ -267,9 +261,6 @@ def test_retry_keeps_the_job_failed_when_the_queue_is_unreachable(
     assert job.status == JobStatus.failed.value
     assert job.error == "boom"
     assert client.get("/quota", headers=auth).json()["reserved_minutes"] == 0
-
-
-# --- periodic orphan sweep (ADR 0006) -----------------------------------------
 
 
 def test_sweep_republishes_only_jobs_not_published_within_the_stale_window(

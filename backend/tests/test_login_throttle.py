@@ -55,9 +55,6 @@ def test_throttle_window_slides():
     assert throttle.retry_after("k") == 0
 
 
-# --- SEC-08: device cookies ------------------------------------------------
-
-
 def test_attacker_cannot_lock_out_a_known_device(app, tight_login_limit):
     """Failures from cookie-less clients never block a trusted browser."""
     from fastapi.testclient import TestClient

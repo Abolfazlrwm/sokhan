@@ -43,9 +43,6 @@ def _upload(client, headers, wav_bytes, **fields):
     )
 
 
-# --- signature scheme -------------------------------------------------------
-
-
 def test_signature_roundtrip():
     headers = signature_headers(SECRET, BODY)
     stamp = headers["X-Sokhan-Timestamp"]
@@ -96,9 +93,6 @@ def test_signature_matches_manual_hmac():
     headers = signature_headers(SECRET, BODY, timestamp=1700000000)
     expected = hmac.new(SECRET.encode(), b"1700000000." + BODY, hashlib.sha256).hexdigest()
     assert headers["X-Sokhan-Signature"] == f"t=1700000000,v1={expected}"
-
-
-# --- delivery ---------------------------------------------------------------
 
 
 def test_deliver_posts_signed_body_first_try():
@@ -165,9 +159,6 @@ def test_deliver_gives_up_after_attempts():
         post=dead,
     )
     assert len(attempts) == 2
-
-
-# --- API surface ------------------------------------------------------------
 
 
 def test_callback_url_validation(client, auth, wav_bytes):

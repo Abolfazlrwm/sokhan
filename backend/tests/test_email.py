@@ -24,9 +24,6 @@ NEW_PASSWORD = "nieuw-wachtwoord-9"
 LINK = re.compile(r"(https?://\S+?)#token=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)")
 
 
-# ---------------------------------------------------------------- helpers
-
-
 @pytest.fixture()
 def mail_app(app_factory, tmp_path):
     """An app that writes its email into DATA_DIR/mail-outbox."""
@@ -75,9 +72,6 @@ def reset(client, token, password=NEW_PASSWORD):
 
 def bearer(token):
     return {"Authorization": f"Bearer {token}"}
-
-
-# ------------------------------------------------------- mail settings
 
 
 def _settings(**env):
@@ -137,9 +131,6 @@ def test_messages_are_multipart_and_marked_automatic(app):
 def test_header_injection_is_impossible(app, to, subject):
     with pytest.raises(ValueError):
         mail.build_message(OutgoingMail(to=to, subject=subject, text="t", html="h"))
-
-
-# ----------------------------------------------------------- SMTP wire
 
 
 class _SmtpSink(socketserver.StreamRequestHandler):
@@ -305,9 +296,6 @@ def test_failed_delivery_is_logged_without_the_address(app, caplog):
     assert "private@" not in caplog.text
 
 
-# ------------------------------------------------------------ link tokens
-
-
 def test_tokens_reject_garbage_and_other_purposes():
     key = account_tokens.derive_key(b"k" * 32)
     later = int(time.time()) + 60
@@ -324,9 +312,6 @@ def test_tokens_reject_garbage_and_other_purposes():
     assert account_tokens.read_claims(expired, account_tokens.VERIFY_EMAIL, now) is None
 
 
-# --------------------------------------------------------- API: status
-
-
 def test_status_says_whether_the_server_sends_email(client):
     status = client.get("/auth/status").json()
     assert status["email_enabled"] is False
@@ -341,9 +326,6 @@ def test_forgot_password_without_email_is_an_honest_503(client):
     response = forgot(client)
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "mail_disabled"
-
-
-# ---------------------------------------------------- API: verification
 
 
 def test_sign_up_sends_a_verification_link_that_verifies(mclient):
@@ -415,9 +397,6 @@ def test_resend_needs_an_unverified_address_and_is_rate_limited(mclient):
 def test_resend_is_csrf_protected(mclient):
     register(mclient)
     assert mclient.post("/auth/email/verify/resend", json={}).status_code == 403
-
-
-# ------------------------------------------------------ API: password reset
 
 
 def test_reset_flow_end_to_end(mclient):
@@ -532,9 +511,6 @@ def test_reset_lifts_a_login_lockout(app_factory):
         assert client.post("/auth/login", json=fresh).status_code == 200
 
 
-# ----------------------------------------------- REQUIRE_VERIFIED_EMAIL
-
-
 def test_required_verification_holds_uploads_until_confirmed(app_factory, wav_bytes, fake_engine):
     strict = app_factory(MAIL_BACKEND="file", REQUIRE_VERIFIED_EMAIL="true")
     with TestClient(strict) as client:
@@ -578,9 +554,6 @@ def test_outbox_files_are_complete_messages(mclient):
     register(mclient)
     files = list(Path(mail.outbox_dir()).iterdir())
     assert [path.suffix for path in files] == [".eml"]
-
-
-# ------------------------------------------------------------------ CLI
 
 
 def test_send_test_email_writes_one_message(app_factory, capsys):

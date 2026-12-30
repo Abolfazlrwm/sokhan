@@ -128,9 +128,6 @@ def test_transcriptions_records_usage(client, seeded_user, wav_bytes, monkeypatc
     assert total == pytest.approx(2.0, abs=0.2)
 
 
-# --- concurrency: allowance and capacity ---------------------------------------
-
-
 class _BlockingTranscriber(FakeTranscriber):
     """Holds the first transcription until released, so requests overlap."""
 

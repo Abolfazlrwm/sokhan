@@ -30,9 +30,6 @@ def _sessions() -> list[Path]:
     return sessions
 
 
-# ------------------------------------------------------------- normalization
-
-
 def test_punctuation_no_longer_counts_as_a_word_error():
     reference, hypothesis = "بابام گفت بپوش ببین اندازت هست", "بابام گفت، بپوش ببین اندازت هست؟"
     assert scoring.edit_counts(
@@ -73,9 +70,6 @@ def test_empty_hypothesis_deletes_the_whole_reference():
     assert record["errors"] == 3
     assert record["char_errors"] == len("یک دو سه")
     assert record["hyp_words"] == 0
-
-
-# ---------------------------------------------------------------- edit counts
 
 
 @pytest.mark.parametrize(
@@ -134,9 +128,6 @@ def test_v3_normalization_keeps_clitics_written_apart():
     assert scoring.normalize_for_wer("یه کار حرفه ای") == "یه کار حرفه ای"
     # ZWNJ placement never moves a word boundary under v3.
     assert scoring.normalize_for_wer("جادههای") == scoring.normalize_for_wer("جاده‌های") == "جادههای"
-
-
-# ------------------------------------------------------------------ rescoring
 
 
 def test_rescoring_separates_punctuation_from_word_errors():
@@ -203,9 +194,6 @@ def test_rescore_cli_writes_a_session(tmp_path, capsys):
     assert b"\r\n" not in out.read_bytes()
 
 
-# --------------------------------------------------------- training overlap
-
-
 def test_find_overlap_matches_spelling_variants_and_counts_rows():
     fixture = [("a.wav", "سلام، دنیا!"), ("b.wav", "کتاب خوب"), ("c.wav", "جمله تازه")]
     report = overlap.find_overlap(
@@ -261,9 +249,6 @@ def test_committed_overlap_reports_cover_the_whole_fixture():
         assert len(report["revision"]) == 40  # pinned to a commit, not a branch
 
 
-# ------------------------------------------------------------- held-out stats
-
-
 def _report(*items):
     return {
         "dataset": "example/cv",
@@ -303,9 +288,6 @@ def test_stats_cli_scores_only_the_held_out_clips(tmp_path, capsys):
 def test_stats_cli_requires_both_overlap_options(tmp_path):
     with pytest.raises(SystemExit):
         stats.main([os.fspath(RESULTS_DIR / "results.json"), "--trained-on", "train"])
-
-
-# ------------------------------------------------------------ model specs
 
 
 def _benchmark_module():
