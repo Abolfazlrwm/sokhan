@@ -90,10 +90,11 @@ def iter_mono_16k_blocks(path: str | Path, block_seconds: float = 30.0) -> Itera
 def probe_duration_seconds(path: str | Path, allow_full_decode: bool = True) -> float | None:
     """Return the audio duration in seconds without decoding everything.
 
-    Uses container metadata when available and falls back to a full decode
-    (needed for raw WAV files that carry no container duration). With
-    `allow_full_decode=False` the fallback is skipped and `None` is
-    returned instead — the streaming pipeline uses that form for its
+    Uses container metadata when available and falls back to decoding the
+    whole file block by block (needed for raw WAV files that carry no
+    container duration); only the sample count is kept, so memory stays at
+    one block. With `allow_full_decode=False` the fallback is skipped and
+    `None` is returned instead: the streaming pipeline uses that form for its
     progress estimate, since a full decode there would defeat the point.
     """
     try:
@@ -110,7 +111,7 @@ def probe_duration_seconds(path: str | Path, allow_full_decode: bool = True) -> 
         raise
     if not allow_full_decode:
         return None
-    return float(len(decode_to_mono_16k(path)) / SAMPLE_RATE)
+    return float(sum(block.size for block in iter_mono_16k_blocks(path)) / SAMPLE_RATE)
 
 
 def audio_dir() -> Path:
