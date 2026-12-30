@@ -47,8 +47,6 @@ def test_search_normalizes_arabic_code_points(client, auth, wav_bytes, wait_for_
     assert found.json()["total"] >= 1
 
 
-# --- v2 search keys (audit ASR-01) ------------------------------------------
-
 import pytest  # noqa: E402
 from sokhan.core.persian import normalize_for_search as _key  # noqa: E402
 

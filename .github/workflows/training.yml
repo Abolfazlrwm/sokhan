@@ -1,6 +1,6 @@
 name: Training smoke test
 
-# End-to-end CPU run of the fine-tuning chain (audit TRN-04): synthetic
+# End-to-end CPU run of the fine-tuning chain: synthetic
 # Common Voice fixture -> prepare_common_voice.py -> train_whisper_lora.py on
 # whisper-tiny for a few steps -> adapter merge. Mechanics only, no quality
 # claim. Runs when the training code changes, and weekly so a new upstream

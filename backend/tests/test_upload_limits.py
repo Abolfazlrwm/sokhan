@@ -1,4 +1,4 @@
-"""Upload-path abuse regressions (audit SEC-01, SEC-02, SEC-03, SEC-04, SEC-09).
+"""Upload-path abuse regressions.
 
 - uploads are streamed to disk instead of read into memory
 - queued and processing jobs reserve their minutes, so the monthly
@@ -38,9 +38,6 @@ def _upload(client, auth, payload, name="clip.wav", **fields):
     )
 
 
-# --- SEC-01: streaming storage ------------------------------------------------
-
-
 def test_upload_is_copied_in_bounded_blocks(app):
     data = b"x" * (audio.UPLOAD_CHUNK_BYTES * 3 + 17)
     stream = _CountingStream(data)
@@ -71,9 +68,6 @@ def test_api_rejects_oversized_upload_with_413(client, auth, monkeypatch):
     response = _upload(client, auth, b"x" * (1024 * 1024 + 100))
     assert response.status_code == 413
     assert list(audio.audio_dir().iterdir()) == []
-
-
-# --- SEC-02: reservations -----------------------------------------------------
 
 
 def test_pending_jobs_reserve_the_allowance(client, auth, monkeypatch, wav_factory):
@@ -136,9 +130,6 @@ def test_failed_jobs_release_their_reservation(
     assert client.get("/quota", headers=auth).json()["reserved_minutes"] == 0
 
 
-# --- SEC-03: forged metadata duration -----------------------------------------
-
-
 def test_worker_stops_audio_longer_than_its_metadata(
     client, auth, monkeypatch, fake_engine, wait_for_job, wav_factory
 ):
@@ -185,15 +176,9 @@ def test_unexpected_failures_are_reported_generically(
     assert "/data" not in detail["error"]
 
 
-# --- COR-06 -------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("limit", ["-1", "0", "201", "abc"])
 def test_job_list_limit_is_validated(client, auth, limit):
     assert client.get(f"/jobs?limit={limit}", headers=auth).status_code == 422
-
-
-# --- SEC-04 / COR-03: OpenAI-compatible route ---------------------------------
 
 
 @pytest.fixture()
@@ -262,9 +247,6 @@ def test_postprocess_runs_polish_after_punctuation(monkeypatch):
     order.clear()
     postprocess.postprocess_text("سلام", Settings(punctuation_enabled=False, fa_polish=False))
     assert order == []
-
-
-# --- connection and lock hygiene during uploads --------------------------------
 
 
 @pytest.fixture()

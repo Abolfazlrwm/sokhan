@@ -1,4 +1,4 @@
-"""The MCP server's REST client and tool surface (audit MCP-01)."""
+"""The MCP server's REST client and tool surface."""
 
 import asyncio
 import json

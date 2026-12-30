@@ -42,9 +42,6 @@ def test_failed_job_without_error_still_renders():
     assert message is not None
 
 
-# --- live progress rendering -------------------------------------------------
-
-
 def test_progress_bar_fills_and_pads():
     assert progress_bar(0) == "░" * BAR_CELLS
     assert progress_bar(100) == "▓" * BAR_CELLS
@@ -66,9 +63,6 @@ def test_progress_message_defaults_for_missing_fields():
     assert "شناسهٔ پردازش: —" in message
     assert "۰٪" in message
     assert "در صف" in message
-
-
-# --- poll_once behaviour with fakes ------------------------------------------
 
 
 class FakeBot:
@@ -162,9 +156,6 @@ def test_poll_once_survives_a_deleted_progress_message(tmp_path):
     client.jobs["j3"] = {"id": "j3", "status": "completed", "progress": 100.0, "text": "متن"}
     asyncio.run(notifier.poll_once())
     assert bot.sent and "متن" in bot.sent[-1][1]
-
-
-# --- delivery failures and long transcripts ----------------------------------
 
 
 def _finished(job_id, text):

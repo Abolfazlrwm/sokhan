@@ -89,3 +89,48 @@ def test_fake_engine_reports_fractions_up_to_the_end():
     FakeTranscriber().transcribe(np.zeros(16000 * 4, dtype=np.float32), 16000, "fa", seen.append)
 
     assert seen == sorted(seen) and seen[-1] == 1.0
+
+
+def test_faster_whisper_engine_reports_while_segments_arrive():
+    """Each fraction is reported as its segment is decoded, not after the chunk."""
+    from types import SimpleNamespace
+
+    import numpy as np
+    from sokhan.core.transcribe import FasterWhisperTranscriber
+
+    events: list[str] = []
+
+    class LazyModel:
+        def transcribe(self, audio, **kwargs):
+            def segments():
+                for second in range(4):
+                    events.append(f"decoded {second + 1}")
+                    yield SimpleNamespace(
+                        text="سلام بر تو",
+                        start=float(second),
+                        end=float(second + 1),
+                        avg_logprob=-0.2,
+                        words=None,
+                    )
+
+            return segments(), None
+
+    transcriber = FasterWhisperTranscriber()
+    transcriber._model = LazyModel()  # skip the heavy lazy loader
+    transcriber.transcribe(
+        np.zeros(16000 * 4, dtype=np.float32),
+        16000,
+        "fa",
+        lambda fraction: events.append(f"progress {fraction}"),
+    )
+
+    assert events == [
+        "decoded 1",
+        "progress 0.25",
+        "decoded 2",
+        "progress 0.5",
+        "decoded 3",
+        "progress 0.75",
+        "decoded 4",
+        "progress 1.0",
+    ]

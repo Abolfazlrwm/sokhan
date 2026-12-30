@@ -1,4 +1,4 @@
-// Message-catalogue parity (audit WEB-02): every key in messages/fa.json
+// Message-catalogue parity: every key in messages/fa.json
 // must exist in messages/en.json and vice versa, with the same ICU
 // placeholders, so no screen ever renders a raw key in either locale.
 import { readFileSync } from "node:fs";

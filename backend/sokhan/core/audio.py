@@ -27,7 +27,7 @@ ALLOWED_EXTENSIONS = {".mp3", ".m4a", ".mp4", ".wav", ".ogg", ".opus", ".webm", 
 _SAFE_SUFFIX = re.compile(r"^[a-z0-9]{1,8}$")
 
 # Uploads are copied to disk in blocks of this size, so a request never
-# holds more than one block of the file in memory (audit SEC-01).
+# holds more than one block of the file in memory.
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 

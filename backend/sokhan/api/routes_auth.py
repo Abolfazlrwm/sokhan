@@ -19,7 +19,7 @@ token as an httpOnly session cookie, so the dashboard never has to keep it
 in script-readable storage. The JSON body still carries `api_token` for API
 clients and the bot.
 
-Login throttling uses OWASP "device cookies" (audit SEC-08). Keying failures
+Login throttling uses OWASP "device cookies". Keying failures
 on the client IP does not work behind the web proxy — every browser request
 reaches the API from the web container's address, so anyone could lock a
 user out with a handful of wrong passwords. Instead, a successful sign-in
@@ -32,7 +32,7 @@ share one bucket per email. An attacker can exhaust only the untrusted
 bucket — browsers the user signed in with before keep working.
 
 Unknown emails still pay for one scrypt evaluation, so response timing does
-not reveal which addresses have accounts (audit SEC-10).
+not reveal which addresses have accounts.
 """
 
 import hashlib
