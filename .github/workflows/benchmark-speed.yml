@@ -1,0 +1,60 @@
+name: Speed benchmark
+
+# Seconds of processing per minute of audio and peak memory on CPU for the
+# default engine and small, measured one after the other on a single runner
+# through the product's transcription steps (benchmarks/speed.py).
+# CTranslate2 picks its own kernels here, as it would in a deployment on the
+# same CPU; the runner's CPU is recorded next to the numbers.
+on:
+  pull_request:
+    paths:
+      - benchmarks/speed.py
+      - .github/workflows/benchmark-speed.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - name: Fetch the held-out clips
+        run: python benchmarks/heldout.py fetch
+      - name: Measure each model in its own process
+        env:
+          # Logs the CPU, the selected ISA and whether MKL is in use.
+          CT2_VERBOSE: "1"
+        run: |
+          python benchmarks/speed.py run --out runs/default.json \
+            --model Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe
+          python benchmarks/speed.py run --out runs/small.json --model small
+      - name: Merge the runs
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python benchmarks/speed.py report runs/default.json runs/small.json \
+            --out speed-session.json --run-url "$RUN_URL" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speed-session
+          path: speed-session.json
+          retention-days: 90

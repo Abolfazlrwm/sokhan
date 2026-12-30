@@ -58,6 +58,28 @@ Reproduce (the fetch step downloads the test split, about 376 MB):
     python benchmarks/benchmark_wer.py --manifest benchmarks/data/heldout/manifest.csv \
         --models small --output /tmp/heldout-small.json
 
+## Speed and memory on CPU
+
+[speed.py](speed.py) joins held-out clips, in manifest order, into one
+10-minute recording and runs it through the same steps as
+`POST /v1/audio/transcriptions`: streaming decode, windows cut at pauses,
+the engine with the product's default settings (CPU int8, beam 5, VAD, word
+timestamps for line confidence), merge and post-processing. Per model it
+records the load time from disk, seconds of processing per minute of audio
+(median of three passes, with the CPU seconds beside it), and the process's
+resident memory after loading and at its peak. Each model runs in its own
+process, one after the other on the same runner.
+
+The [Speed benchmark](../.github/workflows/benchmark-speed.yml) workflow
+runs it on a GitHub runner and records the CPU with the numbers.
+CTranslate2 picks its own kernels there, as a deployment on that CPU would;
+another CPU gives other numbers. A continuous recording is the cheap case:
+Whisper encodes 30-second windows, so many short clips cost more per minute
+of audio than one long file.
+
+    python benchmarks/heldout.py fetch
+    python benchmarks/speed.py run --model small --out /tmp/speed-small.json
+
 ## What is measured
 
 - Engine: faster-whisper, CPU, `int8`, `beam_size=5`, language hint `fa`

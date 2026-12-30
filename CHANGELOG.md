@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   `large-v3-turbo`, `medium` and `small` on it.
 - Benchmark sessions record the CPU model, its vector extensions and the
   CTranslate2 kernel settings they ran with.
+- `benchmarks/speed.py` and the *Speed benchmark* workflow measure seconds of
+  processing per minute of audio and peak memory on CPU for the default
+  engine and `small`, through the same steps as the OpenAI-compatible route.
 
 ### Fixed
 
