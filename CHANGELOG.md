@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- A held-out benchmark set of 500 Common Voice 26.0 test clips whose
+  speakers and sentences are absent from the default engine's published
+  training data, one clip per speaker, chosen by fixed rules
+  (`benchmarks/heldout.py`). The *Held-out benchmark* workflow rebuilds the
+  selection from pinned dataset commits and scores the default engine,
+  `large-v3-turbo`, `medium` and `small` on it.
+- Benchmark sessions record the CPU model, its vector extensions and the
+  CTranslate2 kernel settings they ran with.
+
 ### Fixed
 
 - `POST /v1/audio/transcriptions` no longer holds the whole recording in

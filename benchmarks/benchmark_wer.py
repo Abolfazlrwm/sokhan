@@ -47,6 +47,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -68,6 +69,21 @@ from sokhan.core.transcribe import looks_like_wrong_language  # noqa: E402
 DATA_DIR = Path(__file__).resolve().parent / "data"
 MANIFEST = DATA_DIR / "manifest.csv"
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
+HELDOUT_DIR = DATA_DIR / "heldout"
+HELDOUT_MANIFEST = HELDOUT_DIR / "manifest.csv"
+
+# Test sets whose audio and references are public; sessions on them are
+# committed. Any other manifest is private (issue #61).
+PUBLIC_DATASETS = {
+    MANIFEST: "Mozilla Common Voice (fa), clean subset, CC-0",
+    HELDOUT_MANIFEST: "Mozilla Common Voice 26.0 (fa), held-out test clips "
+    "(benchmarks/heldout.py), CC-0",
+}
+
+# Settings that decide which CPU kernels CTranslate2 runs. Prebuilt wheels
+# pick Intel MKL on Intel CPUs and oneDNN elsewhere, and the int8 results
+# differ slightly between them; the benchmark workflows pin both.
+CT2_ENVIRONMENT = ("CT2_USE_MKL", "CT2_FORCE_CPU_ISA", "ONEDNN_MAX_CPU_ISA")
 
 # Model parameter counts, straight from the Whisper paper / model cards.
 MODEL_PARAMS = {
@@ -198,15 +214,46 @@ def archive_label(spec: str) -> str:
 def dataset_paths(manifest: Path) -> tuple[Path, Path, bool]:
     """``(audio dir, results dir, private?)`` for a manifest.
 
-    Audio paths are relative to the manifest. A manifest other than the
-    shipped fixture is private (issue #61: consented recordings that never
+    Audio paths are relative to the manifest. A manifest other than the two
+    public test sets is private (issue #61: consented recordings that never
     leave the machine): its results, which contain per-clip transcripts,
     are written next to it, never into the repository.
     """
     manifest = manifest.resolve()
     if manifest == MANIFEST.resolve():
         return DATA_DIR, RESULTS_DIR, False
+    if manifest == HELDOUT_MANIFEST.resolve():
+        return HELDOUT_DIR, RESULTS_DIR / "heldout", False
     return manifest.parent, manifest.parent / "results", True
+
+
+def dataset_label(manifest: Path) -> str:
+    for known, label in PUBLIC_DATASETS.items():
+        if known.resolve() == manifest.resolve():
+            return label
+    return "private manifest (not published)"
+
+
+def cpu_description() -> dict:
+    """The CPU a session ran on: int8 decoding is not bit-identical across them."""
+    description: dict = {"logical_cpus": os.cpu_count()}
+    try:
+        cpuinfo = Path("/proc/cpuinfo").read_text(encoding="utf-8")
+    except OSError:
+        description["model"] = platform.processor() or None
+        return description
+    fields = {}
+    for line in cpuinfo.split("\n\n", 1)[0].splitlines():
+        key, separator, value = line.partition(":")
+        if separator:
+            fields[key.strip()] = value.strip()
+    description["model"] = fields.get("model name")
+    description["vendor"] = fields.get("vendor_id")
+    flags = set(fields.get("flags", "").split())
+    description["isa"] = [
+        flag for flag in ("avx2", "avx512f", "avx512_vnni", "amx_int8") if flag in flags
+    ]
+    return description
 
 
 def provenance(clips: list[dict], manifest: Path = MANIFEST) -> dict:
@@ -232,6 +279,8 @@ def provenance(clips: list[dict], manifest: Path = MANIFEST) -> dict:
         "packages": packages,
         "python": platform.python_version(),
         "platform": platform.platform(),
+        "cpu": cpu_description(),
+        "ct2_environment": {name: os.environ.get(name) for name in CT2_ENVIRONMENT},
         "git_commit": commit,
     }
 
@@ -249,8 +298,8 @@ def main() -> int:
         "--manifest",
         type=Path,
         default=MANIFEST,
-        help="audio_file|reference manifest; another than the shipped fixture is treated "
-        "as private: results stay next to it (issue #61)",
+        help="audio_file|reference manifest; one other than the fixture or the held-out "
+        "set (benchmarks/heldout.py) is private: results stay next to it (issue #61)",
     )
     parser.add_argument(
         "--archive",
@@ -305,12 +354,12 @@ def main() -> int:
 
     results_dir.mkdir(exist_ok=True)
     results = {
-        "dataset": (
-            "private manifest (not published)"
+        "dataset": dataset_label(args.manifest),
+        "manifest": (
+            str(args.manifest)
             if private
-            else "Mozilla Common Voice (fa), clean subset, CC-0"
+            else args.manifest.resolve().relative_to(REPO_ROOT).as_posix()
         ),
-        "manifest": str(args.manifest) if private else "benchmarks/data/manifest.csv",
         "normalization": scoring.NORMALIZATION,
         "aggregation": "per-utterance corpus rate: summed edits / total reference words",
         "decoding": "beam_size=5, VAD filter on, no initial prompt, "
@@ -339,7 +388,7 @@ def main() -> int:
     print(f"\nsaved: {out_path}")
 
     if args.archive:
-        archive_dir = RESULTS_DIR / "archive"
+        archive_dir = results_dir / "archive"
         archive_dir.mkdir(exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         safe_models = "-".join(archive_label(name) for name in args.models)

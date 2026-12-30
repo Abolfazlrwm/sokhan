@@ -6,6 +6,58 @@ human recordings with human-verified transcripts, released under CC-0. The
 clips and their references ship in this directory (`data/`), so anyone can
 re-run the exact same evaluation.
 
+## Held-out Common Voice set
+
+The 37-clip fixture overlaps the default engine's training data, which
+leaves 14 clips (100 words) to score that engine on. The held-out set is the
+larger alternative. [heldout.py](heldout.py) draws it from the test split of
+the Common Voice 26.0 mirror whose train and validation splits the default
+engine trained on (`aliyzd95/common_voice_26_0_fa` at `842a5820`), by rules
+fixed before any model ran on it:
+
+1. the clip's speaker (`client_id`) is in neither of those splits;
+2. the clip's sentence, after `normalize_for_search`, occurs in none of the
+   text sources on the engine's model card (FLEURS fa_ir, Neyshekar,
+   Mana-TTS, the Persian part of YODAS2, the same Common Voice mirror);
+3. one clip per speaker, so a few prolific speakers cannot dominate the
+   score and the clip-level bootstrap stays meaningful;
+4. the first 500 clips in SHA-256 order of their file names.
+
+Not checked: the YouTube subtitles in givia's training data are not
+public. The references are Common Voice's validated sentences as published;
+unlike the fixture's, they were not checked by listening. The clips are
+short read sentences, so the set says nothing about long, conversational or
+noisy recordings (#61). Scoring and decoding follow the fixture exactly
+(normalization v3, beam 5, VAD, drift guard).
+
+The mirror Sokhan's own fine-tunes trained on
+(`pymmdrza/Common-Voice-Speech-26.0-Persian-Clean`) is not a filter. It is
+a cleaned subset whose train split holds most of these test sentences (a
+first selection that excluded them kept 1,426 of 10,752 clips, mostly ones
+its cleaning had dropped), so filtering on it would skew the set. Those
+fine-tunes can be scored on the clips they never saw with `overlap.py
+--manifest benchmarks/data/heldout/manifest.csv` and `stats.py --overlap`.
+
+The [Held-out benchmark](../.github/workflows/benchmark-heldout.yml)
+workflow rebuilds the selection from the pinned datasets on every run and
+fails if it differs from the committed [manifest](data/heldout/manifest.csv);
+[selection.json](data/heldout/selection.json) has the counts behind each
+rule. It also pins CTranslate2's CPU kernels (`CT2_USE_MKL=0`,
+`CT2_FORCE_CPU_ISA=AVX2`). Prebuilt CTranslate2 uses Intel MKL on Intel CPUs
+and oneDNN on others, and their int8 results differ slightly; that is the
+likely cause of the weekly fixture run of 2026-12-28 changing four of the
+default engine's 37 transcripts with the same code, weights and decoding
+packages as the week before
+([before](https://github.com/Abolfazlrwm/sokhan/actions/runs/50783065446),
+[after](https://github.com/Abolfazlrwm/sokhan/actions/runs/52287492714)).
+
+Reproduce (the fetch step downloads the test split, about 376 MB):
+
+    python benchmarks/heldout.py select
+    python benchmarks/heldout.py fetch
+    python benchmarks/benchmark_wer.py --manifest benchmarks/data/heldout/manifest.csv \
+        --models small --output /tmp/heldout-small.json
+
 ## What is measured
 
 - Engine: faster-whisper, CPU, `int8`, `beam_size=5`, language hint `fa`
