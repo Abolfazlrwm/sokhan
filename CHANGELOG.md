@@ -31,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   measurements moved, unchanged, to `benchmarks/HISTORY.md`.
 - The weekly held-out run compares each engine with
   `benchmarks/results/heldout/baseline.json` and fails above one WER point.
+- The dashboard's title, description and landing text no longer claim
+  accuracy or speed that nothing measures, and no longer promise a summary,
+  which is off by default.
 
 ### Fixed
 
