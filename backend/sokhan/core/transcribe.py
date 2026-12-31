@@ -92,10 +92,11 @@ class Segment:
 # Called with the fraction (0..1) of the current chunk decoded so far.
 ProgressCallback = Callable[[float], None]
 
-# The default engine: givia/whisper-large-v3-turbo-persian (v5, CC-BY-4.0)
-# converted to CTranslate2 int8 by training/convert_ct2.py in the "Publish
-# engine" workflow; conversion.json in the repository lists the source
-# commit and every file's SHA-256 (ADR 0009, benchmarks/README.md).
+# The model ENGINE=whisper loads unless WHISPER_MODEL_SIZE names another:
+# givia/whisper-large-v3-turbo-persian (v5, CC-BY-4.0) converted to
+# CTranslate2 int8 by training/convert_ct2.py in the "Publish engine"
+# workflow; conversion.json in the repository lists the source commit and
+# every file's SHA-256 (ADR 0009, benchmarks/README.md).
 DEFAULT_ENGINE = "Abol0pati/whisper-large-v3-turbo-persian-ct2"
 
 # Hub commits that recommended engines are pinned to, so a push to their

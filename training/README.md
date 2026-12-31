@@ -162,5 +162,5 @@ current ML stack surfaced and are fixed:
 - The default in-training eval split (2%) is small; the held-out set is the
   evaluation to report.
 - Data augmentation (noise, speed perturbation) is untried. The conditions
-  benchmark shows competing voices are where the default engine fails
+  benchmark shows competing voices are where both engines fail
   ([benchmarks/README.md](../benchmarks/README.md#long-recordings-and-babble)).

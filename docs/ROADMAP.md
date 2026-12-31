@@ -7,36 +7,39 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 
 ## Accuracy
 
-- [ ] **TinyASR as the default engine?** Its `fa` pack scored 2.95 WER points
-  below the default engine on the held-out set, at a 34.2 MiB download and
-  2.66 seconds per audio minute on CPU (ADR 0012); its training data is not
-  fully published. Before a switch: the Conditions benchmark (long files,
-  babble) with it, and the bot and the browser demo on it.
 - [ ] **Consented recordings (#61).** Voice notes, interviews and meetings
   recorded with the speakers' permission, frozen before any comparison and
   measured locally with `benchmark_wer.py --manifest`. Until they exist, the
-  Conditions benchmark built from the held-out clips stands in: decoding
-  long files adds 1.32 WER points, babble at 10 dB adds 21.57.
-- [ ] **Competing voices.** Under babble the transcripts grow longer than the
-  references (3,590 words against 3,421 at 10 dB): the engine writes down the
-  other voices. Candidates, each measured on the Conditions benchmark before
-  it ships: voice-activity settings, dropping low-confidence segments, and a
-  fine-tune with babble mixed into the training audio.
+  Conditions benchmark built from the held-out clips stands in: with the
+  default engine, decoding long files adds 0.91 WER points and babble at
+  10 dB adds 15.99.
+- [ ] **Competing voices.** Both engines fail under babble, differently.
+  TinyASR, the default, returns no text for many clips (114 and 245 of 500
+  at 5 and 0 dB); Whisper's transcripts grow longer than the references
+  (3,590 words against 3,421 at 10 dB), because it writes down the other
+  voices. Candidates, each measured on the Conditions benchmark before it
+  ships: voice-activity settings, and a fine-tune with babble mixed into the
+  training audio.
+- [ ] **Review flags under the default engine.** TinyASR reports no
+  confidence, so no line is marked for review unless `ENGINE=whisper`.
+  Whether its decoder can expose per-token scores through the C API, and
+  whether they predict the errors on the held-out set, is open.
 - [ ] **A Sokhan fine-tune at full scale.** The only checkpoint Sokhan trained
   itself is the v1.2.0 run of Whisper small on 500 clips. A run on the train
   split of the Common Voice 26 mirror the held-out set is built against
   (whose speakers and sentences the held-out clips exclude), scored on the
-  held-out set, would show how close it gets to the default engine.
-- [ ] **First-word probability.** One token of each segment's first word
-  comes back at about zero probability, which lowers the confidence of short
-  lines. Find where faster-whisper or CTranslate2 loses it.
+  held-out set, would show how close it gets to the two engines.
+- [ ] **First-word probability (Whisper engine).** One token of each
+  segment's first word comes back at about zero probability, which lowers
+  the confidence of short lines. Find where faster-whisper or CTranslate2
+  loses it.
 - [ ] **Attached ezafe after a silent ه** («قلعهی» → «قلعه‌ی»): about 3% of
   the benchmark transcript lines. A generic rule would break real words (in
   a Persian Wikipedia sample an attached «هی» was correct almost every time:
   توجهی ×77, گروهی ×45, فرماندهی ×15), so it needs a lexicon of silent-ه
   nouns, shared with the browser demo's port of the polish.
 - [ ] **Repeatable decoding.** Even with the CTranslate2 kernels pinned, 46
-  of the default engine's 500 held-out transcripts changed between an Intel
+  of the Whisper engine's 500 held-out transcripts changed between an Intel
   and an AMD runner (2026-12-30 and 2026-12-31); Silero VAD's ONNX Runtime
   kernels, which are not pinned, are one candidate. Whether two processes on
   one machine always agree is untested; an earlier local run saw two of the
@@ -44,6 +47,12 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 
 ## Product
 
+- [ ] **The bot and the browser demo on TinyASR.** The default engine
+  decodes a minute of audio in 2.66 seconds on a 4-vCPU runner, so the
+  bot's Space could run on CPU, without ZeroGPU's daily quota. TinyASR also
+  builds to WebAssembly, which could replace the browser demo's Whisper
+  base export. Each is measured before it ships: the Bot Space check for
+  the bot, the browser benchmark for the demo.
 - [ ] **The Telegram bot on a server.** The compose profile `telegram` runs
   the full bot, with accounts and plans. Until there is a server, a reduced
   bot runs on the ZeroGPU Space `Abol0pati/sokhan-bot`: files of up to five

@@ -3,7 +3,7 @@
 [English](CONTRIBUTING.md) | **فارسی**
 
 ممنون که به سخن سر زدید. این مخزن یک کیت گفتار به متنِ فارسی است که
-می‌شود سلف‌هاستش کرد: یک بک‌اند FastAPI با موتور faster-whisper، یک ورکر
+می‌شود سلف‌هاستش کرد: یک بک‌اند FastAPI با موتورهای TinyASR و faster-whisper، یک ورکر
 Celery، یک داشبورد Next.js (فارسی‌محور و راست‌به‌چپ)، یک ربات تلگرام
 اختیاری، یک پایپ‌لاین فاین‌تیونِ LoRA با نتایجِ اندازه‌گیری‌شده، و یک دموی
 عمومیِ مرورگری روی Hugging Face.
@@ -17,6 +17,11 @@ Celery، یک داشبورد Next.js (فارسی‌محور و راست‌به�
 
 وابستگی‌های [آموزش](training/requirements.txt)، [بنچمارک](benchmarks/requirements.txt)
 یا [Gradio](space/gradio/requirements.txt) را فقط برای کار روی همان بخش نصب کنید.
+
+تست‌ها با یک موتور ساختگی اجرا می‌شوند. برای رونویسی با API یا worker بیرون از Docker، کتابخانهٔ TinyASR را بسازید (به Rust نیاز دارد) و `TINYASR_LIBRARY` را به آن اشاره دهید، یا `ENGINE=whisper` را تنظیم کنید:
+
+    sh backend/scripts/build_tinyasr.sh /tmp/tinyasr
+    export TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so
 
 ## تست‌ها، لینت و نظم کامیت‌ها
 

@@ -37,9 +37,10 @@ Telegram posts each update to `/telegram`. The Space answers at once and
 queues the file for one worker, which downloads it to a temporary
 directory, transcribes it and replies. The file is cut into the product's
 pause-cut windows on the CPU, all windows are decoded in one ZeroGPU call
-with the product's engine (beam 5, VAD, language-drift retry), and the
-result is merged and post-processed as in the API. Nothing is stored: no
-account, no database, no copy of the audio or the text.
+with the product's Whisper engine (`ENGINE=whisper`: beam 5, VAD,
+language-drift retry), and the result is merged and post-processed as in
+the API. Nothing is stored: no account, no database, no copy of the audio
+or the text.
 
 ## Limits
 
@@ -50,9 +51,9 @@ account, no database, no copy of the audio or the text.
   resets.
 - A free Space sleeps after a period without visits. The first message
   after that waits until the Space has started again.
-- The accuracy in Sokhan's README was measured on CPU with int8 weights.
-  Here the same weights run on a GPU with float16 compute, which has not
-  been measured separately.
+- The Whisper engine's accuracy in Sokhan's README was measured on CPU
+  with int8 weights. Here the same weights run on a GPU with float16
+  compute, which has not been measured separately.
 
 ## Source and deployment
 

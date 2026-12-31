@@ -156,7 +156,7 @@ def test_rescoring_separates_punctuation_from_word_errors():
 
 
 def test_results_json_is_made_of_archived_sessions():
-    """results.json: the 2026-12-08 transcripts re-scored, plus the pinned default engine."""
+    """results.json: the 2026-12-08 transcripts re-scored, plus both engines at their pins."""
     archived = RESULTS_DIR / "archive" / "20261208-094341-small-medium-large-v3-turbo.json"
     rescored = rescore.rescore_document(
         json.loads(archived.read_text(encoding="utf-8")), rescore.load_references()
@@ -164,21 +164,28 @@ def test_results_json_is_made_of_archived_sessions():
     current = json.loads((RESULTS_DIR / "results.json").read_text(encoding="utf-8"))
     assert current["normalization"] == scoring.NORMALIZATION
     assert current["runs"][:3] == rescored["runs"]
-    session_file = current["sessions"][current["runs"][3]["model"]].removeprefix("archive/")
-    engine = json.loads((RESULTS_DIR / "archive" / session_file).read_text(encoding="utf-8"))
-    assert current["runs"][3] == engine["runs"][0]
+    for run in current["runs"][3:]:
+        session_file = current["sessions"][run["model"]].removeprefix("archive/")
+        session = json.loads((RESULTS_DIR / "archive" / session_file).read_text(encoding="utf-8"))
+        assert run in session["runs"]
 
 
-def test_the_default_engine_is_benchmarked_at_its_pinned_commit():
+def test_both_engines_are_benchmarked_at_their_pinned_commits():
+    from sokhan.config import Settings
+    from sokhan.core.tinyasr import PINNED_REVISION
     from sokhan.core.transcribe import DEFAULT_ENGINE, PINNED_MODEL_REVISIONS
 
-    spec = f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}"
+    pack = Settings.model_fields["tinyasr_pack"].default
     baseline = json.loads((RESULTS_DIR / "baseline.json").read_text(encoding="utf-8"))
-    assert spec in baseline["models"]
     workflow = (BENCHMARKS_DIR.parent / ".github" / "workflows" / "benchmark.yml").read_text(
         encoding="utf-8"
     )
-    assert spec in workflow
+    for spec in (
+        f"tinyasr:{pack}@{PINNED_REVISION}",
+        f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}",
+    ):
+        assert spec in baseline["models"]
+        assert spec in workflow
 
 
 def test_rescoring_is_a_fixed_point():

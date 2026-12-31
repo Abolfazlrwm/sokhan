@@ -5,13 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+TinyASR's Persian pack becomes the default engine: 10.87% WER on the
+held-out set against 13.83% for the Whisper fine-tune, a minute of audio in
+2.66 seconds instead of 33.52 on the same CPU, and a 34.2 MiB download
+instead of 825 MB. The Whisper fine-tune stays as `ENGINE=whisper`. An
+installation that relied on the default engine switches on upgrade; see
+the first item under Changed. No database migration.
+
 ### Added
 
 - The held-out benchmark scores TinyASR's Persian packs (`fa`, and `en-fa`
   for English with Persian), int4 Zipformer models of 34.2 and 28.7 MiB
   under Apache-2.0, next to the Whisper engines; the workflow builds
   TinyASR's library from source. In the first run the `fa` pack scored WER
-  10.87% (95% interval 9.41 to 12.35), 2.95 points below the default
+  10.87% (95% interval 9.41 to 12.35), 2.95 points below the Whisper
   engine in the same run (-4.21 to -1.66). Its training data is not fully
   published, so overlap with these clips cannot be checked
   ([benchmarks](benchmarks/README.md#tinyasr)).
@@ -20,28 +27,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   builds TinyASR's library from a pinned commit with a pinned Rust
   toolchain (`backend/scripts/build_tinyasr.sh`) and ships it with its
   licence. Its segments carry no confidence, so none is flagged for
-  review. The default engine is unchanged
-  ([ADR 0012](docs/adr/0012-tinyasr-engine.md)).
+  review ([ADR 0012](docs/adr/0012-tinyasr-engine.md)).
+- TinyASR decodes English with the `en-fa` pack, loaded with the first
+  English job, and a job in `auto` in whichever of Persian and English
+  tinylid hears in each window; a pack used to decode only its own
+  languages, and `auto` meant Persian. Its files at the pinned Hub commit
+  must match the SHA-256 the Hub lists, and the API logs an error at
+  startup when `ENGINE=tinyasr` has no library.
 - The speed benchmark measures the `fa` pack through the product's steps:
   2.66 seconds per audio minute and a peak of 308.3 MB resident, against
-  33.52 seconds and 1389.4 MB for the default engine on the same AMD EPYC
+  33.52 seconds and 1389.4 MB for the Whisper engine on the same AMD EPYC
   7763 runner.
-- A `tinyasr` CI job builds the library and transcribes fixture clips
-  through the engine, and the compose smoke test checks that the image's
+- A `tinyasr` CI job builds the library, transcribes fixture clips through
+  the engine and checks that tinylid hears them as Persian; the compose
+  smoke test checks that `/healthz` names `tinyasr:fa` and that the image's
   library loads.
+- The weekly fixture gate decodes TinyASR's `fa` pack too. Its first run,
+  10.27% (95% interval 5.79 to 15.16) on the 37 clips, is the pack's
+  baseline.
 
 ### Changed
 
+- **The default engine is TinyASR's `fa` pack** (`ENGINE=tinyasr`), after the
+  held-out, conditions and speed runs of this release
+  ([ADR 0013](docs/adr/0013-tinyasr-default.md)). To keep the Whisper
+  fine-tune, set `ENGINE=whisper` in `deploy/.env` before upgrading; its
+  weights stay on the `sokhan-data` volume either way. Under the default
+  no line is flagged for review, and `POST /v1/audio/transcriptions`
+  answers 422 for a language other than `fa`, `en` or `auto`, naming the
+  ones the engine decodes; `ENGINE=whisper` decodes the others. Running the
+  API or the worker outside the image now needs TinyASR's library
+  (`backend/scripts/build_tinyasr.sh`) or `ENGINE=whisper`.
+- The README, its Persian version, the project site and the docs describe
+  TinyASR as the default and the Whisper fine-tune as `ENGINE=whisper`.
+  The Telegram bot's Space and the browser demo keep their engines for now.
 - The *Conditions benchmark* workflow measures TinyASR's `fa` pack unless
   the run names another engine, and `benchmarks/conditions.py` records
   TinyASR's decoding settings. In its first run the pack lost 0.91 WER
   points on long files (95% interval 0.18 to 1.63) and 3.68, 15.99, 38.91
   and 70.94 points under babble at 20, 10, 5 and 0 dB, where the Whisper
   engine lost 1.32 and 5.14, 21.57, 42.91 and 81.61. At 5 and 0 dB it
-  returned no text for 114 and 245 of the 500 clips
+  returned no text for 114 and 245 of the 500 clips. A second run, with
+  five of six jobs on other CPU models, gave the same transcripts
   ([benchmarks](benchmarks/README.md#long-recordings-and-babble)).
 - `benchmarks/README.md` reports the held-out run of 2026-12-31, where the
-  default engine scored 13.83% (12.06 to 15.60). On an AMD runner, 46 of
+  Whisper engine scored 13.83% (12.06 to 15.60). On an AMD runner, 46 of
   its 500 transcripts differed from the Intel runner's of the day before
   despite the pinned CTranslate2 kernels; the README now says so.
 - The README, its Persian version and the project site show that run, with

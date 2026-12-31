@@ -3,8 +3,8 @@
 **English** | [فارسی](CONTRIBUTING.fa.md)
 
 Thanks for looking into Sokhan. This repo is a self-hostable Persian
-speech-to-text kit: a FastAPI backend with a faster-whisper engine, a
-Celery worker, a Next.js (Persian-first, RTL) dashboard, an optional
+speech-to-text kit: a FastAPI backend with TinyASR and faster-whisper
+engines, a Celery worker, a Next.js (Persian-first, RTL) dashboard, an optional
 Telegram bot, a measured LoRA fine-tune pipeline, and a public browser
 demo on Hugging Face.
 
@@ -17,6 +17,13 @@ Use a Python virtual environment (CI tests 3.10–3.12) and Node 22:
 
 Only install the [training](training/requirements.txt), [benchmark](benchmarks/requirements.txt)
 or [Gradio](space/gradio/requirements.txt) extras when working on those components.
+
+The tests use a fake engine. To transcribe with the API or the worker
+outside Docker, build TinyASR's library, which needs a Rust toolchain, and
+point `TINYASR_LIBRARY` at it, or set `ENGINE=whisper`:
+
+    sh backend/scripts/build_tinyasr.sh /tmp/tinyasr
+    export TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so
 
 ## Tests, lint and commit hygiene
 
