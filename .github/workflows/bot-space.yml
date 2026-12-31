@@ -1,0 +1,50 @@
+name: Bot Space
+
+# Publishes the Telegram bot Space (bot/space/, deploy/sync_bot_space.py):
+# uploads it with the engine code, waits until it runs, checks that its
+# /transcribe endpoint returns Persian text for a fixture clip and, when the
+# TELEGRAM_BOT_TOKEN secret exists, registers the webhook. Runs when the
+# Space or the engine code it bundles changes on main, and on demand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - bot/space/**
+      - bot/sokhan_bot/split.py
+      - bot/sokhan_bot/texts.py
+      - backend/sokhan/config.py
+      - backend/sokhan/core/**
+      - deploy/sync_bot_space.py
+      - deploy/requirements-sync.txt
+      - .github/workflows/bot-space.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-space
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Hash-pinned: this job holds a write token for the Space.
+      - name: Install the deploy tooling
+        run: python -m pip install --quiet --require-hashes -r deploy/requirements-sync.txt
+
+      - name: Publish, check and connect hf.co/spaces/Abol0pati/sokhan-bot
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          BOT_SPACE_HF_TOKEN: ${{ secrets.BOT_SPACE_HF_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python deploy/sync_bot_space.py
