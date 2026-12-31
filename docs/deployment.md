@@ -225,4 +225,10 @@ The bot polls Telegram, so it needs outbound HTTPS but no public address or
 webhook. Each user's API token is kept in the `bot-data` volume; without it
 the bot signs the user in again on the next message, on the same account.
 
+Without a server, [`bot/space/`](../bot/space/README.md) runs a reduced bot
+on a free Hugging Face ZeroGPU Space: the same engine on a GPU slot, files
+of up to five minutes, no accounts, history or stored audio. The *Bot
+Space* workflow publishes it and, once the repository has a
+`TELEGRAM_BOT_TOKEN` secret, registers its webhook with Telegram.
+
 See [troubleshooting.md](troubleshooting.md) when something does not work.

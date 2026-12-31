@@ -1,0 +1,10 @@
+# Installed by the Space next to the Gradio version named in README.md.
+# The engine at the versions the API image pins (backend/requirements.txt).
+faster-whisper==1.2.1
+ctranslate2==4.9.5
+av==13.1.0
+pydantic-settings>=2.6
+# ZeroGPU: the scheduler client, and the PyTorch build whose CUDA libraries
+# (cuBLAS, cuDNN 9) CTranslate2 loads in the GPU worker.
+spaces==0.53.0
+torch==2.9.1
