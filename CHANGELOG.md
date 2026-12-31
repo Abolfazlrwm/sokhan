@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   and runs with the rest of the stack under the compose profile
   `telegram`: `docker compose -f deploy/docker-compose.yml --profile
   telegram up -d` ([deployment guide](docs/deployment.md#9-telegram-bot)).
+- `benchmarks/conditions.py` and the *Conditions benchmark* workflow run the
+  product's transcription steps on the held-out clips as separate files,
+  joined into 10-minute recordings, and mixed with babble at 20, 10, 5 and
+  0 dB, and pair each condition with the clean run. A stand-in for the
+  consented recordings #61 asks for.
 
 ## [1.17.0] - 2026-12-31
 

@@ -132,6 +132,45 @@ more per minute of audio than one long file.
     python benchmarks/heldout.py fetch
     python benchmarks/speed.py run --model small --out /tmp/speed-small.json
 
+## Long recordings and babble
+
+Issue #61 needs consented recordings of voice notes, interviews and noisy
+meetings. Until they exist, [conditions.py](conditions.py) builds three
+conditions from the held-out clips and runs each through the same steps as
+`POST /v1/audio/transcriptions` with the product's default settings,
+post-processing included. The clean figure here is therefore not the one
+in the table above, which decodes with `benchmark_wer.py`.
+
+- **clean**: each clip as its own file, the way a short voice note arrives,
+  also split by clip length.
+- **long**: the clips joined in manifest order into recordings of about 10
+  minutes, each transcribed as one file, so the windows are cut at pauses
+  and merged. A recording's transcript is aligned with its joined
+  references, and the clean transcripts of the same clips are joined and
+  aligned the same way, so the paired difference measures the long-file
+  path and not the scoring. An inserted word counts against the clip
+  before it. The interval resamples 30-second windows rather than clips,
+  because errors around a window boundary are not independent.
+- **babble**: each clip mixed with four overlapping voices taken from
+  other held-out clips (one clip per speaker, so never the same voice), at
+  20, 10, 5 and 0 dB, with the SNR measured over the clip's speech. The
+  voices depend only on the clip's name, so every level mixes in the same
+  babble.
+
+The clips are read sentences with their own pauses between them, and the
+babble is synthetic: these runs show where the product starts to fail, not
+how it does on a real interview or meeting. The
+[Conditions benchmark](../.github/workflows/benchmark-conditions.yml)
+workflow runs each condition in its own job and pairs it with the clean
+run.
+
+    python benchmarks/heldout.py fetch
+    python benchmarks/conditions.py run --condition clean --model small --out /tmp/clean.json
+    python benchmarks/conditions.py run --condition babble --snr 10 --model small \
+        --out /tmp/babble-10.json
+    python benchmarks/conditions.py report /tmp/clean.json /tmp/babble-10.json \
+        --out /tmp/conditions.json
+
 ## Scoring
 
 - **WER and CER** are unit-cost edit distances (substitutions, deletions,
