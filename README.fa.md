@@ -63,7 +63,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 - داشبورد وب: http://localhost:3000
 - API و مستنداتش: http://localhost:8000/docs
 
-worker مدل Whisper را در اولین رونویسی دانلود می‌کند (`WHISPER_MODEL_SIZE`؛ برای پیش‌فرض ۸۲۵ مگابایت) و روی volume ‏`sokhan-data` نگه می‌دارد. اگر نمی‌خواهی build کنی، ایمیج‌هایی را که برای هر نسخه و هر push به `main` منتشر می‌شوند (`ghcr.io/abolfazlrwm/sokhan-api` و `ghcr.io/abolfazlrwm/sokhan-web`) با `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build` اجرا کن.
+worker مدل Whisper را در اولین رونویسی دانلود می‌کند (`WHISPER_MODEL_SIZE`؛ برای پیش‌فرض ۸۲۵ مگابایت) و روی volume ‏`sokhan-data` نگه می‌دارد. اگر نمی‌خواهی build کنی، ایمیج‌هایی را که برای هر نسخه و هر push به `main` منتشر می‌شوند (`ghcr.io/abolfazlrwm/sokhan-api` و `ghcr.io/abolfazlrwm/sokhan-web`) با `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build` اجرا کن. با افزودن `--profile telegram`، [ربات تلگرام](bot/README.md) (`ghcr.io/abolfazlrwm/sokhan-bot`) هم بالا می‌آید، به شرط این‌که `TELEGRAM_BOT_TOKEN` و `BOT_API_SECRET` تنظیم شده باشند.
 
 API هنگام شروع، دیتابیس را به نسخهٔ تازه مهاجرت می‌دهد (`AUTO_MIGRATE=true`)؛ پیش از ارتقا بین نسخه‌ها از volume ‏`postgres-data` پشتیبان بگیر. TLS، متریک‌ها، افزایش worker، پشتیبان‌گیری، نگه‌داری داده و CLI مدیریت در [docs/deployment.md](docs/deployment.md) آمده‌اند، نشانه‌های خطا و راه‌حل‌ها در [docs/troubleshooting.md](docs/troubleshooting.md) و همهٔ تنظیمات در [.env.example](.env.example).
 

@@ -105,6 +105,9 @@ The worker downloads the Whisper model on the first transcription
 release and every push to `main` (`ghcr.io/abolfazlrwm/sokhan-api`,
 `ghcr.io/abolfazlrwm/sokhan-web`) with
 `docker compose -f deploy/docker-compose.yml pull` and `up -d --no-build`.
+Adding `--profile telegram` also starts the [Telegram bot](bot/README.md)
+(`ghcr.io/abolfazlrwm/sokhan-bot`) once `TELEGRAM_BOT_TOKEN` and
+`BOT_API_SECRET` are set.
 
 The API migrates the database on startup (`AUTO_MIGRATE=true`); back up the
 `postgres-data` volume before upgrading across releases. TLS, metrics,
