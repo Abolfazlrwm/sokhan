@@ -8,77 +8,67 @@ pinned: false
 license: other
 license_name: PolyForm Noncommercial 1.0.0
 license_link: https://github.com/Abolfazlrwm/sokhan/blob/main/LICENSE
-short_description: تبدیل گفتار فارسی به نوشتار — اجرا کامل درون مرورگر
+short_description: تبدیل گفتار فارسی به متن، اجراشده درون مرورگر
 ---
 
-# Sokhan — Persian speech-to-text, in your browser
+# Sokhan: Persian speech-to-text in the browser
 
-A live demo of [Sokhan](https://github.com/Abolfazlrwm/sokhan)'s speech
-engine that runs **entirely client-side**: Whisper (ONNX) executes on
-the visitor's own machine via
-[transformers.js](https://huggingface.co/docs/transformers.js) — nothing
-is uploaded, no backend, no compute cost. Persian RTL UI, mic recording,
-file upload, and three bundled Common Voice (fa) sample clips that each
-carry a human-verified reference — every sample run ends with its own
-word error rate next to that reference, an honest per-run number instead
-of a marketing claim. Export a live result as TXT or, when timings are
-available, as SRT or WebVTT subtitles.
+The browser demo of [Sokhan](https://github.com/Abolfazlrwm/sokhan). Whisper
+runs on the visitor's device through
+[transformers.js](https://huggingface.co/docs/transformers.js); the audio is
+not uploaded and there is no server behind the page.
 
-**Just comparing models?** Switch clips to read the human reference and two
-saved outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
-Previewing these examples does not download a model or create a live result.
+- Record with the microphone or open a file, in a right-to-left Persian
+  interface.
+- Three Common Voice (fa) sample clips carry a human-checked reference; a
+  run on a sample ends with its word error rate against that reference.
+- Without downloading a model, a sample can be compared with two saved
+  outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
+- A result can be saved as TXT, or as SRT or WebVTT when it has timings.
 
-Speed and reliability: the demo picks the fastest backend the browser
-offers — WebGPU (fp32 encoder + q4 decoder) on Chrome/Edge, WASM q8
-everywhere else — and owns the 30 s/5 s windowing itself, so it reports
-per-window progress with an ETA, shows an elapsed timer, enforces a
-duration cap (30 min on WebGPU, 10 min on WASM) and offers a real cancel
-button that terminates the worker. Audio is decoded at the context's
-natural rate and resampled offline to 16 kHz, avoiding a Chromium hang
-on opus/webm inputs.
+## Models
 
-**Short Persian messages.** With the Persian CPU checkpoint, an audible
-single clip of up to ten seconds is decoded for words first. If the model
-returns no text it is tried once with timestamps. A text-first result has
-one cue covering the recording, explicitly labelled in the UI. Select
-**خط‌به‌خط با زمان** *before* recording or uploading if phrase-level subtitle
-times matter. Toggling it afterwards changes the display, not the decode.
-Long recordings still use timed windows and the existing overlap handling.
+| Option | Weights | Download | Runs on |
+| --- | --- | --- | --- |
+| Persian speech (default on CPU) | [C1Tech/whisper_base_persian](https://huggingface.co/C1Tech/whisper_base_persian) (Apache-2.0) through [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx), INT8 | about 105 MB | WASM |
+| Multilingual base and small | Whisper base and small, q8 | about 249 MB for small | WASM or WebGPU |
+| large-v3-turbo | [onnx-community/whisper-large-v3-turbo](https://huggingface.co/onnx-community/whisper-large-v3-turbo), fp16 encoder and q4 decoder | about 1.5 GB | WebGPU only |
 
-Every run also gets the production text passes: the same Persian
-orthography polish (ZWNJ repair, Arabic look-alikes, split imperatives)
-and rule-based punctuation restoration the backend ships. The polish is a
-port of `backend/sokhan/core/fa_polish.py`; `check_demo_ui.js` holds it to
-the backend's output on every case in
-`backend/tests/data/fa_polish_parity.json`.
+Sokhan did not train these weights. The page also knows
+`Abol0pati/whisper-small-fa-sokhan-web` and offers it for manual comparison
+only once that export exists on the Hub (it checks for its `config.json` on
+every visit); it has not been published.
 
-The multilingual **base** and **small** work on CPU. The **Persian speech**
-option uses the Apache-2.0 [C1Tech Persian base checkpoint](https://huggingface.co/C1Tech/whisper_base_persian)
-via [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx).
-It downloads ~105 MB of INT8 weights (versus ~249 MB for multilingual small)
-and runs on WASM. Sokhan did not train these weights. There is also a WebGPU **large-v3-turbo**
-([`onnx-community/whisper-large-v3-turbo`](https://huggingface.co/onnx-community/whisper-large-v3-turbo),
-fp16 encoder + q4 decoder, ~1.5 GB download) that runs only on WebGPU.
-The server numbers belong to the self-hosted **faster-whisper** engines,
-not to the WebGPU export; they are in the
-[main README](https://github.com/Abolfazlrwm/sokhan#accuracy). On the 37 fixture clips in the **live CPU browser demo**,
-the Persian default measured 19.6% WER versus 74.3% for multilingual small;
-on the 14 clips held out from the public Common Voice training splits,
-27.7% versus 81.2% (its own training data is not published).
-[Inspect both browser transcripts for every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
-The **fine-tuned** browser build
-(`Abol0pati/whisper-small-fa-sokhan-web`) is wired in but never shown until
-it exists:
-on every visit the page probes the Hub for that repo's `config.json`, and
-only when the ONNX export (produced by notebook cell 11 via
-`training/export_web_onnx.py`) is actually published does the option
-appear for manual comparison. The pinned Persian base model is the CPU default. Until then the
-fine-tuned checkpoint keeps serving through the production engine
-(faster-whisper) — the A/B app for that lives in
-[`space/gradio/`](https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio)
-for self-hosting, because HF's 2026 pricing gates hosted Gradio/Docker
-Spaces behind a PRO subscription and only **static** Spaces (like this
-page) remain free.
+## Accuracy in the browser
 
-Persian Common Voice is colloquial and noisy — expect real mistakes, from
-every Whisper size.
+On the 37 fixture clips, in the live demo on CPU, the Persian model scored
+19.6% WER against 74.3% for multilingual small. On the 14 of those clips
+held out from the public Common Voice training splits it scored 27.7%
+against 81.2%; its own training data is not published, so overlap with the
+other clips cannot be ruled out.
+[Both transcripts of every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
+The server engine is a different model and decoder; its numbers are in the
+[main README](https://github.com/Abolfazlrwm/sokhan#accuracy).
+
+## How it runs
+
+- WebGPU (fp32 encoder, q4 decoder) on Chrome and Edge, WASM q8 elsewhere.
+- The page cuts the audio into 30-second windows with 5 seconds of overlap,
+  shows progress per window, the elapsed time and an estimate of the time
+  left, refuses recordings over 30 minutes on WebGPU or 10 on WASM, and
+  cancels by stopping its worker.
+- Audio is decoded at its own sample rate and resampled to 16 kHz
+  offline, which avoids a Chromium hang on Opus and WebM input.
+- With the Persian CPU model, a clip of up to ten seconds is decoded for
+  text first and tried once more with timestamps if nothing comes back.
+  Such a result has one cue for the whole recording, marked in the
+  interface. Choose **خط‌به‌خط با زمان** before recording or uploading when
+  phrase timings matter; switching it afterwards changes the display only.
+- Every result goes through the server's text passes: the Persian
+  orthography polish (ZWNJ, Arabic look-alikes, split imperatives), ported
+  from `backend/sokhan/core/fa_polish.py` and checked against the backend on
+  every case in `backend/tests/data/fa_polish_parity.json`, and rule-based
+  punctuation.
+
+Persian Common Voice is colloquial and noisy, and every Whisper size makes
+mistakes on it.
