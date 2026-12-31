@@ -26,6 +26,8 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # /bot also picks up bot/space/requirements.txt, the ZeroGPU Space's
+  # dependencies, so the Space's constraints live here too.
   - package-ecosystem: pip
     directory: /bot
     schedule:
@@ -33,16 +35,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
-
-  # The ZeroGPU bot Space (bot/space/requirements.txt).
-  - package-ecosystem: pip
-    directory: /bot/space
-    schedule:
-      interval: weekly
     ignore:
       # torch >= 2.11 ships CUDA 13 libraries; CTranslate2 4.9 needs CUDA 12
       - dependency-name: torch
         versions: [">=2.11"]
+      # faster-whisper 1.2.1 calls PyAV APIs removed in newer majors (as in /backend)
+      - dependency-name: av
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: pip
     directory: /mcp-server
