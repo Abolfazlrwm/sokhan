@@ -6,6 +6,7 @@ faster-whisper==1.2.1
 ctranslate2==4.9.5
 av==13.1.0
 pydantic-settings>=2.6
-# The PyTorch build whose CUDA libraries (cuBLAS, cuDNN 9) CTranslate2
-# loads in the GPU worker; the build caps torch at 2.13.
-torch==2.9.1
+# ZeroGPU needs PyTorch, and importing it loads the CUDA 12 cuBLAS that
+# CTranslate2 4.9 uses in the GPU worker. torch 2.11 and later ship CUDA 13
+# libraries instead, which CTranslate2 4.9 cannot load.
+torch==2.10.0

@@ -17,7 +17,7 @@ int8 weights run with float16 compute, which has not been measured.
 """
 
 import spaces  # noqa: F401, I001  (before anything that touches CUDA)
-import torch  # noqa: F401  (loads the cuBLAS and cuDNN that CTranslate2 uses on the GPU)
+import torch  # noqa: F401  (loads the CUDA 12 cuBLAS that CTranslate2 uses on the GPU)
 
 import hmac
 import logging
