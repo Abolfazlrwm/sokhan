@@ -55,6 +55,12 @@ FAILED_STAGES = {"BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR", "NO_APP_FILE"}
 IDLE_STAGES = {"SLEEPING", "PAUSED", "STOPPED"}
 
 
+def annotate(level: str, message: str) -> None:
+    """A GitHub Actions annotation: readable from the run page and the checks API."""
+    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::{level} title=Bot Space::{escaped}", flush=True)
+
+
 def build_bundle(target: Path) -> None:
     for name in APP_FILES:
         shutil.copy2(ROOT / "bot" / "space" / name, target / name)
@@ -83,7 +89,8 @@ def wait_until_running(api: HfApi, timeout_seconds: int = 1800) -> None:
     raise SystemExit(f"the Space did not start within {timeout_seconds} s (last stage {stage})")
 
 
-def check_transcription(token: str, attempts: int = 6) -> None:
+def check_transcription(token: str, attempts: int = 8) -> None:
+    """Transcribe a fixture clip through /transcribe the way the bot calls it."""
     from gradio_client import Client, handle_file
 
     audio_file, _, reference = (
@@ -97,10 +104,10 @@ def check_transcription(token: str, attempts: int = 6) -> None:
             )
             break
         except Exception as error:  # the Space may still be restarting
-            print(f"attempt {attempt}: {error}")
+            annotate("warning", f"attempt {attempt}: {type(error).__name__}: {error}")
             if attempt == attempts:
                 raise
-            time.sleep(30)
+            time.sleep(45)
     print(f"reference:  {reference}\ntranscript: {text}")
     if not any("\u0600" <= char <= "\u06ff" for char in text):
         raise SystemExit("the endpoint returned no Persian text")
@@ -177,4 +184,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        code = main()
+    except SystemExit as stop:
+        if stop.code not in (0, None):
+            annotate("error", str(stop.code))
+        raise
+    except Exception as error:
+        annotate("error", f"{type(error).__name__}: {error}")
+        raise
+    raise SystemExit(code)
