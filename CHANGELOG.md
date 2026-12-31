@@ -7,19 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Fixed
 
-- The bot Space answered `/start` but could not deliver a transcript:
-  Hugging Face does not let Spaces connect to api.telegram.org. Its Bot API
-  calls now go through a relay on Vercel, two rewrites limited to this
-  bot with caching off, which the *Bot Space* workflow deploys when the
-  repository has a `VERCEL_TOKEN` secret
-  ([ADR 0011](docs/adr/0011-bot-api-relay.md)). The workflow now fails
-  when the Space does not reach the Bot API, judged by the bot link on its
-  page.
-- Bot API requests from the Space are sent again after a dropped
-  connection or a gateway error from the relay, and an answer that is not
-  JSON is reported as such. The deploy job's own Telegram calls are sent
-  again after a reset connection, and a refusal shows Telegram's reason
-  instead of the bare HTTP status.
+- The bot Space sends a Bot API request again after a dropped connection
+  or a 502, 503 or 504, never after Telegram's refusal, and reports an
+  answer that is not JSON as such. A failed `getMe` at startup used to
+  leave the Space page without the bot link until the next restart; the
+  Space now asks again every minute.
+- The *Bot Space* workflow fails when the Space has not reached the Bot API
+  five minutes after the webhook is registered, judged by the bot link on
+  its page. Its own Telegram calls are sent again after a reset
+  connection, and a refusal shows Telegram's reason instead of the bare
+  HTTP status.
 
 ## [1.18.0] - 2026-12-31
 

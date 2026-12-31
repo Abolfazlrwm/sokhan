@@ -156,12 +156,9 @@ def test_the_webhook_secret_follows_the_token():
     assert len(first) == 64
 
 
-def _api(handler, **options):
+def _api(handler):
     return telegram_bot.BotApi(
-        "123:abc",
-        httpx.Client(transport=httpx.MockTransport(handler)),
-        retry_delay_seconds=0,
-        **options,
+        "123:abc", httpx.Client(transport=httpx.MockTransport(handler)), retry_delay_seconds=0
     )
 
 
@@ -201,22 +198,6 @@ def test_bot_api_errors_name_the_method_not_the_url():
         api.call("sendMessage", chat_id=1, text="x")
     assert str(error.value) == "sendMessage: Bad Request"
     assert "123:abc" not in str(error.value)
-
-
-def test_bot_api_calls_can_go_through_a_relay(tmp_path):
-    urls = []
-
-    def handler(request):
-        urls.append(str(request.url))
-        if request.url.path.endswith("/getFile"):
-            return _get_file_answer()
-        return httpx.Response(200, content=b"OggS")
-
-    _api(handler, api_root="https://relay.example").download("v", tmp_path / "audio")
-    assert urls == [
-        "https://relay.example/bot123:abc/getFile",
-        "https://relay.example/file/bot123:abc/voice/1.oga",
-    ]
 
 
 def test_a_dropped_connection_or_a_gateway_error_is_sent_again():
