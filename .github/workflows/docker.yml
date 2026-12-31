@@ -4,6 +4,7 @@ name: Docker
 #   ghcr.io/abolfazlrwm/sokhan-api  (the FastAPI service; the Celery worker
 #                                    reuses this image with a command override)
 #   ghcr.io/abolfazlrwm/sokhan-web  (the Next.js dashboard, standalone output)
+#   ghcr.io/abolfazlrwm/sokhan-bot  (the Telegram bot, compose profile telegram)
 # `latest` tracks main, version tags get semver tags, every build gets a
 # `sha-<short>` tag for pinning.
 
@@ -17,7 +18,6 @@ on:
       - "benchmarks/**"
       - "training/**"
       - "space/**"
-      - "bot/**"
   workflow_dispatch:
 
 # Least privilege: read-only by default, write scopes only on the job.
@@ -45,6 +45,8 @@ jobs:
             context: ./backend
           - image: sokhan-web
             context: ./web
+          - image: sokhan-bot
+            context: ./bot
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -69,7 +71,7 @@ jobs:
             type=sha,prefix=sha-
 
       # Rebuild the OS-package upgrade layer once per day (see
-      # OS_PACKAGES_REFRESH in both Dockerfiles) instead of restoring it
+      # OS_PACKAGES_REFRESH in the Dockerfiles) instead of restoring it
       # from the GHA cache indefinitely.
       - name: Date stamp for the OS package refresh
         id: refresh

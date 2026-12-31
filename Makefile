@@ -58,6 +58,7 @@ lock: ## re-pin the hash-locked dependency sets (needs uv)
 	$(LOCK) backend/pyproject.toml -o backend/requirements.txt
 	$(LOCK) backend/requirements-test.in --constraint backend/requirements.txt -o backend/requirements-test.txt
 	$(LOCK) deploy/requirements-sync.in -o deploy/requirements-sync.txt
+	$(LOCK) bot/pyproject.toml -o bot/requirements.txt
 	$(LOCK) backend/fuzz/requirements.in -o backend/fuzz/requirements.txt
 	$(LOCK) --index-strategy unsafe-best-match --emit-index-url training/requirements-convert.in -o training/requirements-convert.txt
 
