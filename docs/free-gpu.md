@@ -27,65 +27,55 @@ when you close the tab.
    Persian Common Voice mirror, so no Hugging Face account is needed until
    you want to push the converted model to the Hub in cell 9 (a write token
    then, not a read token).
-3. The pipeline itself was verified without a GPU first
-   (`python training/smoke_test.py`) and a real CPU fine-tune of
-   `whisper-tiny` on 518 mirror clips was executed end to end on 2026-11-15
-   (see `benchmarks/README.md`), so failures are data or quota issues, not
-   script issues.
+3. The pipeline was checked without a GPU first
+   (`python training/smoke_test.py`), and a CPU fine-tune of `whisper-tiny`
+   on 518 mirror clips ran end to end on 2026-11-15 (see
+   `benchmarks/HISTORY.md`); a failure on these platforms is more likely a
+   data or quota problem than a script problem.
 4. First run small (`MAX_HOURS=5`, `MAX_SAMPLES=3000`) to learn the loop and
    timings on the specific GPU you got, then scale up across sessions.
 
-Keep artifacts outside the volatile session disk: download the converted
-CT2 folder (cell 9 zip) or push it to the Hugging Face Hub — the notebook has
-both options.
+Keep artifacts outside the session disk, which is wiped: download the
+converted CT2 folder (cell 9 zip) or push it to the Hugging Face Hub; the
+notebook does both.
 
 ## Colab error: "Failed to assign a backend … restriction in your location"
 
-Colab refuses GPU backends to IPs from sanctioned regions (Iran, Syria, …).
-Nothing is wrong with the notebook — Google blocks the connection before any
-cell runs. Two fixes, in order:
+Colab does not assign GPU backends in some regions, and the error appears
+before any cell runs; nothing is wrong with the notebook. Kaggle has its
+own availability rules and may work where Colab does not. Check each
+platform's terms for your location before relying on it. To run the
+notebook on Kaggle:
 
-1. **Colab + VPN.** Connect a VPN with an exit outside the blocked regions
-   (e.g. Türkiye, UAE, Germany), then open a fresh incognito window, sign in
-   to Google again, and reload the notebook. The bottom-right badge should
-   turn to "Connected (T4 GPU)". If the error persists, the VPN's exit IP is
-   flagged by Google — switch servers and retry. Some VPN exits work for
-   browsing but not for backend assignment, so try more than one.
-2. **Kaggle, usually without a VPN.** Kaggle is normally reachable from Iran
-   and gives 2× T4 or a P100:
-   1. Sign in at [kaggle.com](https://www.kaggle.com) with a Google account.
-   2. Verify a phone number (Settings → Phone verification); GPU + Internet
-      access is disabled until this passes. If the SMS never arrives for your
-      SIM, this lane is closed — fall back to option 1.
-   3. Code → New Notebook → File → **Import Notebook** → paste the GitHub URL
-      `https://github.com/Abolfazlrwm/sokhan/blob/main/training/finetune_fa_colab.ipynb`.
-   4. Right panel: Accelerator → **GPU T4 x2**, Internet → **On**.
-   5. Run the same cells top to bottom. The save cell is guarded against
-      `google.colab` imports, so zip mode falls back to printing the file
-      path on Kaggle; prefer `SAVE_MODE = "hf_hub"` there anyway.
+1. Sign in at [kaggle.com](https://www.kaggle.com).
+2. Verify a phone number (Settings → Phone verification); GPU and Internet
+   access stay disabled until this passes.
+3. Code → New Notebook → File → **Import Notebook** → paste the GitHub URL
+   `https://github.com/Abolfazlrwm/sokhan/blob/main/training/finetune_fa_colab.ipynb`.
+4. Right panel: Accelerator → **GPU T4 x2**, Internet → **On**.
+5. Run the same cells top to bottom. The save cell is guarded against
+   `google.colab` imports, so zip mode falls back to printing the file path
+   on Kaggle; prefer `SAVE_MODE = "hf_hub"` there.
 
 ## Free hosting for the result
 
-- **Weights:** Hugging Face Hub hosts public model repos for free; the
-  notebook's `hf_hub` mode uploads `whisper-small-fa-ct2` directly.
-- **A live demo:** a free Hugging Face Space (2 vCPU) can run Sokhan's API +
-  dashboard container with the `tiny` model on CPU — enough to demo
-  transcription without paying. The conversion recipe in
-  `training/README.md` works unchanged.
-- **Self-hosting:** the existing `deploy/docker-compose.yml` stays the
-  primary path; point `WHISPER_MODEL_SIZE` at your converted model folder.
+- **Weights:** the Hugging Face Hub hosts public model repositories for
+  free; the notebook's `hf_hub` mode uploads `whisper-small-fa-ct2`.
+- **A demo:** since 2026 Hugging Face hosts Gradio and Docker Spaces on CPU
+  only for paid plans. A free account may host two Gradio Spaces on
+  ZeroGPU; `bot/space/` shows one running Sokhan's engine there.
+- **Self-hosting:** `deploy/docker-compose.yml` is the main path; point
+  `WHISPER_MODEL_SIZE` at the converted model folder.
 
-## Honest notes
+## Notes
 
-- Free tiers are best-effort: you can be preempted mid-run. The training
-  script saves a checkpoint every 150 optimizer steps in `--output`, so a
-  killed session loses at most a few minutes; re-run with the same output
-  directory and `--resume` to continue from the last saved checkpoint.
-- No accuracy claim lives in this file. The first CPU-scale fine-tune
-  (2026-11-15, `whisper-tiny`, 45 minutes of data) measured **no WER
-  improvement** — its rows and conclusions live in `benchmarks/README.md`.
-  The GPU-scale run (`whisper-small`, hours of data) is the experiment that
-  can actually move the number; when it finishes, run
-  `python benchmarks/benchmark_wer.py --models <dir-or-repo-id>` on the
-  same Common Voice fixture and add the measured row next to the
-  baseline — measured numbers only, never promised ones.
+- Free tiers are best-effort and a session can be stopped mid-run. The
+  training script saves a checkpoint every 150 optimizer steps in
+  `--output`, so a stopped session loses a few minutes at most; rerun with
+  the same output directory and `--resume` to continue.
+- This file makes no accuracy claim. The first CPU fine-tune (2026-11-15,
+  `whisper-tiny`, 45 minutes of data) measured no WER improvement
+  (`benchmarks/HISTORY.md`). Score a GPU run on the held-out set with
+  `python benchmarks/benchmark_wer.py --manifest
+  benchmarks/data/heldout/manifest.csv --models <dir-or-repo-id>`,
+  restricted to the clips it did not train on (`training/README.md`).

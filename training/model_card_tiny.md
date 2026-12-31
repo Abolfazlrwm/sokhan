@@ -22,8 +22,8 @@ model-index:
           type: automatic-speech-recognition
           name: Automatic Speech Recognition
         dataset:
-          name: Common Voice fa — Sokhan 12-clip fixture (CC-0)
-          type: mozilla-foundation/common_voice_17_0
+          name: Common Voice fa, Sokhan 12-clip fixture (CC-0)
+          type: pymmdrza/Common-Voice-Speech-26.0-Persian-Clean
         metrics:
           - type: wer
             value: 0.95
@@ -37,22 +37,23 @@ model-index:
 
 A LoRA fine-tune of `openai/whisper-tiny` on Persian speech, converted to
 CTranslate2 (`int8`) so it can be served directly by
-[faster-whisper](https://github.com/SYSTRAN/faster-whisper) — the engine
-[Sokhan](https://github.com/Abolfazlrwm/sokhan) ships.
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper), the engine
+[Sokhan](https://github.com/Abolfazlrwm/sokhan) uses.
 
-**Honest summary: this model does NOT beat the untuned baseline.** It exists
-as the reproducible artifact of the project's first real fine-tune run,
-executed on CPU (2 cores, no GPU) on 2026-11-15. See the measured numbers
-below and the notebook + scripts in the Sokhan repo to reproduce or to do
-better on a real GPU. For a Persian fine-tune that DOES beat its weight
-class, see [`whisper-small-fa-sokhan`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan)
-(68.8% WER vs 72.5% untuned small under the same stack).
+**This model does not beat the untuned baseline.** It is the artifact of
+the project's first fine-tune on real data, run on CPU (2 cores, no GPU)
+on 2026-11-15. The measured numbers are below; the notebook and scripts in
+the Sokhan repository reproduce it. The small-model run,
+[`whisper-small-fa-sokhan`](https://huggingface.co/Abol0pati/whisper-small-fa-sokhan),
+scored 68.8% WER against 72.5% for untuned small on the same 12 clips, a
+difference inside the 95% interval (−20.5 to +11.3 points).
 
 ## Training data
 
 - Source: `pymmdrza/Common-Voice-Speech-26.0-Persian-Clean` (CC-0,
-  cv-corpus-26.0), **train split only** — the Sokhan benchmark fixture lives
-  in the test split and was never trained on.
+  cv-corpus-26.0), **train split only**. The 12 fixture clips come from the
+  test split, but Common Voice reuses sentences across splits, so some of
+  their sentences may occur in training.
 - 518 clips, 45.0 minutes of validated Persian speech.
 
 ## Training setup
@@ -79,7 +80,7 @@ initial prompt, and the language-drift guard; per-clip session archived at
 
 v3 figures are per-utterance corpus rates (since 1.7). The v3 stack's VAD +
 drift guard narrow the v1 gap (103.7% -> 100.0%) and cut character errors
-by 4.0 points (40.0% vs 44.0%) — but the LoRA still
+by 4.0 points (40.0% vs 44.0%), but the LoRA still
 does not beat untuned `tiny` on word error rate, and the whole tiny class
 sits far below `small` (72.5%) and `large-v3-turbo` (40.0%) on the same
 fixture. Conclusion stands: at tiny scale (45 minutes of data, 2 epochs) LoRA
