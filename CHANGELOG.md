@@ -29,6 +29,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
   5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
 
+### Fixed
+
+- The Telegram bot's welcome text no longer promises a summary next to
+  every transcript; summaries are off unless the server enables them.
+
 ## [1.17.0] - 2026-12-31
 
 The README's accuracy figures now come from 500 held-out Common Voice
