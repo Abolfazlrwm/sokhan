@@ -108,7 +108,7 @@ def check_transcription(token: str, attempts: int = 8) -> None:
             if attempt == attempts:
                 raise
             time.sleep(45)
-    print(f"reference:  {reference}\ntranscript: {text}")
+    annotate("notice", f"endpoint check: reference «{reference}», transcript «{text}»")
     if not any("\u0600" <= char <= "\u06ff" for char in text):
         raise SystemExit("the endpoint returned no Persian text")
 
@@ -137,9 +137,10 @@ def register_webhook(bot_token: str) -> None:
     )
     telegram(bot_token, "setMyCommands", commands=[{"command": "start", "description": "راهنما"}])
     info = telegram(bot_token, "getWebhookInfo")
-    print(
+    annotate(
+        "notice",
         f"webhook: {info.get('url')} (pending updates: {info.get('pending_update_count')}, "
-        f"last error: {info.get('last_error_message') or 'none'})"
+        f"last error: {info.get('last_error_message') or 'none'})",
     )
 
 
