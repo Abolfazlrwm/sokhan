@@ -285,6 +285,10 @@ endpoint, which cuts the product's pause-cut windows on the CPU, decodes
 all of them in one `@spaces.GPU` call with `FasterWhisperTranscriber`, and
 merges and post-processes them as step 3 does. The bot calls `/transcribe`
 through the public address with the owner's token, so ZeroGPU counts the
-GPU time against that account. Nothing is stored. The *Bot Space* workflow
-uploads the app with `backend/sokhan`, checks the endpoint on a fixture
-clip and registers the webhook.
+GPU time against that account. Nothing is stored. Hugging Face does not
+let a Space connect to api.telegram.org, so the worker's Bot API calls go
+through a relay on Vercel, two rewrites limited to this bot with caching
+off ([ADR 0011](adr/0011-bot-api-relay.md)). The *Bot Space* workflow
+deploys the relay, uploads the app with `backend/sokhan`, checks the
+endpoint on a fixture clip, registers the webhook and waits until the
+Space reaches the Bot API.

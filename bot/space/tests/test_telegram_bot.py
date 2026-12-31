@@ -156,8 +156,17 @@ def test_the_webhook_secret_follows_the_token():
     assert len(first) == 64
 
 
-def _api(handler):
-    return telegram_bot.BotApi("123:abc", httpx.Client(transport=httpx.MockTransport(handler)))
+def _api(handler, **options):
+    return telegram_bot.BotApi(
+        "123:abc",
+        httpx.Client(transport=httpx.MockTransport(handler)),
+        retry_delay_seconds=0,
+        **options,
+    )
+
+
+def _get_file_answer():
+    return httpx.Response(200, json={"ok": True, "result": {"file_path": "voice/1.oga"}})
 
 
 def test_bot_api_calls_and_downloads(tmp_path):
@@ -192,3 +201,90 @@ def test_bot_api_errors_name_the_method_not_the_url():
         api.call("sendMessage", chat_id=1, text="x")
     assert str(error.value) == "sendMessage: Bad Request"
     assert "123:abc" not in str(error.value)
+
+
+def test_bot_api_calls_can_go_through_a_relay(tmp_path):
+    urls = []
+
+    def handler(request):
+        urls.append(str(request.url))
+        if request.url.path.endswith("/getFile"):
+            return _get_file_answer()
+        return httpx.Response(200, content=b"OggS")
+
+    _api(handler, api_root="https://relay.example").download("v", tmp_path / "audio")
+    assert urls == [
+        "https://relay.example/bot123:abc/getFile",
+        "https://relay.example/file/bot123:abc/voice/1.oga",
+    ]
+
+
+def test_a_dropped_connection_or_a_gateway_error_is_sent_again():
+    answers = iter(
+        [
+            httpx.ConnectError("Connection reset by peer"),
+            httpx.Response(502, text="Bad Gateway"),
+            httpx.Response(200, json={"ok": True, "result": {"username": "sokhan_repo_bot"}}),
+        ]
+    )
+
+    def handler(request):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert _api(handler).call("getMe") == {"username": "sokhan_repo_bot"}
+
+
+def test_the_bot_api_gives_up_after_the_last_attempt():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        raise httpx.ReadError("Connection reset by peer")
+
+    with pytest.raises(httpx.ReadError):
+        _api(handler).call("getMe")
+    assert len(requests) == telegram_bot.ATTEMPTS
+
+
+def test_a_refusal_from_telegram_is_not_sent_again():
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(401, json={"ok": False, "description": "Unauthorized"})
+
+    with pytest.raises(telegram_bot.BotApiError, match="getMe: Unauthorized"):
+        _api(handler).call("getMe")
+    assert len(requests) == 1
+
+
+def test_an_answer_that_is_not_json_is_a_bot_api_error():
+    api = _api(lambda request: httpx.Response(404, text="The page could not be found"))
+    with pytest.raises(telegram_bot.BotApiError) as error:
+        api.call("getMe")
+    assert str(error.value) == "getMe: HTTP 404, not JSON"
+
+
+class _CutOff(httpx.SyncByteStream):
+    def __iter__(self):
+        yield b"Og"
+        raise httpx.ReadError("Connection reset by peer")
+
+
+def test_a_download_cut_off_midway_starts_over(tmp_path):
+    downloads = []
+
+    def handler(request):
+        if request.url.path.endswith("/getFile"):
+            return _get_file_answer()
+        downloads.append(request)
+        if len(downloads) == 1:
+            return httpx.Response(200, stream=_CutOff())
+        return httpx.Response(200, content=b"OggS")
+
+    _api(handler).download("v", tmp_path / "audio")
+    assert len(downloads) == 2
+    assert (tmp_path / "audio").read_bytes() == b"OggS"

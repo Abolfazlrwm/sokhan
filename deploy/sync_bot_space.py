@@ -6,13 +6,18 @@ engine code, so the upload bundles backend/sokhan and the two shared bot
 modules next to the app. In order:
 
 1. create the Space on ZeroGPU hardware if it does not exist;
-2. store the Space's HF token and, when set, TELEGRAM_BOT_TOKEN as secrets;
-3. upload the bundle (a new commit rebuilds the Space);
-4. wait until the Space runs and transcribe a fixture clip through
+2. with a bot token and VERCEL_TOKEN, deploy the relay the Space reaches the
+   Bot API through (telegram_relay.py) and store its address as the Space's
+   TELEGRAM_API_ROOT variable;
+3. store the Space's HF token and, when set, TELEGRAM_BOT_TOKEN as secrets;
+4. upload the bundle (a new commit rebuilds the Space);
+5. wait until the Space runs and transcribe a fixture clip through
    /transcribe, failing if nothing Persian comes back;
-5. with a bot token, register the Space's /telegram route as the webhook.
+6. with a bot token, register the Space's /telegram route as the webhook
+   and wait until the Space's page links the bot, which it does once the
+   Space has reached the Bot API.
 
-    HF_TOKEN=... [TELEGRAM_BOT_TOKEN=...] python deploy/sync_bot_space.py
+    HF_TOKEN=... [TELEGRAM_BOT_TOKEN=... VERCEL_TOKEN=...] python deploy/sync_bot_space.py
 
 BOT_SPACE_HF_TOKEN, when set, is the token stored in the Space for its
 calls to its own endpoint; a read-only token is enough. Otherwise HF_TOKEN
@@ -23,15 +28,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 from huggingface_hub import HfApi
+from telegram_relay import deploy_relay
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "bot"), str(ROOT / "bot" / "space")]
@@ -53,6 +61,9 @@ BOT_MODULES = ("__init__.py", "split.py", "texts.py")
 FIXTURE_MANIFEST = ROOT / "benchmarks" / "data" / "manifest.csv"
 FAILED_STAGES = {"BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR", "NO_APP_FILE"}
 IDLE_STAGES = {"SLEEPING", "PAUSED", "STOPPED"}
+# The runner's connection to Telegram is sometimes reset; every call made
+# here can safely be sent again.
+TELEGRAM_ATTEMPTS = 3
 
 
 def annotate(level: str, message: str) -> None:
@@ -113,14 +124,30 @@ def check_transcription(token: str, attempts: int = 8) -> None:
         raise SystemExit("the endpoint returned no Persian text")
 
 
-def telegram(token: str, method: str, **params: object) -> Any:
+def telegram(token: str, method: str, retry_delay_seconds: float = 15, **params: object) -> Any:
     request = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/{method}",
         data=json.dumps(params).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        body = json.loads(response.read().decode("utf-8"))
+    for attempt in range(1, TELEGRAM_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as error:
+            if error.code < 500:
+                # A refusal: Telegram sends its reason in a JSON body.
+                body = json.loads(error.read().decode("utf-8"))
+                break
+            failure = f"HTTP {error.code}"
+        except OSError as error:  # URLError, a reset connection, a timeout
+            failure = str(error)
+        annotate("warning", f"{method}, attempt {attempt}: {failure}")
+        if attempt < TELEGRAM_ATTEMPTS:
+            time.sleep(retry_delay_seconds * attempt)
+    else:
+        raise SystemExit(f"Telegram did not answer {method}: {failure}")
     if not body.get("ok"):
         raise SystemExit(f"Telegram refused {method}: {body.get('description')}")
     return body["result"]
@@ -144,12 +171,35 @@ def register_webhook(bot_token: str) -> None:
     )
 
 
+def check_bot_link(timeout_seconds: int = 300, poll_seconds: float = 30) -> None:
+    """Wait until the Space's page links the bot: the Space has had an answer to getMe."""
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            with urllib.request.urlopen(f"{SPACE_HOST}/", timeout=30) as response:
+                page = response.read().decode("utf-8")
+        except OSError:
+            page = ""
+        link = re.search(r'href="https://t\.me/(\w+)"', page)
+        if link:
+            annotate("notice", f"the Space reaches the Bot API: its page links @{link.group(1)}")
+            return
+        if time.monotonic() >= deadline:
+            raise SystemExit(
+                f"the Space did not reach the Bot API within {timeout_seconds} s, so the bot "
+                "cannot fetch files or send transcripts. Hugging Face blocks api.telegram.org; "
+                "the relay needs the VERCEL_TOKEN secret (docs/adr/0011-bot-api-relay.md)."
+            )
+        time.sleep(poll_seconds)
+
+
 def main() -> int:
     token = os.environ.get("HF_TOKEN", "")
     if not token:
         print("HF_TOKEN is not set.", file=sys.stderr)
         return 1
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    vercel_token = os.environ.get("VERCEL_TOKEN", "")
     api = HfApi(token=token)
 
     api.create_repo(
@@ -157,6 +207,12 @@ def main() -> int:
     )
     if api.get_space_runtime(SPACE_ID).requested_hardware != HARDWARE:
         api.request_space_hardware(SPACE_ID, HARDWARE)
+    if bot_token and vercel_token:
+        relay = deploy_relay(vercel_token, bot_token)
+        api.add_space_variable(SPACE_ID, "TELEGRAM_API_ROOT", relay)
+        annotate("notice", f"Bot API relay: {relay}")
+    elif bot_token:
+        print("VERCEL_TOKEN is not set: the relay is left as it is.")
     api.add_space_secret(SPACE_ID, "HF_TOKEN", os.environ.get("BOT_SPACE_HF_TOKEN") or token)
     if bot_token:
         api.add_space_secret(SPACE_ID, "TELEGRAM_BOT_TOKEN", bot_token)
@@ -181,6 +237,7 @@ def main() -> int:
     check_transcription(token)
     if bot_token:
         register_webhook(bot_token)
+        check_bot_link()
     return 0
 
 
