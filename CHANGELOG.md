@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-31
+
+The README's accuracy figures now come from 500 held-out Common Voice
+clips whose speakers and sentences are absent from the default engine's
+published training data, measured in CI with 95% intervals, together with
+CPU speed and memory. Recordings of finished jobs are now deleted after 7
+days by default; read the upgrade note under Changed before updating. No
+database migration.
+
 ### Added
 
 - A held-out benchmark set of 500 Common Voice 26.0 test clips whose
