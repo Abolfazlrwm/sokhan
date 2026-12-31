@@ -19,7 +19,7 @@ Set at least:
 | `SOKHAN_CORS_ORIGINS` | your public dashboard origin, only if the API is served on its own host |
 | `WEBHOOK_SIGNING_SECRET` | sign job-completion webhooks |
 | `ADMIN_API_KEY` | enables the plan-grant admin API (leave empty to disable it) |
-| `BOT_API_SECRET` / `TELEGRAM_BOT_TOKEN` | only for the Telegram bot |
+| `BOT_API_SECRET` / `TELEGRAM_BOT_TOKEN` | only for the Telegram bot ([§9](#9-telegram-bot)) |
 | `DEVICE_COOKIE_SECRET` | optional; otherwise a key is generated in the data volume |
 | `WEB_BASE_URL` | the public dashboard origin; emailed links point at it |
 | `SMTP_HOST` … `MAIL_FROM` | optional; enables password reset and email verification ([§7](#7-email-password-reset-and-verification)) |
@@ -203,5 +203,26 @@ Inside the api container (`docker compose ... run --rm api sokhan <command>`):
 | `sokhan purge-audio [--dry-run]` | apply `AUDIO_RETENTION_DAYS` now |
 | `sokhan recover-jobs` | re-enqueue queued and stalled jobs (after losing Redis) |
 | `sokhan send-test-email ADDRESS` | send one message with the configured email settings |
+
+## 9. Telegram bot
+
+The bot transcribes voice messages, audio and video files sent to it, on
+the account of the Telegram user who sent them (created on first use, with
+the free plan's limits).
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its
+   token.
+2. In `deploy/.env`, set `TELEGRAM_BOT_TOKEN` and a long random
+   `BOT_API_SECRET` (`openssl rand -hex 32`). The API refuses Telegram
+   logins without the secret.
+3. Start the stack with the bot's profile:
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile telegram up -d
+```
+
+The bot polls Telegram, so it needs outbound HTTPS but no public address or
+webhook. Each user's API token is kept in the `bot-data` volume; without it
+the bot signs the user in again on the next message, on the same account.
 
 See [troubleshooting.md](troubleshooting.md) when something does not work.

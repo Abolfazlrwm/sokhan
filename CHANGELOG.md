@@ -7,6 +7,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Added
 
+- The Telegram bot ships as an image (`ghcr.io/abolfazlrwm/sokhan-bot`)
+  and runs with the rest of the stack under the compose profile
+  `telegram`: `docker compose -f deploy/docker-compose.yml --profile
+  telegram up -d` ([deployment guide](docs/deployment.md#9-telegram-bot)).
+- `benchmarks/conditions.py` and the *Conditions benchmark* workflow run the
+  product's transcription steps on the held-out clips as separate files,
+  joined into 10-minute recordings, and mixed with babble at 20, 10, 5 and
+  0 dB, and pair each condition with the clean run. A stand-in for the
+  consented recordings #61 asks for.
+
+## [1.17.0] - 2026-12-31
+
+The README's accuracy figures now come from 500 held-out Common Voice
+clips whose speakers and sentences are absent from the default engine's
+published training data, measured in CI with 95% intervals, together with
+CPU speed and memory. Recordings of finished jobs are now deleted after 7
+days by default; read the upgrade note under Changed before updating. No
+database migration.
+
+### Added
+
 - A held-out benchmark set of 500 Common Voice 26.0 test clips whose
   speakers and sentences are absent from the default engine's published
   training data, one clip per speaker, chosen by fixed rules
@@ -18,11 +39,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - `benchmarks/speed.py` and the *Speed benchmark* workflow measure seconds of
   processing per minute of audio and peak memory on CPU for the default
   engine and `small`, through the same steps as the OpenAI-compatible route.
-- `benchmarks/conditions.py` and the *Conditions benchmark* workflow run the
-  product's transcription steps on the held-out clips as separate files,
-  joined into 10-minute recordings, and mixed with babble at 20, 10, 5 and
-  0 dB, and pair each condition with the clean run. A stand-in for the
-  consented recordings #61 asks for.
+- `CONTRIBUTING.md` states the terms contributions are accepted on: the
+  PolyForm Noncommercial license, plus a license to the maintainer that
+  lets the separate commercial license cover contributed code.
 
 ### Changed
 
