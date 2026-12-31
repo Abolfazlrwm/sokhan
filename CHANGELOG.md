@@ -28,6 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   (default engine, 500 held-out clips): decoding the clips joined into
   long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
   5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
+- The training docs and model cards point at `benchmarks/HISTORY.md` for the
+  old fixture rows, warn that the training mirror contains most held-out
+  sentences, score new fine-tunes on the held-out set, and drop the
+  predictions nothing measured. `docs/free-gpu.md` no longer says a free
+  Space can run the API on CPU, and no longer suggests a VPN to get around
+  Colab's regional restriction.
 
 ### Fixed
 
