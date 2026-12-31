@@ -229,9 +229,13 @@ Without a server, [`bot/space/`](../bot/space/README.md) runs a reduced bot
 on a free Hugging Face ZeroGPU Space: the same engine on a GPU slot, files
 of up to five minutes, no accounts, history or stored audio. The *Bot
 Space* workflow publishes it and, once the repository has a
-`TELEGRAM_BOT_TOKEN` secret, registers its webhook with Telegram. Telegram
-refuses polling while a webhook is set, so before moving the same bot to a
-server, remove the Space's webhook:
+`TELEGRAM_BOT_TOKEN` secret, registers its webhook with Telegram. Hugging
+Face does not let a Space connect to api.telegram.org, so the workflow also
+needs a `VERCEL_TOKEN` secret (a token from a free Vercel account) to
+deploy the relay the Space reaches the Bot API through
+([ADR 0011](adr/0011-bot-api-relay.md)). Telegram refuses polling while a
+webhook is set, so before moving the same bot to a server, remove the
+Space's webhook:
 `curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/deleteWebhook"`.
 
 See [troubleshooting.md](troubleshooting.md) when something does not work.

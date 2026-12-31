@@ -47,3 +47,7 @@ no accounts, plans or history, files of up to five minutes, and nothing
 stored. It uses the engine code from `backend/sokhan` and this package's
 `split.py` and `texts.py`. The *Bot Space* workflow publishes it and, once
 the repository has a `TELEGRAM_BOT_TOKEN` secret, registers its webhook.
+Hugging Face does not let Spaces connect to api.telegram.org, so the
+Space's Bot API calls go through a relay on Vercel, which the workflow
+deploys when the repository also has a `VERCEL_TOKEN` secret
+([ADR 0011](../docs/adr/0011-bot-api-relay.md)).

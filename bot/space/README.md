@@ -41,6 +41,11 @@ with the product's engine (beam 5, VAD, language-drift retry), and the
 result is merged and post-processed as in the API. Nothing is stored: no
 account, no database, no copy of the audio or the text.
 
+Hugging Face does not let a Space connect to api.telegram.org, so the
+download and the reply go through a relay on Vercel: two rewrites that
+forward this bot's requests only and cache nothing
+([ADR 0011](https://github.com/Abolfazlrwm/sokhan/blob/main/docs/adr/0011-bot-api-relay.md)).
+
 ## Limits
 
 - Five minutes per file, and 20 MB, the most the Bot API lets a bot
@@ -58,8 +63,10 @@ account, no database, no copy of the audio or the text.
 
 The code is in [`bot/space/`](https://github.com/Abolfazlrwm/sokhan/tree/main/bot/space).
 The [Bot Space workflow](https://github.com/Abolfazlrwm/sokhan/blob/main/.github/workflows/bot-space.yml)
-uploads it with the engine code from `backend/sokhan`, checks that the
-endpoint transcribes a test clip and registers the webhook with Telegram.
+deploys the relay, uploads the app with the engine code from
+`backend/sokhan`, checks that the endpoint transcribes a test clip,
+registers the webhook with Telegram and checks that the Space reaches the
+Bot API.
 
 ## Model and license
 
