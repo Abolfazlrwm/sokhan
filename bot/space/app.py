@@ -12,8 +12,6 @@ windows, merging and post-processing run on the Space's CPU as in the API
   signed-in caller's.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
-Variable: TELEGRAM_API_ROOT, the relay for Bot API calls, which Hugging Face
-does not let a Space make to api.telegram.org itself.
 The published accuracy was measured on CPU with int8 weights; here the same
 int8 weights run with float16 compute, which has not been measured.
 """
@@ -101,7 +99,6 @@ def transcribe_for_bot(path: Path) -> str:
 
 
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_API_ROOT = os.environ.get("TELEGRAM_API_ROOT", "").rstrip("/") or telegram_bot.API_ROOT
 bot = None
 bot_username = ""
 
@@ -126,7 +123,7 @@ def find_bot_username(api: telegram_bot.BotApi) -> None:
 
 
 if BOT_TOKEN:
-    bot_api = telegram_bot.BotApi(BOT_TOKEN, api_root=TELEGRAM_API_ROOT)
+    bot_api = telegram_bot.BotApi(BOT_TOKEN)
     bot = telegram_bot.Bot(bot_api, transcribe_for_bot, MAX_SECONDS)
     bot.start()
     threading.Thread(target=find_bot_username, args=(bot_api,), daemon=True).start()

@@ -4,9 +4,8 @@ name: Bot Space
 # uploads it with the engine code, waits until it runs, checks that its
 # /transcribe endpoint returns Persian text for a fixture clip and, when the
 # TELEGRAM_BOT_TOKEN secret exists, registers the webhook and checks that the
-# Space reaches the Bot API. With VERCEL_TOKEN it first deploys the relay the
-# Space needs for that (deploy/telegram_relay.py). Runs when the Space or the
-# engine code it bundles changes on main, and on demand.
+# Space reaches the Bot API. Runs when the Space or the engine code it
+# bundles changes on main, and on demand.
 on:
   push:
     branches: [main]
@@ -17,7 +16,6 @@ on:
       - backend/sokhan/config.py
       - backend/sokhan/core/**
       - deploy/sync_bot_space.py
-      - deploy/telegram_relay.py
       - deploy/requirements-sync.txt
       - .github/workflows/bot-space.yml
   workflow_dispatch:
@@ -49,6 +47,5 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           BOT_SPACE_HF_TOKEN: ${{ secrets.BOT_SPACE_HF_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GITHUB_SHA: ${{ github.sha }}
         run: python deploy/sync_bot_space.py

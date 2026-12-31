@@ -5,10 +5,6 @@ refusals, "received") go back in the webhook response itself; a file is
 queued for one worker thread, which downloads it to a temporary directory,
 transcribes it, replies and deletes it. Nothing is kept: no database, no
 account, no copy of the audio or the text.
-
-Hugging Face does not let Spaces connect to api.telegram.org, so on the
-Space the worker's Bot API calls go to a relay that forwards them
-(deploy/telegram_relay.py); `api_root` names it.
 """
 
 from __future__ import annotations
@@ -32,10 +28,9 @@ from sokhan_bot.texts import fa_digits
 logger = logging.getLogger(__name__)
 
 API_ROOT = "https://api.telegram.org"
-# A request is sent again after a dropped connection or a gateway error from
-# the relay, never after Telegram's own refusal. A message whose answer was
-# lost may then arrive twice, which is better than a transcript that never
-# arrives.
+# A request is sent again after a dropped connection or a 502, 503 or 504,
+# never after Telegram's own refusal. A message whose answer was lost may
+# then arrive twice, which is better than a transcript that never arrives.
 ATTEMPTS = 3
 GATEWAY_ERRORS = frozenset({502, 503, 504})
 # The Bot API lets a bot download files up to 20 MB.
@@ -123,14 +118,10 @@ class BotApi:
     """The Bot API methods the worker needs. Errors never carry a URL, which holds the token."""
 
     def __init__(
-        self,
-        token: str,
-        http: httpx.Client | None = None,
-        api_root: str = API_ROOT,
-        retry_delay_seconds: float = 2.0,
+        self, token: str, http: httpx.Client | None = None, retry_delay_seconds: float = 2.0
     ) -> None:
-        self._base = f"{api_root}/bot{token}"
-        self._files = f"{api_root}/file/bot{token}"
+        self._base = f"{API_ROOT}/bot{token}"
+        self._files = f"{API_ROOT}/file/bot{token}"
         self._http = http or httpx.Client(timeout=60)
         self._retry_delay = retry_delay_seconds
 
