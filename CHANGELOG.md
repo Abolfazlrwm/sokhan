@@ -18,6 +18,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   connection, and a refusal shows Telegram's reason instead of the bare
   HTTP status.
 
+### Security
+
+- The benchmark extras require pyarrow 26.0.1, the first release without
+  the Brotli decoder advisory GHSA-9v8h-qqgm-4m35. `SECURITY.md` lists how
+  the bot image and the bot Space pin their dependencies, and
+  `bot/space/osv-scanner.toml` records why the Space's torch 2.10.0 stays
+  despite two advisories in code it does not use.
+
 ## [1.18.0] - 2026-12-31
 
 The Telegram bot runs without a server: [@sokhan_repo_bot](https://t.me/sokhan_repo_bot)

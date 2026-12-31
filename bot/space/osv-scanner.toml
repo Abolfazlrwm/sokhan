@@ -1,0 +1,13 @@
+# OSV-Scanner, and with it the Scorecard Vulnerabilities check, reads this
+# file for requirements.txt in this directory. torch is held at 2.10.0, the
+# last release with the CUDA 12 libraries CTranslate2 4.9 needs
+# (docs/adr/0010-telegram-bot-on-zerogpu.md); the Space imports it only to
+# load those libraries.
+
+[[IgnoredVulns]]
+id = "GHSA-rrmf-rvhw-rf47"
+reason = "Memory corruption in torch.jit.script; the Space never scripts a model."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-139"
+reason = "Deserialization in the pt2 loading handler; the Space loads no pt2 files, only CTranslate2 weights."
