@@ -1,6 +1,7 @@
 """Audio retention, data export, account deletion and the operator CLI."""
 
 import json
+import threading
 from datetime import timedelta
 from pathlib import Path
 
@@ -40,10 +41,33 @@ def retention(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_retention_is_off_by_default(app, seeded_user, wav_factory):
+def test_audio_is_kept_for_seven_days_by_default(app, seeded_user, wav_factory):
+    expired = _stored_job(seeded_user["id"], wav_factory, age_days=8, job_id="expired")
+    recent = _stored_job(seeded_user["id"], wav_factory, age_days=6, job_id="recent")
+    assert purge_expired_audio() == 1
+    assert not expired.exists() and recent.exists()
+
+
+def test_zero_keeps_audio_until_the_job_is_deleted(app, seeded_user, wav_factory, monkeypatch):
+    monkeypatch.setenv("AUDIO_RETENTION_DAYS", "0")
+    get_settings.cache_clear()
     path = _stored_job(seeded_user["id"], wav_factory, age_days=400)
     assert purge_expired_audio() == 0
     assert path.exists()
+
+
+def test_inline_jobs_purge_expired_audio(app, seeded_user, wav_factory, monkeypatch):
+    from sokhan.worker import tasks
+
+    expired = _stored_job(seeded_user["id"], wav_factory, age_days=8)
+    processed = []
+    monkeypatch.setattr(tasks, "process_job", processed.append)
+    tasks.enqueue_job("next-job")
+    for thread in threading.enumerate():
+        if thread.name == "sokhan-job-next-job":
+            thread.join(5)
+    assert processed == ["next-job"]
+    assert not expired.exists()
 
 
 def test_expired_audio_is_removed_and_transcript_kept(

@@ -34,6 +34,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - The dashboard's title, description and landing text no longer claim
   accuracy or speed that nothing measures, and no longer promise a summary,
   which is off by default.
+- Recordings of finished jobs are deleted after 7 days by default
+  (`AUDIO_RETENTION_DAYS=7`); transcripts stay. Until now they were kept
+  until the job was deleted. **Upgrading:** an `.env` that already sets
+  `AUDIO_RETENTION_DAYS` keeps its value; without it, the first purge after
+  the upgrade removes the audio of every finished job older than 7 days.
+  Set `AUDIO_RETENTION_DAYS=0` to keep recordings as before.
 
 ### Fixed
 
@@ -49,6 +55,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   engine collected every segment of a chunk before reporting any progress,
   so a recording shorter than one 30-second window sat at 0% until it was
   done.
+- With `CELERY_ENABLED=false` the audio retention purge ran only when the
+  API started; it now also runs after every job, as with the Celery worker.
 
 ## [1.16.0] - 2026-12-15
 
