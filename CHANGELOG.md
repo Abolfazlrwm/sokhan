@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- The held-out benchmark scores TinyASR's Persian packs (`fa`, and `en-fa`
+  for English with Persian), int4 Zipformer models of 34.2 and 28.7 MiB
+  under Apache-2.0, next to the Whisper engines; the workflow builds
+  TinyASR's library from source. In the first run the `fa` pack scored WER
+  10.87% (95% interval 9.41 to 12.35), 2.95 points below the default
+  engine in the same run (-4.21 to -1.66). Its training data is not fully
+  published, so overlap with these clips cannot be checked
+  ([benchmarks](benchmarks/README.md#tinyasr)).
+
+### Changed
+
+- `benchmarks/README.md` reports the held-out run of 2026-12-31, where the
+  default engine scored 13.83% (12.06 to 15.60). On an AMD runner, 46 of
+  its 500 transcripts differed from the Intel runner's of the day before
+  despite the pinned CTranslate2 kernels; the README now says so.
+
 ### Fixed
 
 - The bot Space sends a Bot API request again after a dropped connection

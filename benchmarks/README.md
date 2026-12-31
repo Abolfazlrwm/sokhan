@@ -17,24 +17,51 @@ Measurements made before the held-out set, most of them local runs, are in
 ## Held-out Common Voice set
 
 Results of the [Held-out benchmark](../.github/workflows/benchmark-heldout.yml)
-workflow on `main` at `d252260`
-([run 52832979658](https://github.com/Abolfazlrwm/sokhan/actions/runs/52832979658),
-2026-12-30): 500 clips, 2,499.78 seconds of audio, 3,421 reference words.
+workflow on #186 at `c5a7cf0`
+([run 52965266447](https://github.com/Abolfazlrwm/sokhan/actions/runs/52965266447),
+2026-12-31): 500 clips, 2,499.78 seconds of audio, 3,421 reference words.
 Lower is better; the intervals are 95% bootstrap intervals over clips.
 
 | Engine | WER | 95% interval | CER | Clips without a word error |
 | --- | ---: | ---: | ---: | ---: |
-| Default: `Abol0pati/whisper-large-v3-turbo-persian-ct2` at `88ba02d3` | 13.97% | 12.21–15.77 | 3.85% | 279 |
-| `large-v3-turbo` | 35.40% | 32.63–38.44 | 12.53% | 103 |
-| `medium` | 45.57% | 43.07–48.20 | 15.03% | 59 |
-| `small` | 71.44% | 68.65–74.12 | 25.14% | 8 |
+| Default: `Abol0pati/whisper-large-v3-turbo-persian-ct2` at `88ba02d3` | 13.83% | 12.06–15.60 | 3.83% | 281 |
+| TinyASR `fa` at `0b8ad96` | 10.87% | 9.41–12.35 | 2.58% | 317 |
+| TinyASR `en-fa` at `0b8ad96` | 13.77% | 12.05–15.40 | 3.65% | 280 |
+| `large-v3-turbo` | 35.31% | 32.58–38.37 | 12.53% | 103 |
+| `medium` | 45.60% | 43.08–48.23 | 15.09% | 59 |
+| `small` | 71.44% | 68.73–74.11 | 25.12% | 8 |
 
 Paired on the same clips, each engine's WER minus the default engine's:
-`large-v3-turbo` +21.43 points (19.21 to 23.87), `medium` +31.60 (29.35 to
-33.79), `small` +57.47 (54.79 to 59.92). Per-clip transcripts and provenance
-are in [results/heldout/2026-12-30.json](results/heldout/2026-12-30.json).
+TinyASR `fa` -2.95 points (-4.21 to -1.66), TinyASR `en-fa` -0.06 (-1.59 to
+1.47), `large-v3-turbo` +21.48 (19.27 to 23.91), `medium` +31.77 (29.52 to
+33.99), `small` +57.61 (54.91 to 60.06). Per-clip transcripts and provenance
+are in [results/heldout/2026-12-31.json](results/heldout/2026-12-31.json);
+the previous run, on `main` at `d252260`
+([run 52832979658](https://github.com/Abolfazlrwm/sokhan/actions/runs/52832979658),
+2026-12-30), is in [results/heldout/2026-12-30.json](results/heldout/2026-12-30.json).
 OpenAI does not publish the training data of the multilingual models, so
 they may have seen these clips.
+
+### TinyASR
+
+[TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0) ships int4
+Zipformer language packs with a Rust library: `fa` for Persian
+(35,815,690 bytes gzipped) and `en-fa` for English with Persian
+(30,111,631 bytes). The workflow builds the library from
+`dkaraush/tinyasr` at `c2e03f2`, downloads the packs from
+[`TelegramMessenger/TinyASR`](https://huggingface.co/TelegramMessenger/TinyASR)
+at `0b8ad96`, and decodes the same 16 kHz audio the Whisper engines get,
+with the library's own defaults for a recorded file: beam 4 and its
+built-in Silero VAD. Each run records the library commit, its API version,
+rustc and the SHA-256 of both downloaded files. Both packs decoded the
+2,499.78 seconds of audio in 80.40 and 83.99 seconds of wall time.
+
+TinyASR's card says its models were trained primarily on YODAS v3 and does
+not list the rest of their training data, so whether they saw these Common
+Voice clips cannot be checked; rule 2 below already drops sentences found
+in the Persian part of YODAS2. In this run `fa` decoded on an AMD EPYC 9V74
+(AVX-512 VNNI) and `en-fa` on an AMD EPYC 7763 (AVX2); whether TinyASR's
+transcripts change with the CPU has not been checked yet.
 
 ### How the set is built
 
@@ -80,12 +107,23 @@ transcripts with the same code, weights and decoding packages as the week
 before ([before](https://github.com/Abolfazlrwm/sokhan/actions/runs/50783065446),
 [after](https://github.com/Abolfazlrwm/sokhan/actions/runs/52287492714)),
 most likely because the runner had a different CPU. Both benchmark workflows
-now set `CT2_USE_MKL=0` and `CT2_FORCE_CPU_ISA=AVX2`. In the run above and an
-earlier full run on #148
+now set `CT2_USE_MKL=0` and `CT2_FORCE_CPU_ISA=AVX2`. In the 2026-12-30 run
+on `main` and an earlier full run on #148
 ([run 52813841584](https://github.com/Abolfazlrwm/sokhan/actions/runs/52813841584))
 every engine ran on two different CPU models, three of them across AMD and
 Intel. The default engine produced the same 500 transcripts in both; for the
 others, up to 5 transcripts differed and the word-error totals by at most 1.
+
+The pinned kernels do not make the results identical everywhere. In the
+2026-12-31 run above, with the same code paths, packages and settings as
+on 2026-12-30, the default engine ran on an AMD EPYC 7763 instead of an
+Intel Xeon Platinum 8370C: 46 of its 500 transcripts differed, and its WER
+was 13.83% instead of 13.97%. For the other Whisper engines 494 to 499
+transcripts were the same, including `small`, which ran on the same CPU
+model both times. The cause has not been isolated; one candidate is Silero
+VAD, whose ONNX Runtime kernels are chosen per CPU and are not pinned. A
+difference of this size moves the default engine's WER by tenths of a
+point, well inside its interval.
 
 The weekly run fails if an engine's WER rises more than one point above
 [results/heldout/baseline.json](results/heldout/baseline.json), and if the
@@ -100,6 +138,13 @@ The fetch step downloads the test split, about 376 MB:
     python benchmarks/heldout.py fetch
     python benchmarks/benchmark_wer.py --manifest benchmarks/data/heldout/manifest.csv \
         --models small --output /tmp/heldout-small.json
+
+A TinyASR pack needs the library built with its C API, as in the
+workflow's build step, and `TINYASR_LIBRARY` pointing at it:
+
+    TINYASR_LIBRARY=/path/to/libtinyasr.so python benchmarks/benchmark_wer.py \
+        --manifest benchmarks/data/heldout/manifest.csv \
+        --models tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
 
 ## Speed and memory on CPU
 
