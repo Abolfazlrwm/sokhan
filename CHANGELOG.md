@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   predictions nothing measured. `docs/free-gpu.md` no longer says a free
   Space can run the API on CPU, and no longer suggests a VPN to get around
   Colab's regional restriction.
+- ADR 0010 records why the Telegram bot runs reduced on a ZeroGPU Space
+  until there is a server, and what that costs.
 
 ### Fixed
 
