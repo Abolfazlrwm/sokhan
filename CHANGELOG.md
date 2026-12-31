@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   (default engine, 500 held-out clips): decoding the clips joined into
   long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
   5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
+- `docs/architecture.md` describes the orthography polish after the
+  punctuation pass, the 7-day audio retention and the ZeroGPU bot.
 
 ### Fixed
 
