@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   (default engine, 500 held-out clips): decoding the clips joined into
   long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
   5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
+- `docs/ROADMAP.md` lists only open work, each item with how it will be
+  measured; shipped phases are in this changelog. The old page still
+  described the MIT license and the 37-clip fixture as the evaluation rule.
+- `docs/architecture.md` describes the orthography polish after the
+  punctuation pass, the 7-day audio retention and the ZeroGPU bot.
 - The training docs and model cards point at `benchmarks/HISTORY.md` for the
   old fixture rows, warn that the training mirror contains most held-out
   sentences, score new fine-tunes on the held-out set, and drop the
