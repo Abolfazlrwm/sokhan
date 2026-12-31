@@ -12,10 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   `telegram`: `docker compose -f deploy/docker-compose.yml --profile
   telegram up -d` ([deployment guide](docs/deployment.md#9-telegram-bot)).
 - A reduced Telegram bot for a free Hugging Face ZeroGPU Space
-  (`bot/space/`, [Abol0pati/sokhan-bot](https://huggingface.co/spaces/Abol0pati/sokhan-bot)):
-  the default engine decodes on a GPU slot, files of up to five minutes,
-  and nothing is stored. The *Bot Space* workflow publishes it, checks its
-  `/transcribe` endpoint on a fixture clip and registers the webhook.
+  (`bot/space/`, [Abol0pati/sokhan-bot](https://huggingface.co/spaces/Abol0pati/sokhan-bot)),
+  live as [@sokhan_repo_bot](https://t.me/sokhan_repo_bot): the default
+  engine decodes on a GPU slot, files of up to five minutes, and nothing is
+  stored. The *Bot Space* workflow publishes it, checks its `/transcribe`
+  endpoint on a fixture clip and registers the webhook.
 - `benchmarks/conditions.py` and the *Conditions benchmark* workflow run the
   product's transcription steps on the held-out clips as separate files,
   joined into 10-minute recordings, and mixed with babble at 20, 10, 5 and
