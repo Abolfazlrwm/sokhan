@@ -1,7 +1,8 @@
 name: Conditions benchmark
 
-# The default engine on the held-out clips away from the clean one-sentence
-# case (benchmarks/conditions.py): each clip as its own file, the clips
+# An engine on the held-out clips away from the clean one-sentence case
+# (benchmarks/conditions.py), TinyASR's Persian pack unless the run names
+# another: each clip as its own file, the clips
 # joined into long recordings, and the clips under babble at four
 # signal-to-noise ratios. Each condition runs in its own job through the
 # product's transcription steps; the report pairs every condition with the
@@ -14,8 +15,8 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: Engine to measure, NAME or NAME@COMMIT
-        default: Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe
+        description: Engine to measure, tinyasr:PACK@COMMIT, NAME or NAME@COMMIT
+        default: tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ env:
   CT2_USE_MKL: "0"
   CT2_FORCE_CPU_ISA: AVX2
   ONEDNN_MAX_CPU_ISA: AVX2
-  MODEL: ${{ inputs.model || 'Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe' }}
+  MODEL: ${{ inputs.model || 'tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239' }}
 
 jobs:
   fetch:
@@ -89,6 +90,15 @@ jobs:
         with:
           name: conditions-clips
           path: benchmarks/data/heldout/clips
+      # The same commit and toolchain as the API image.
+      - name: Build the TinyASR library with its C API
+        if: startsWith(env.MODEL, 'tinyasr:')
+        run: |
+          sh backend/scripts/build_tinyasr.sh "$PWD/tinyasr"
+          {
+            echo "TINYASR_LIBRARY=$PWD/tinyasr/target/release/libtinyasr.so"
+            echo "TINYASR_COMMIT=$(sed -n 's/^TINYASR_COMMIT=//p' backend/scripts/build_tinyasr.sh)"
+          } >> "$GITHUB_ENV"
       - name: Transcribe and score (${{ matrix.label }})
         env:
           ARGS: ${{ matrix.args }}

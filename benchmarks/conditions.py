@@ -24,6 +24,8 @@ product's decoding and post-processing settings:
     python benchmarks/conditions.py run --condition babble --snr 10 --model M --out runs/b10.json
     python benchmarks/conditions.py report runs/*.json --out session.json
 
+``--model tinyasr:PACK@COMMIT`` measures a TinyASR pack (TINYASR_LIBRARY).
+
 Read sentences joined with their own pauses are easier than a conversation,
 and mixed-in voices are not a meeting room: these runs show where the
 product breaks down; they do not replace the recordings #61 asks for.
@@ -35,6 +37,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -573,6 +576,23 @@ def run(args: argparse.Namespace) -> int:
     wall_seconds = time.perf_counter() - started
 
     settings = get_settings()
+    if args.model.startswith("tinyasr:"):
+        from sokhan.core import tinyasr
+
+        decoding = {
+            "engine": "tinyasr",
+            "beam_size": tinyasr.BEAM,
+            "threads": engine.threads,
+            "library_commit": os.environ.get("TINYASR_COMMIT"),
+        }
+    else:
+        decoding = {
+            "device": settings.whisper_device,
+            "compute_type": settings.whisper_compute_type,
+            "beam_size": settings.whisper_beam_size,
+            "vad_filter": settings.whisper_vad_filter,
+            "word_timestamps": settings.whisper_word_confidence,
+        }
     provenance = benchmark_wer.provenance(clips, args.manifest)
     try:
         manifest = args.manifest.resolve().relative_to(REPO_ROOT).as_posix()
@@ -586,11 +606,7 @@ def run(args: argparse.Namespace) -> int:
         "model": args.model,
         "model_revision": revision,
         "settings": {
-            "device": settings.whisper_device,
-            "compute_type": settings.whisper_compute_type,
-            "beam_size": settings.whisper_beam_size,
-            "vad_filter": settings.whisper_vad_filter,
-            "word_timestamps": settings.whisper_word_confidence,
+            **decoding,
             "punctuation": settings.punctuation_enabled,
             "fa_polish": settings.fa_polish,
             "language": args.language,
