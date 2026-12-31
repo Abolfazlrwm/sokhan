@@ -32,12 +32,16 @@
 
 | موتور | WER | بازهٔ ۹۵٪ | CER |
 | --- | ---: | ---: | ---: |
-| **پیش‌فرض** (ریزتنظیم فارسی `large-v3-turbo`) | **۱۳٫۹۷٪** | ۱۲٫۲۱ تا ۱۵٫۷۷ | **۳٫۸۵٪** |
-| `large-v3-turbo` | ۳۵٫۴۰٪ | ۳۲٫۶۳ تا ۳۸٫۴۴ | ۱۲٫۵۳٪ |
-| `medium` | ۴۵٫۵۷٪ | ۴۳٫۰۷ تا ۴۸٫۲۰ | ۱۵٫۰۳٪ |
-| `small` | ۷۱٫۴۴٪ | ۶۸٫۶۵ تا ۷۴٫۱۲ | ۲۵٫۱۴٪ |
+| **پیش‌فرض** (ریزتنظیم فارسی `large-v3-turbo`) | ۱۳٫۸۳٪ | ۱۲٫۰۶ تا ۱۵٫۶۰ | ۳٫۸۳٪ |
+| بستهٔ `fa` از TinyASR ‏(`ENGINE=tinyasr`) | ۱۰٫۸۷٪ | ۹٫۴۱ تا ۱۲٫۳۵ | ۲٫۵۸٪ |
+| بستهٔ `en-fa` از TinyASR | ۱۳٫۷۷٪ | ۱۲٫۰۵ تا ۱۵٫۴۰ | ۳٫۶۵٪ |
+| `large-v3-turbo` | ۳۵٫۳۱٪ | ۳۲٫۵۸ تا ۳۸٫۳۷ | ۱۲٫۵۳٪ |
+| `medium` | ۴۵٫۶۰٪ | ۴۳٫۰۸ تا ۴۸٫۲۳ | ۱۵٫۰۹٪ |
+| `small` | ۷۱٫۴۴٪ | ۶۸٫۷۳ تا ۷۴٫۱۱ | ۲۵٫۱۲٪ |
 
-۳٬۴۲۱ واژهٔ مرجع. روی همین کلیپ‌ها WER موتور پیش‌فرض ۲۱٫۴۳ واحد کمتر از `large-v3-turbo` است (بازهٔ جفتی ۹۵٪: ۱۹٫۲۱ تا ۲۳٫۸۷). سنجش با workflow ‏[Held-out benchmark](.github/workflows/benchmark-heldout.yml) روی `main` انجام شده ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52832979658)، ۲۰۲۶-۱۲-۳۰): CPU با int8، ‏beam 5، ‏VAD، بدون نمره‌دادن به نشانه‌گذاری. [نتیجهٔ هر کلیپ](benchmarks/results/heldout/2026-12-30.json).
+۳٬۴۲۱ واژهٔ مرجع. روی همین کلیپ‌ها، بستهٔ `fa` از TinyASR که یک مدل int4 با حجم ۳۴٫۲ مبی‌بایت است، WER را ۲٫۹۵ واحد کمتر از موتور پیش‌فرض داشت (بازهٔ جفتی ۹۵٪: ‎-۴٫۲۱ تا ‎-۱٫۶۶) و بستهٔ `en-fa` ‏۰٫۰۶ واحد کمتر (‎-۱٫۵۹ تا ۱٫۴۷)؛ WER موتور پیش‌فرض هم ۲۱٫۴۸ واحد کمتر از `large-v3-turbo` بود (۱۹٫۲۷ تا ۲۳٫۹۱). سنجش با workflow ‏[Held-out benchmark](.github/workflows/benchmark-heldout.yml) روی #186 انجام شده ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52965266447)، ۲۰۲۶-۱۲-۳۱): موتورهای Whisper با CPU و int8، ‏beam 5 و VAD، و TinyASR با تنظیمات خودش (beam 4 و VAD خودش)، بدون نمره‌دادن به نشانه‌گذاری. [نتیجهٔ هر کلیپ](benchmarks/results/heldout/2026-12-31.json). در اجرای ۲۰۲۶-۱۲-۳۰ روی CPU دیگری، WER موتور پیش‌فرض ۱۳٫۹۷٪ بود ([چرا این دو فرق دارند](benchmarks/README.md#the-same-result-on-another-cpu)).
+
+کارت مدل TinyASR می‌گوید مدل‌ها عمدتاً با YODAS v3 آموزش دیده‌اند و بقیهٔ داده را نام نمی‌برد؛ پس برخلاف موتور پیش‌فرض، نمی‌شد دادهٔ آموزشش را با این کلیپ‌ها مقایسه کرد. با `ENGINE=tinyasr` اجرا می‌شود ([ADR 0012](docs/adr/0012-tinyasr-engine.md))؛ موتور پیش‌فرض تا وقتی ضبط‌های طولانی و پرنویز با TinyASR هم سنجیده نشده‌اند عوض نمی‌شود.
 
 این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند. دو شرایط سخت‌تر که از همین کلیپ‌ها ساخته و از مسیر خودِ محصول رونویسی شده‌اند، تا وقتی ضبط واقعی نداریم تصویری اولیه می‌دهند (#61): اگر کلیپ‌ها به فایل‌های ده‌دقیقه‌ای چسبانده شوند، WER ‏۱٫۳۲ واحد بالا می‌رود (بازهٔ ۹۵٪: ۰٫۲۳ تا ۲٫۴۶)؛ اگر چهار صدای دیگر رویشان پخش شود، WER در ۲۰ دسی‌بل ۵٫۱۴ واحد و در ۱۰ دسی‌بل ۲۱٫۵۷ واحد بالا می‌رود ([جزئیات](benchmarks/README.md#long-recordings-and-babble)). هیچ‌کدام گفت‌وگو یا جلسهٔ واقعی نیست. OpenAI دادهٔ آموزش مدل‌های چندزبانه را منتشر نمی‌کند و ممکن است Common Voice هم در آن باشد.
 
@@ -45,10 +49,11 @@
 
 | موتور | ثانیه برای هر دقیقه صدا | حافظهٔ مقیم پس از بارگذاری | بیشینهٔ حافظهٔ مقیم |
 | --- | ---: | ---: | ---: |
-| پیش‌فرض | ۲۴٫۰۱ | ۱۷۴۱٫۴ مگابایت | ۲۱۲۶٫۸ مگابایت |
-| `small` | ۱۷٫۷۱ | ۸۱۹٫۶ مگابایت | ۱۵۹۳٫۹ مگابایت |
+| پیش‌فرض | ۳۳٫۵۲ | ۱۰۱۱٫۱ مگابایت | ۱۳۸۹٫۴ مگابایت |
+| `small` | ۲۲٫۷۴ | ۶۰۴٫۱ مگابایت | ۱۷۲۱٫۲ مگابایت |
+| بستهٔ `fa` از TinyASR ‏(`ENGINE=tinyasr`) | ۲٫۶۶ | ۱۷۷٫۴ مگابایت | ۳۰۸٫۳ مگابایت |
 
-سنجش با workflow ‏[Speed benchmark](.github/workflows/benchmark-speed.yml) روی `main` ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52838729959)، ۲۰۲۶-۱۲-۳۰) و روی یک runner گیت‌هاب با Intel Xeon Platinum 8573C و ۴ هستهٔ مجازی: یک ضبط ۱۰ دقیقه‌ای از همان مراحل رونویسی محصول با تنظیمات پیش‌فرض گذشت و میانهٔ سه اجرا گزارش شده است. روی یک runner با AMD EPYC 7763، موتور پیش‌فرض برای هر دقیقه صدا ۳۳٫۵۹ ثانیه وقت گرفت و پس از بارگذاری ۱۰۱۱٫۸ مگابایت حافظه داشت ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52833208720)). CPU دیگر عدد دیگری می‌دهد، و کلیپ‌های کوتاهِ زیاد برای هر دقیقه صدا گران‌تر از یک ضبط طولانی‌اند ([روش سنجش](benchmarks/README.md#speed-and-memory-on-cpu)).
+سنجش با workflow ‏[Speed benchmark](.github/workflows/benchmark-speed.yml) روی #187 ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52969743570)، ۲۰۲۶-۱۲-۳۱) و روی یک runner گیت‌هاب با AMD EPYC 7763 و ۴ هستهٔ مجازی: یک ضبط ۱۰ دقیقه‌ای از همان مراحل رونویسی محصول با تنظیمات پیش‌فرض هر موتور گذشت و میانهٔ سه اجرا گزارش شده است؛ حافظهٔ گزارش‌شده مربوط به کل پردازه است. روی یک runner با Intel Xeon Platinum 8573C، موتور پیش‌فرض برای هر دقیقه صدا ۲۴٫۰۱ ثانیه وقت گرفت و بیشینهٔ حافظه‌اش به ۲۱۲۶٫۸ مگابایت رسید ([اجرا](https://github.com/Abolfazlrwm/sokhan/actions/runs/52838729959)). CPU دیگر عدد دیگری می‌دهد، و کلیپ‌های کوتاهِ زیاد برای هر دقیقه صدا گران‌تر از یک ضبط طولانی‌اند ([روش سنجش](benchmarks/README.md#speed-and-memory-on-cpu)).
 
 ## نصب روی سرور
 
@@ -65,7 +70,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 - داشبورد وب: http://localhost:3000
 - API و مستنداتش: http://localhost:8000/docs
 
-worker مدل Whisper را در اولین رونویسی دانلود می‌کند (`WHISPER_MODEL_SIZE`؛ برای پیش‌فرض ۸۲۵ مگابایت) و روی volume ‏`sokhan-data` نگه می‌دارد. اگر نمی‌خواهی build کنی، ایمیج‌هایی را که برای هر نسخه و هر push به `main` منتشر می‌شوند (`ghcr.io/abolfazlrwm/sokhan-api` و `ghcr.io/abolfazlrwm/sokhan-web`) با `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build` اجرا کن. با افزودن `--profile telegram`، [ربات تلگرام](bot/README.md) (`ghcr.io/abolfazlrwm/sokhan-bot`) هم بالا می‌آید، به شرط این‌که `TELEGRAM_BOT_TOKEN` و `BOT_API_SECRET` تنظیم شده باشند.
+worker مدل Whisper را در اولین رونویسی دانلود می‌کند (`WHISPER_MODEL_SIZE`؛ برای پیش‌فرض ۸۲۵ مگابایت) و روی volume ‏`sokhan-data` نگه می‌دارد. با `ENGINE=tinyasr` در `deploy/.env` به‌جای آن بستهٔ فارسی TinyASR را دانلود می‌کند که ۳۴٫۲ مبی‌بایت است. اگر نمی‌خواهی build کنی، ایمیج‌هایی را که برای هر نسخه و هر push به `main` منتشر می‌شوند (`ghcr.io/abolfazlrwm/sokhan-api` و `ghcr.io/abolfazlrwm/sokhan-web`) با `docker compose -f deploy/docker-compose.yml pull` و `up -d --no-build` اجرا کن. با افزودن `--profile telegram`، [ربات تلگرام](bot/README.md) (`ghcr.io/abolfazlrwm/sokhan-bot`) هم بالا می‌آید، به شرط این‌که `TELEGRAM_BOT_TOKEN` و `BOT_API_SECRET` تنظیم شده باشند.
 
 API هنگام شروع، دیتابیس را به نسخهٔ تازه مهاجرت می‌دهد (`AUTO_MIGRATE=true`)؛ پیش از ارتقا بین نسخه‌ها از volume ‏`postgres-data` پشتیبان بگیر. TLS، متریک‌ها، افزایش worker، پشتیبان‌گیری، نگه‌داری داده و CLI مدیریت در [docs/deployment.md](docs/deployment.md) آمده‌اند، نشانه‌های خطا و راه‌حل‌ها در [docs/troubleshooting.md](docs/troubleshooting.md) و همهٔ تنظیمات در [.env.example](.env.example).
 
@@ -88,6 +93,11 @@ API هنگام شروع، دیتابیس را به نسخهٔ تازه مهاج�
   منتشر کرده است (تغییرات: فقط قالب فایل و دقت وزن‌ها؛ شناسنامهٔ تبدیل در `conversion.json`
   و دلیل تصمیم در [ADR 0009](docs/adr/0009-persian-default-engine.md)). این مدل برای فارسیِ ایران
   تنظیم شده است؛ برای استقرارهایی که بیشتر انگلیسی دارند `WHISPER_MODEL_SIZE=large-v3-turbo` را بگذارید.
+- **موتور سرور (اختیاری، `ENGINE=tinyasr`):** بسته‌های زبانی TinyASR از
+  [`TelegramMessenger/TinyASR`](https://huggingface.co/TelegramMessenger/TinyASR) و کتابخانهٔ آن
+  [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr)، هر دو با مجوز Apache-2.0. کارت مدلش
+  می‌گوید مدل‌ها عمدتاً با [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) ‏(CC BY 3.0) آموزش
+  دیده‌اند. ایمیج API کتابخانه را از سورس می‌سازد و متن مجوزش را همراهش دارد.
 - **مدل فارسی دموی مرورگر:** [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
   (Apache-2.0) از طریق [خروجی ONNX ساختهٔ armantee](https://huggingface.co/armantee/whisper-base-persian-onnx).
 - **صدای بنچمارک:** Mozilla Common Voice فارسی، CC-0 ([بنچمارک](benchmarks/README.md#data-attribution)).

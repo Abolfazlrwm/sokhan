@@ -1,14 +1,17 @@
 name: Speed benchmark
 
 # Seconds of processing per minute of audio and peak memory on CPU for the
-# default engine and small, measured one after the other on a single runner
-# through the product's transcription steps (benchmarks/speed.py).
+# default engine, small and TinyASR's Persian pack, measured one after the
+# other on a single runner through the product's transcription steps
+# (benchmarks/speed.py).
 # CTranslate2 picks its own kernels here, as it would in a deployment on the
 # same CPU; the runner's CPU is recorded next to the numbers.
 on:
   pull_request:
     paths:
       - benchmarks/speed.py
+      - backend/sokhan/core/tinyasr.py
+      - backend/scripts/build_tinyasr.sh
       - .github/workflows/benchmark-speed.yml
   workflow_dispatch:
 
@@ -38,6 +41,14 @@ jobs:
           python -m pip install -r benchmarks/requirements.txt
       - name: Fetch the held-out clips
         run: python benchmarks/heldout.py fetch
+      # The same commit and toolchain as the API image.
+      - name: Build the TinyASR library with its C API
+        run: |
+          sh backend/scripts/build_tinyasr.sh "$PWD/tinyasr"
+          {
+            echo "TINYASR_LIBRARY=$PWD/tinyasr/target/release/libtinyasr.so"
+            echo "TINYASR_COMMIT=$(sed -n 's/^TINYASR_COMMIT=//p' backend/scripts/build_tinyasr.sh)"
+          } >> "$GITHUB_ENV"
       - name: Measure each model in its own process
         env:
           # Logs the CPU, the selected ISA and whether MKL is in use.
@@ -46,11 +57,13 @@ jobs:
           python benchmarks/speed.py run --out runs/default.json \
             --model Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe
           python benchmarks/speed.py run --out runs/small.json --model small
+          python benchmarks/speed.py run --out runs/tinyasr-fa.json \
+            --model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
       - name: Merge the runs
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          python benchmarks/speed.py report runs/default.json runs/small.json \
+          python benchmarks/speed.py report runs/default.json runs/small.json runs/tinyasr-fa.json \
             --out speed-session.json --run-url "$RUN_URL" \
             | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

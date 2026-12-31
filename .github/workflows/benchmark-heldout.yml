@@ -11,7 +11,8 @@ on:
     paths:
       - benchmarks/heldout.py
       - benchmarks/benchmark_wer.py
-      - benchmarks/tinyasr_engine.py
+      - backend/sokhan/core/tinyasr.py
+      - backend/scripts/build_tinyasr.sh
       - benchmarks/data/heldout/**
       - .github/workflows/benchmark-heldout.yml
   schedule:
@@ -37,9 +38,6 @@ env:
   CT2_USE_MKL: "0"
   CT2_FORCE_CPU_ISA: AVX2
   ONEDNN_MAX_CPU_ISA: AVX2
-  # TinyASR is built from this commit of github.com/dkaraush/tinyasr, the
-  # latest when the Hub packs below were published (Apache-2.0 since ded454f).
-  TINYASR_COMMIT: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
 
 jobs:
   select:
@@ -134,19 +132,17 @@ jobs:
         with:
           name: heldout-clips
           path: benchmarks/data/heldout/clips
-      # Only the sources: the repository also keeps every model, over 1 GB.
+      # The same commit and toolchain as the API image.
       - name: Build the TinyASR library with its C API
         if: startsWith(matrix.label, 'tinyasr')
         run: |
-          git init --quiet tinyasr
-          cd tinyasr
-          git remote add origin https://github.com/dkaraush/tinyasr.git
-          git sparse-checkout set --no-cone /Cargo.toml /LICENSE /src/ /include/
-          git fetch --quiet --depth 1 --filter=blob:none origin "$TINYASR_COMMIT"
-          git checkout --quiet FETCH_HEAD
-          cargo rustc --release --lib --features c-api --crate-type cdylib
-          echo "TINYASR_LIBRARY=$PWD/target/release/libtinyasr.so" >> "$GITHUB_ENV"
-          echo "TINYASR_RUSTC=$(rustc --version)" >> "$GITHUB_ENV"
+          sh backend/scripts/build_tinyasr.sh "$PWD/tinyasr"
+          toolchain=$(sed -n 's/^RUST_TOOLCHAIN=//p' backend/scripts/build_tinyasr.sh)
+          {
+            echo "TINYASR_LIBRARY=$PWD/tinyasr/target/release/libtinyasr.so"
+            echo "TINYASR_COMMIT=$(sed -n 's/^TINYASR_COMMIT=//p' backend/scripts/build_tinyasr.sh)"
+            echo "TINYASR_RUSTC=$(rustc "+$toolchain" --version)"
+          } >> "$GITHUB_ENV"
       - name: Decode and score ${{ matrix.label }}
         env:
           MODEL: ${{ matrix.model }}

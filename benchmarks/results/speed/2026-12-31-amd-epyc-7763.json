@@ -1,0 +1,133 @@
+{
+  "recording": {
+    "manifest": "benchmarks/data/heldout/manifest.csv",
+    "clips": 121,
+    "seconds": 601.03,
+    "sha256": "cbde5ac86c0b5c5641f73dc34b77d50aa6f2cdd7156264c73a153b1065cac5cf"
+  },
+  "provenance": {
+    "python": "3.12.16",
+    "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "cpu": {
+      "logical_cpus": 4,
+      "model": "AMD EPYC 7763 64-Core Processor",
+      "vendor": "AuthenticAMD",
+      "isa": [
+        "avx2"
+      ]
+    },
+    "omp_num_threads": null,
+    "ct2_environment": {
+      "CT2_USE_MKL": null,
+      "CT2_FORCE_CPU_ISA": null,
+      "ONEDNN_MAX_CPU_ISA": null
+    },
+    "packages": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.5",
+      "av": "13.1.0",
+      "numpy": "2.5.5"
+    }
+  },
+  "run_url": "https://github.com/Abolfazlrwm/sokhan/actions/runs/52969743570",
+  "runs": [
+    {
+      "model": "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe",
+      "model_revision": "88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe",
+      "device": "cpu",
+      "compute_type": "int8",
+      "beam_size": 5,
+      "vad_filter": true,
+      "word_timestamps": true,
+      "language": "fa",
+      "load_seconds": 0.58,
+      "passes": [
+        {
+          "wall_seconds": 335.93,
+          "cpu_seconds": 1176.49,
+          "segments": 123
+        },
+        {
+          "wall_seconds": 334.34,
+          "cpu_seconds": 1173.44,
+          "segments": 123
+        },
+        {
+          "wall_seconds": 335.75,
+          "cpu_seconds": 1175.3,
+          "segments": 123
+        }
+      ],
+      "seconds_per_audio_minute": 33.52,
+      "cpu_seconds_per_audio_minute": 117.33,
+      "real_time_factor": 0.559,
+      "rss_after_load_mb": 1011.1,
+      "peak_rss_mb": 1389.4
+    },
+    {
+      "model": "small",
+      "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+      "device": "cpu",
+      "compute_type": "int8",
+      "beam_size": 5,
+      "vad_filter": true,
+      "word_timestamps": true,
+      "language": "fa",
+      "load_seconds": 0.8,
+      "passes": [
+        {
+          "wall_seconds": 221.65,
+          "cpu_seconds": 705.03,
+          "segments": 123
+        },
+        {
+          "wall_seconds": 227.75,
+          "cpu_seconds": 732.5,
+          "segments": 127
+        },
+        {
+          "wall_seconds": 237.73,
+          "cpu_seconds": 762.32,
+          "segments": 132
+        }
+      ],
+      "seconds_per_audio_minute": 22.74,
+      "cpu_seconds_per_audio_minute": 73.12,
+      "real_time_factor": 0.379,
+      "rss_after_load_mb": 604.1,
+      "peak_rss_mb": 1721.2
+    },
+    {
+      "model": "tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+      "model_revision": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+      "engine": "tinyasr",
+      "beam_size": 4,
+      "threads": 4,
+      "library_commit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+      "language": "fa",
+      "load_seconds": 0.24,
+      "passes": [
+        {
+          "wall_seconds": 26.79,
+          "cpu_seconds": 81.97,
+          "segments": 50
+        },
+        {
+          "wall_seconds": 26.19,
+          "cpu_seconds": 81.21,
+          "segments": 50
+        },
+        {
+          "wall_seconds": 26.62,
+          "cpu_seconds": 81.54,
+          "segments": 50
+        }
+      ],
+      "seconds_per_audio_minute": 2.66,
+      "cpu_seconds_per_audio_minute": 8.14,
+      "real_time_factor": 0.044,
+      "rss_after_load_mb": 177.4,
+      "peak_rss_mb": 308.3
+    }
+  ]
+}

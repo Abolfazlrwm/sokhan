@@ -24,6 +24,7 @@ Set at least:
 | `WEB_BASE_URL` | the public dashboard origin; emailed links point at it |
 | `SMTP_HOST` … `MAIL_FROM` | optional; enables password reset and email verification ([§7](#7-email-password-reset-and-verification)) |
 | `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy); 7 by default, 0 keeps them |
+| `ENGINE` | `tinyasr` for TinyASR's 34 MiB Persian pack instead of the 825 MB Whisper model; accuracy, speed and memory of both are in the README |
 
 Every variable is documented inline in `.env.example`.
 
@@ -35,7 +36,8 @@ docker compose -f deploy/docker-compose.yml up -d        # or: make up
 
 The API migrates the database on startup (`AUTO_MIGRATE=true`); the worker
 and the dashboard wait until the API reports ready. The first transcription
-downloads the Whisper model into the `sokhan-data` volume.
+downloads the Whisper model (with `ENGINE=tinyasr`, the TinyASR pack) into
+the `sokhan-data` volume.
 
 ## 3. Put TLS in front
 

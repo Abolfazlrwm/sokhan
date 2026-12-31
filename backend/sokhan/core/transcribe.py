@@ -24,7 +24,7 @@ from typing import Protocol
 
 import numpy as np
 
-from sokhan.config import get_settings
+from sokhan.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -308,11 +308,23 @@ class FakeTranscriber:
 _transcriber: Transcriber | None = None
 
 
+def engine_name(settings: Settings) -> str:
+    """What a deployment transcribes with: the Whisper model, or ``tinyasr:<pack>``."""
+    if settings.engine == "tinyasr":
+        return f"tinyasr:{settings.tinyasr_pack}"
+    return settings.whisper_model_size
+
+
 def get_transcriber() -> Transcriber:
     """Process-wide singleton; the model is heavy and loaded once."""
     global _transcriber
     if _transcriber is None:
-        _transcriber = FasterWhisperTranscriber()
+        if get_settings().engine == "tinyasr":
+            from sokhan.core.tinyasr import TinyAsrTranscriber
+
+            _transcriber = TinyAsrTranscriber()
+        else:
+            _transcriber = FasterWhisperTranscriber()
     return _transcriber
 
 

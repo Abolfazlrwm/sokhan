@@ -57,7 +57,7 @@ from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan.core.merge import merge_chunks
 from sokhan.core.postprocess import postprocess_segments
 from sokhan.core.quota import record_usage
-from sokhan.core.transcribe import Segment, get_transcriber
+from sokhan.core.transcribe import Segment, engine_name, get_transcriber
 from sokhan.db import get_db
 from sokhan.models import Usage, User
 
@@ -187,7 +187,9 @@ def transcribe_audio(
     finally:
         slots.release()
 
-    used_model = f"whisper-{settings.whisper_model_size}"
+    used_model = engine_name(settings)
+    if settings.engine == "whisper":
+        used_model = f"whisper-{used_model}"
     text = to_txt(merged)
 
     if response_format == "text":

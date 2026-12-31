@@ -16,7 +16,7 @@ flowchart LR
     api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
     api -- "job id" --> redis[("Redis broker")]
     api -- "streamed upload" --> files[("DATA_DIR/audio")]
-    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ faster-whisper → merge → punctuation + polish"]
+    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ faster-whisper or TinyASR → merge → punctuation + polish"]
     worker -- "claim · heartbeat · results" --> db
     files --> worker
     worker -- "HMAC-signed webhook" --> hook["callback_url"]
@@ -74,10 +74,13 @@ sequenceDiagram
    smoothed over 200 ms, quiet = at most 10% of the window's speech level),
    so no word is cut in half and the next window starts exactly there;
    only a window without any pause (continuous speech, music, noise) is cut
-   at 30 seconds with a 1-second overlap. Each window is transcribed with
-   faster-whisper, then the per-chunk segments are merged: chunk-local
-   timestamps become file-global, duplicate boundary phrases in an overlap
-   are dropped (higher-confidence variant wins), timestamps are clamped to
+   at 30 seconds with a 1-second overlap. Each window is transcribed by the
+   engine: faster-whisper by default, or with `ENGINE=tinyasr` a TinyASR
+   language pack, which cuts the window again at its own pauses with Silero
+   VAD and gives one segment per piece (`core/tinyasr.py`, ADR 0012). Then
+   the per-chunk segments are merged: chunk-local timestamps become
+   file-global, duplicate boundary phrases in an overlap are dropped
+   (higher-confidence variant wins), timestamps are clamped to
    `[0, duration]` and no segment starts before the previous one ends, so
    subtitle cues never overlap.
 
@@ -103,9 +106,9 @@ sequenceDiagram
    them, as the product does.
 4. **Persist.** Merged segments (including the engine's confidence: the
    mean probability of the segment's words, from faster-whisper's word
-   timestamps), plain text and a search-normalized copy of the text
-   (`normalize_for_search`: `normalize_persian` plus punctuation stripping)
-   go to Postgres; usage seconds are appended.
+   timestamps; TinyASR reports none), plain text and a search-normalized
+   copy of the text (`normalize_for_search`: `normalize_persian` plus
+   punctuation stripping) go to Postgres; usage seconds are appended.
 5. **Consume.** Clients poll `GET /jobs/{id}` for progress and fetch
    `GET /jobs/{id}/transcript?format=txt|srt|vtt|json|docx` when done.
    Segments below `LOW_CONFIDENCE_THRESHOLD` are flagged for human review

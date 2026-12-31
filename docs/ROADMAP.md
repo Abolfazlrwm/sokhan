@@ -7,6 +7,11 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 
 ## Accuracy
 
+- [ ] **TinyASR as the default engine?** Its `fa` pack scored 2.95 WER points
+  below the default engine on the held-out set, at a 34.2 MiB download and
+  2.66 seconds per audio minute on CPU (ADR 0012); its training data is not
+  fully published. Before a switch: the Conditions benchmark (long files,
+  babble) with it, and the bot and the browser demo on it.
 - [ ] **Consented recordings (#61).** Voice notes, interviews and meetings
   recorded with the speakers' permission, frozen before any comparison and
   measured locally with `benchmark_wer.py --manifest`. Until they exist, the
@@ -30,10 +35,12 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
   a Persian Wikipedia sample an attached «هی» was correct almost every time:
   توجهی ×77, گروهی ×45, فرماندهی ×15), so it needs a lexicon of silent-ه
   nouns, shared with the browser demo's port of the polish.
-- [ ] **Repeatable decoding.** With the CTranslate2 kernels pinned, the
-  default engine produced the same 500 held-out transcripts on AMD and Intel
-  runners. Whether two processes on one machine always agree is untested; an
-  earlier local run saw two of the 37 fixture clips differ between processes.
+- [ ] **Repeatable decoding.** Even with the CTranslate2 kernels pinned, 46
+  of the default engine's 500 held-out transcripts changed between an Intel
+  and an AMD runner (2026-12-30 and 2026-12-31); Silero VAD's ONNX Runtime
+  kernels, which are not pinned, are one candidate. Whether two processes on
+  one machine always agree is untested; an earlier local run saw two of the
+  37 fixture clips differ between processes.
 
 ## Product
 
@@ -51,8 +58,8 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 - Real-time transcription from the microphone.
 - Persian text-to-speech.
 - Per-speaker LoRA adapters on top of the Persian checkpoint.
-- A distilled Persian model with large-v3 accuracy at a size that runs well
-  on CPU.
+- A fine-tune of TinyASR's Persian pack on more Persian speech; its float32
+  checkpoint and training recipes are published.
 
 ## Release practice
 

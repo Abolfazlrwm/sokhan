@@ -124,7 +124,17 @@ def build_engine(model: str) -> tuple:
     """The product engine over weights already on disk, and their commit.
 
     The weights are downloaded first, so loading them holds no network time.
+    ``tinyasr:PACK@COMMIT`` builds the TinyASR engine (TINYASR_LIBRARY).
     """
+    if model.startswith("tinyasr:"):
+        from sokhan.config import get_settings
+        from sokhan.core import tinyasr
+
+        pack, revision = tinyasr.parse_spec(model)
+        directory = Path(get_settings().data_dir) / "models" / "tinyasr" / revision
+        tinyasr.fetch_model(pack, revision, directory)
+        return tinyasr.TinyAsrTranscriber(pack=pack, revision=revision), revision
+
     from faster_whisper.utils import download_model
     from sokhan.core.transcribe import FasterWhisperTranscriber, model_revision
 
@@ -162,14 +172,27 @@ def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
     wall = statistics.median(item["wall_seconds"] for item in passes)
     cpu = statistics.median(item["cpu_seconds"] for item in passes)
     settings = get_settings()
+    if model.startswith("tinyasr:"):
+        from sokhan.core import tinyasr
+
+        decoding = {
+            "engine": "tinyasr",
+            "beam_size": tinyasr.BEAM,
+            "threads": engine.threads,
+            "library_commit": os.environ.get("TINYASR_COMMIT"),
+        }
+    else:
+        decoding = {
+            "device": settings.whisper_device,
+            "compute_type": settings.whisper_compute_type,
+            "beam_size": settings.whisper_beam_size,
+            "vad_filter": settings.whisper_vad_filter,
+            "word_timestamps": settings.whisper_word_confidence,
+        }
     return {
         "model": model,
         "model_revision": revision,
-        "device": settings.whisper_device,
-        "compute_type": settings.whisper_compute_type,
-        "beam_size": settings.whisper_beam_size,
-        "vad_filter": settings.whisper_vad_filter,
-        "word_timestamps": settings.whisper_word_confidence,
+        **decoding,
         "language": language,
         "load_seconds": round(load_seconds, 2),
         "passes": passes,
