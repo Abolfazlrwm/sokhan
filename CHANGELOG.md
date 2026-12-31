@@ -33,6 +33,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   described the MIT license and the 37-clip fixture as the evaluation rule.
 - `docs/architecture.md` describes the orthography polish after the
   punctuation pass, the 7-day audio retention and the ZeroGPU bot.
+- The browser demo no longer labels `large-v3-turbo` the most accurate
+  model, which nothing measured in the browser, and its texts, the demo's
+  Space card and the project site describe what runs where without
+  promotional wording. The site's windowing description matches the
+  pause-cut windows of 1.14.
+- The contributing guides now say that a free Hugging Face account may
+  host two Gradio Spaces on ZeroGPU; they used to say every Gradio or
+  Docker Space needs PRO.
 - The training docs and model cards point at `benchmarks/HISTORY.md` for the
   old fixture rows, warn that the training mirror contains most held-out
   sentences, score new fine-tunes on the held-out set, and drop the

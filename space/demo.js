@@ -14,8 +14,8 @@ import { captionCues, serializeCaptions } from "./captions.js?v=1";
 // terminates the worker, so no input can ever wedge the UI again.
 
 // Bundled samples come from the benchmark fixture (benchmarks/data/clips),
-// each with its human-verified reference — so every sample run ends with an
-// honest per-run word error rate next to the reference text.
+// each with its human-verified reference, so every sample run ends with its
+// word error rate next to the reference text.
 const SAMPLE_BASE =
   "https://raw.githubusercontent.com/Abolfazlrwm/sokhan/main/benchmarks/data/clips/";
 const SAMPLES = [
@@ -33,10 +33,11 @@ const SAMPLES = [
   },
 ];
 
-// Best-accuracy engine (measured 31.6% WER on the 37-clip Persian server
-// fixture vs 65.0% for small — benchmarks/README.md). Auto-selected on WebGPU browsers;
-// Persian-tuned base is the CPU default. The user's manual pick is
-// remembered, but only ever restored when the browser can still run it.
+// Auto-selected on WebGPU browsers: on the server's 37-clip fixture it scored
+// 31.6% WER against 65.0% for small (benchmarks/HISTORY.md); it has not been
+// measured against the Persian base in the browser. The Persian-tuned base is
+// the CPU default. The user's manual pick is remembered, but only restored
+// when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
 // The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
 // is NOT listed statically: the option is injected only when the Hub actually
@@ -412,7 +413,7 @@ async function applyDefaultModel() {
     modelSel.value = stored;
     modelHint.textContent =
       stored === TURBO_MODEL
-        ? "انتخاب قبلی شما (حداکثر دقت) بازیابی شد."
+        ? "انتخاب قبلی شما (large-v3-turbo) بازیابی شد."
         : stored === FINETUNED_MODEL
           ? "انتخاب قبلی شما (فاین‌تیون‌شدهٔ سخن) بازیابی شد."
           : "انتخاب قبلی شما بازیابی شد.";
@@ -421,13 +422,13 @@ async function applyDefaultModel() {
   if (gpu) {
     modelSel.value = TURBO_MODEL;
     modelHint.textContent = hasFinetuned
-      ? "WebGPU شناسایی شد — دقیق‌ترین مدل خودکار انتخاب شد؛ نسخهٔ فاین‌تیون‌شدهٔ سبک‌تر و بقیهٔ مدل‌ها در فهرست هستند."
-      : "WebGPU شناسایی شد — دقیق‌ترین مدل (بهترین عدد بنچمارک فارسی) خودکار انتخاب شد؛ مدل سبک‌تر را می‌توانید از فهرست برگزینید.";
+      ? "WebGPU شناسایی شد و large-v3-turbo انتخاب شد؛ نسخهٔ ریزتنظیم‌شدهٔ سخن و بقیهٔ مدل‌ها در فهرست هستند."
+      : "WebGPU شناسایی شد و large-v3-turbo انتخاب شد؛ مدل‌های سبک‌تر در فهرست هستند.";
   } else {
     modelSel.value = "armantee/whisper-base-persian-onnx";
     modelHint.textContent = stored === TURBO_MODEL
-      ? "مدل turbo به WebGPU نیاز دارد؛ مدل ویژهٔ فارسی روی CPU انتخاب شد."
-      : "مدل ویژهٔ گفتار فارسی روی CPU اجرا می‌شود؛ مدل‌های دیگر هم برای مقایسه در دسترس‌اند.";
+      ? "large-v3-turbo به WebGPU نیاز دارد؛ مدل «گفتار فارسی» روی CPU انتخاب شد."
+      : "مدل «گفتار فارسی» روی CPU اجرا می‌شود؛ مدل‌های دیگر هم برای مقایسه در فهرست‌اند.";
   }
 }
 

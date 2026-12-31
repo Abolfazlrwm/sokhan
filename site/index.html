@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>سخن — تبدیل گفتار فارسی به متن | Sokhan</title>
-  <meta name="description" content="سخن یک کیت تبدیل گفتار فارسی به متن است: FastAPI + faster-whisper + داشبورد Next.js فارسی‌محور + ربات تلگرام — کاملاً سلف‌هاست، رایگان برای استفاده غیرتجاری.">
-  <meta property="og:title" content="سخن — Persian-first speech-to-text">
-  <meta property="og:description" content="Self-hosted Persian speech-to-text: FastAPI, faster-whisper, Next.js dashboard, Telegram bot. Measured WER, source-available, free for noncommercial use.">
+  <title>سخن، تبدیل گفتار فارسی به متن | Sokhan</title>
+  <meta name="description" content="سخن، تبدیل گفتار فارسی به متن روی سرور خودتان: API با FastAPI و faster-whisper، داشبورد وب فارسی و ربات تلگرام. رایگان برای استفادهٔ غیرتجاری.">
+  <meta property="og:title" content="Sokhan: Persian speech-to-text you host yourself">
+  <meta property="og:description" content="Persian speech-to-text you host yourself: FastAPI, faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://abolfazlrwm.github.io/sokhan/">
   <meta property="og:image" content="https://abolfazlrwm.github.io/sokhan/assets/og-image.png">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="سخن — Persian-first speech-to-text">
-  <meta name="twitter:description" content="Self-hosted Persian speech-to-text: FastAPI, faster-whisper, Next.js dashboard, Telegram bot. Measured WER, source-available, free for noncommercial use.">
+  <meta name="twitter:title" content="Sokhan: Persian speech-to-text you host yourself">
+  <meta name="twitter:description" content="Persian speech-to-text you host yourself: FastAPI, faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
   <meta name="twitter:image" content="https://abolfazlrwm.github.io/sokhan/assets/og-image.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
   <link rel="stylesheet" href="./style.css">
@@ -40,19 +40,19 @@
   <section class="hero">
     <div class="container">
       <p class="eyebrow">Source-available · free for noncommercial use · v1.17.0</p>
-      <h1>گفتار فارسی، به متنِ دقیق —<br><span class="accent">روی سرورِ خودت</span></h1>
+      <h1>تبدیل گفتار فارسی به متن،<br><span class="accent">روی سرور خودتان</span></h1>
       <p class="hero-fa">
-        سخن یک کیت کامل تبدیل گفتار به متن است: سرویس FastAPI با موتور
+        سخن یک کیت تبدیل گفتار به متن است: سرویس FastAPI با موتور
         faster-whisper، صف پردازش Celery، داشبورد وب فارسی‌محور (راست‌به‌چپ)
         و ربات تلگرام. رونویسی روی سرور خودتان انجام می‌شود. خلاصه‌سازی اختیاری است؛
         اگر آن را فعال کنید، متن به سرویس مدل زبانی‌ای که تنظیم کرده‌اید فرستاده می‌شود.
       </p>
       <p class="hero-en" dir="ltr">
-        Persian-first speech-to-text toolkit — self-hosted, measured, free for noncommercial use.
+        A Persian-first speech-to-text toolkit that you host yourself. Free for noncommercial use.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">
-          همين حالا در مرورگر امتحان کنید
+          امتحان در مرورگر
         </a>
         <a class="btn btn-ghost" href="https://github.com/Abolfazlrwm/sokhan" rel="noopener">
           مشاهده کدها در گیت‌هاب
@@ -63,7 +63,7 @@
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
-      <p class="hero-note">دموی فضای HF همه‌چیز را روی دستگاهِ شما اجرا می‌کند — هیچ صدایی آپلود نمی‌شود.</p>
+      <p class="hero-note">دموی مرورگری مدل را روی دستگاه خودتان اجرا می‌کند و صدا را جایی نمی‌فرستد.</p>
     </div>
   </section>
 
@@ -91,15 +91,15 @@
   <section id="features" class="section">
     <div class="container">
       <p class="sec-en" dir="ltr">Features</p>
-      <h2>هر چیزی که از یک محصولِ واقعی انتظار دارید</h2>
+      <h2>آنچه سخن انجام می‌دهد</h2>
       <div class="cards">
         <div class="card">
           <h3>موتور رونویسی جریانی</h3>
-          <p>صدا با PyAV بلاک‌به‌بلاک خوانده می‌شود، در پنجره‌های ۳۰ ثانیه‌ای با هم‌پوشانی ۱ ثانیه رونویسی و دوباره یکی می‌شود؛ حافظه با طول فایل رشد نمی‌کند.</p>
+          <p>صدا با PyAV بلاک‌به‌بلاک خوانده می‌شود و در پنجره‌های حداکثر ۳۰ ثانیه‌ای که در مکث‌ها بریده می‌شوند رونویسی می‌شود؛ حافظه با طول فایل بزرگ نمی‌شود.</p>
         </div>
         <div class="card">
           <h3>نشانه‌گذاری خودکارِ فارسی</h3>
-          <p>یک پس‌پردازشِ قاعده‌محور (بدون LLM) «؟» و «.» را می‌گذارد، فاصله‌ها را اصلاح می‌کند و علائم لاتین را به ،/؛/؟ فارسی نگاشت می‌کند — اعشار و ساعت دست‌نخورده می‌ماند.</p>
+          <p>یک پس‌پردازش قاعده‌محور (بدون LLM) «؟» و «.» را می‌گذارد، فاصله‌ها را اصلاح می‌کند و علائم لاتین را به ،/؛/؟ فارسی برمی‌گرداند؛ عدد اعشاری و ساعت دست‌نخورده می‌مانند.</p>
         </div>
         <div class="card">
           <h3>وب‌هوک امضاشده</h3>
@@ -107,19 +107,19 @@
         </div>
         <div class="card">
           <h3>پرچم «نیاز به بازبینی»</h3>
-          <p>هر سگمنت اطمینانِ خودِ مدل را حمل می‌کند؛ بخش‌های ضعیف در خروجی‌ها با «⚠» و در داشبورد با نشانِ بازبینی مشخص می‌شوند تا دقیقاً بدانید کجا را دوباره بشنوید.</p>
+          <p>اطمینان مدل برای هر بخش متن ذخیره می‌شود؛ بخش‌های کم‌اطمینان در خروجی‌ها با «⚠» و در داشبورد با نشان بازبینی مشخص می‌شوند.</p>
         </div>
         <div class="card">
           <h3>سازگار با API اوپن‌ای‌آی</h3>
-          <p><code>POST /v1/audio/transcriptions</code> با همان قرارداد multipart اوپن‌ای‌آی و ۵ فرمت پاسخ — ابزارهای موجود بدون تغییر کد به سرور خودتان اشاره می‌شوند.</p>
+          <p><code>POST /v1/audio/transcriptions</code> با همان قرارداد multipart اوپن‌ای‌آی و ۵ فرمت پاسخ؛ ابزاری که با API اوپن‌ای‌آی کار می‌کند کافی است آدرس سرور را عوض کند.</p>
         </div>
         <div class="card">
           <h3>ربات تلگرام و جداسازی گوینده</h3>
-          <p>پیام صوتی بفرستید، متن را همان‌جا تحویل بگیرید؛ در صورت نیاز با برچسب گوینده از دو موتور دیاوریزیشن (هیوریستیک energy یا شبکه‌ای pyannote).</p>
+          <p>ربات تلگرام متن پیام صوتی را همان‌جا برمی‌گرداند. جداسازی گوینده دو موتور دارد: روشی ساده بر پایهٔ انرژی صدا و pyannote.</p>
         </div>
         <div class="card">
-          <h3>سهمیهٔ شفاف، نه پیام خطای خاموش</h3>
-          <p>پلن رایگان (فایل ۱۰ دقیقه‌ای، ۳۰ دقیقه در ماه) و پلن حرفه‌ای با متغیرهای محیطی قابل تنظیم‌اند؛ عبور از سقف یعنی پاسخ صادقانهٔ HTTP 402 با کد <code>quota_exceeded</code> یا <code>file_too_long</code> — نه سکوت.</p>
+          <h3>پلن و سهمیه</h3>
+          <p>پلن رایگان (فایل ۱۰ دقیقه‌ای، ۳۰ دقیقه در ماه) و پلن حرفه‌ای با متغیرهای محیطی تنظیم می‌شوند؛ درخواستی که از سقف بگذرد پاسخ HTTP 402 با کد <code>quota_exceeded</code> یا <code>file_too_long</code> می‌گیرد.</p>
         </div>
       </div>
     </div>
@@ -136,18 +136,18 @@
       </p>
       <div class="shots">
         <figure>
-          <img src="./assets/web-landing-fa.png" alt="داشبورد وب سخن — صفحهٔ اصلی فارسی">
-          <figcaption>داشبورد وب — فارسی، راست‌به‌چپ، با جست‌وجوی نرمال‌شدهٔ آرشیو</figcaption>
+          <img src="./assets/web-landing-fa.png" alt="صفحهٔ اصلی داشبورد وب سخن">
+          <figcaption>داشبورد وب: فارسی و راست‌به‌چپ، با جست‌وجو در آرشیو</figcaption>
         </figure>
         <figure>
           <img src="./assets/demo-space.png" alt="دموی مرورگری سخن روی Hugging Face Space">
-          <figcaption>دموی مرورگری روی Static Space — اجرای کامل روی دستگاهِ بازدیدکننده</figcaption>
+          <figcaption>دموی مرورگری روی Hugging Face؛ مدل روی دستگاه بازدیدکننده اجرا می‌شود</figcaption>
         </figure>
       </div>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">باز کردن دموی زنده ↗</a>
         <a class="btn btn-ghost" href="./listen/">شنیدن و مقایسهٔ خروجی دو مدل</a>
-        <a class="btn btn-ghost" href="https://huggingface.co/Abol0pati/whisper-small-fa-sokhan" rel="noopener">مدل فاین‌تیون‌شده روی HF ↗</a>
+        <a class="btn btn-ghost" href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2" rel="noopener">مدل پیش‌فرض سرور روی HF ↗</a>
       </div>
     </div>
   </section>
@@ -179,8 +179,9 @@
       <p class="fineprint">
         موتور فارسی، ریزتنظیم givia روی large-v3-turbo با مجوز CC-BY-4.0 است. روی همین
         کلیپ‌ها WER آن ۲۱٫۴۳ واحد کمتر از large-v3-turbo است (بازهٔ جفتی ۹۵٪: ۱۹٫۲۱ تا
-        ۲۳٫۸۷). این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند، نه ضبط طولانی یا پرنویز. روش،
-        اجرای CI و نتیجهٔ هر کلیپ در
+        ۲۳٫۸۷). این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند. اگر همین کلیپ‌ها به فایل‌های ده‌دقیقه‌ای
+        چسبانده شوند WER ‏۱٫۳۲ واحد بالا می‌رود و با صدای چهار نفر دیگر در ۱۰ دسی‌بل ۲۱٫۵۷ واحد؛
+        گفت‌وگو و جلسهٔ واقعی هنوز سنجیده نشده است. روش، اجرای CI و نتیجهٔ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
       </p>
     </div>
@@ -200,20 +201,23 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 <span class="c"># alternative after configuring deploy/.env: use the published images</span>
 docker compose -f deploy/docker-compose.yml pull
-docker compose -f deploy/docker-compose.yml up -d --no-build</pre>
+docker compose -f deploy/docker-compose.yml up -d --no-build
+
+<span class="c"># with the Telegram bot: set TELEGRAM_BOT_TOKEN and BOT_API_SECRET first</span>
+docker compose -f deploy/docker-compose.yml --profile telegram up -d</pre>
       </div>
-      <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستنداتِ تعاملی: <code dir="ltr">localhost:8000/docs</code> — Whisper روی CPU اجرا می‌شود؛ GPU لازم نیست.</p>
+      <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستندات تعاملی: <code dir="ltr">localhost:8000/docs</code>. Whisper روی CPU اجرا می‌شود و GPU لازم نیست.</p>
 
       <div class="arch" aria-label="معماری">
         <span class="chip">ربات تلگرام</span>
         <span class="arrow" aria-hidden="true">←</span>
         <span class="chip">داشبورد Next.js</span>
         <span class="arrow" aria-hidden="true">←</span>
-        <span class="chip chip-strong">API — FastAPI</span>
+        <span class="chip chip-strong">API: FastAPI</span>
         <span class="arrow" aria-hidden="true">←</span>
         <span class="chip">Redis / Celery</span>
         <span class="arrow" aria-hidden="true">←</span>
-        <span class="chip chip-strong">Worker — faster-whisper</span>
+        <span class="chip chip-strong">Worker: faster-whisper</span>
         <span class="arrow" aria-hidden="true">←</span>
         <span class="chip">Postgres</span>
       </div>
@@ -225,13 +229,13 @@ docker compose -f deploy/docker-compose.yml up -d --no-build</pre>
 <footer class="footer">
   <div class="container footer-inner">
     <div class="footer-fa">
-      <strong>سخن</strong> — کیت گفتار به متنِ فارسی · لایسنس PolyForm Noncommercial (غیرتجاری رایگان)
+      <strong>سخن</strong> · کیت تبدیل گفتار فارسی به متن · مجوز PolyForm Noncommercial (رایگان برای استفادهٔ غیرتجاری)
     </div>
     <nav>
       <a href="https://github.com/Abolfazlrwm/sokhan" rel="noopener">GitHub</a>
       <a href="https://github.com/Abolfazlrwm/sokhan/discussions" rel="noopener">Discussions</a>
       <a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">Live demo</a>
-      <a href="https://huggingface.co/Abol0pati/whisper-small-fa-sokhan" rel="noopener">Model card</a>
+      <a href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2" rel="noopener">Model card</a>
       <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/docs/ROADMAP.md" rel="noopener">Roadmap</a>
       <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/docs/architecture.md" rel="noopener">Architecture</a>
     </nav>
