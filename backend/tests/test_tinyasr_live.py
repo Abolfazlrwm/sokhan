@@ -32,7 +32,8 @@ def test_fixture_clips_come_back_as_persian_segments_inside_each_clip(monkeypatc
         duration = len(samples) / 16000
         segments = transcriber.transcribe(samples, 16000, "fa")
         text = " ".join(segment.text for segment in segments)
-        print(f"{row['audio_file']}: {text}")
+        # An annotation on the job, so the run page shows what came back.
+        print(f"::notice title=TinyASR fa::{row['audio_file']}: {text}")
 
         assert segments, row["audio_file"]
         assert all(0 <= s.start <= s.end <= duration + 0.1 for s in segments)
