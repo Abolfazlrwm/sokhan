@@ -68,6 +68,7 @@ compatibility is not, on purpose:
 | Install | Pinning |
 | --- | --- |
 | API/worker image (`backend/Dockerfile`) | `pip install --require-hashes -r backend/requirements.txt`, then `pip check`; the project itself is installed from the build context with `--no-deps` |
+| TinyASR library in that image (`backend/scripts/build_tinyasr.sh`) | built from a pinned commit with a pinned Rust toolchain; rustup's installer is checked against its published SHA-256; the library has no Rust dependencies |
 | Bot image (`bot/Dockerfile`) | `pip install --require-hashes -r bot/requirements.txt`; the bot itself from the build context with `--no-deps`, then `pip check` |
 | Bot Space (`bot/space/requirements.txt`) | exact versions without hashes, because the Space build installs them next to its own Gradio and `spaces` pins; torch stays at 2.10.0 for CUDA 12, and its two advisories, in code paths the Space does not use, are recorded in `bot/space/osv-scanner.toml` |
 | Dashboard image (`web/Dockerfile`) | `npm ci` from `web/package-lock.json` (integrity hashes) |

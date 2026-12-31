@@ -15,6 +15,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   engine in the same run (-4.21 to -1.66). Its training data is not fully
   published, so overlap with these clips cannot be checked
   ([benchmarks](benchmarks/README.md#tinyasr)).
+- `ENGINE=tinyasr` transcribes with a TinyASR language pack instead of
+  faster-whisper: `TINYASR_PACK=fa` (34.2 MiB) or `en-fa`. The API image
+  builds TinyASR's library from a pinned commit with a pinned Rust
+  toolchain (`backend/scripts/build_tinyasr.sh`) and ships it with its
+  licence. Its segments carry no confidence, so none is flagged for
+  review. The default engine is unchanged
+  ([ADR 0012](docs/adr/0012-tinyasr-engine.md)).
+- The speed benchmark measures the `fa` pack through the product's steps:
+  2.66 seconds per audio minute and a peak of 308.3 MB resident, against
+  33.52 seconds and 1389.4 MB for the default engine on the same AMD EPYC
+  7763 runner.
+- A `tinyasr` CI job builds the library and transcribes fixture clips
+  through the engine, and the compose smoke test checks that the image's
+  library loads.
 
 ### Changed
 
@@ -22,6 +36,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   default engine scored 13.83% (12.06 to 15.60). On an AMD runner, 46 of
   its 500 transcripts differed from the Intel runner's of the day before
   despite the pinned CTranslate2 kernels; the README now says so.
+- The README, its Persian version and the project site show that run, with
+  TinyASR's packs next to the Whisper engines, and the speed run with the
+  `fa` pack. `/healthz` (`whisper_model`), the `sokhan_build_info` metric
+  and the `model` field of the OpenAI-compatible response name the engine
+  in use, `tinyasr:<pack>` with TinyASR.
 
 ### Fixed
 

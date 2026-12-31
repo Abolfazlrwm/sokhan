@@ -60,8 +60,12 @@ TinyASR's card says its models were trained primarily on YODAS v3 and does
 not list the rest of their training data, so whether they saw these Common
 Voice clips cannot be checked; rule 2 below already drops sentences found
 in the Persian part of YODAS2. In this run `fa` decoded on an AMD EPYC 9V74
-(AVX-512 VNNI) and `en-fa` on an AMD EPYC 7763 (AVX2); whether TinyASR's
-transcripts change with the CPU has not been checked yet.
+(AVX-512 VNNI) and `en-fa` on an AMD EPYC 7763 (AVX2). In a second run of
+the workflow on #186
+([run 52979739868](https://github.com/Abolfazlrwm/sokhan/actions/runs/52979739868))
+`en-fa` decoded on an AMD EPYC 9V74 and gave the same 500 transcripts, so
+TinyASR's AVX2 and AVX-512 kernels agreed on this set; `fa` ran on the same
+CPU model both times, also with the same transcripts.
 
 ### How the set is built
 
@@ -139,10 +143,12 @@ The fetch step downloads the test split, about 376 MB:
     python benchmarks/benchmark_wer.py --manifest benchmarks/data/heldout/manifest.csv \
         --models small --output /tmp/heldout-small.json
 
-A TinyASR pack needs the library built with its C API, as in the
-workflow's build step, and `TINYASR_LIBRARY` pointing at it:
+A TinyASR pack needs the library built with its C API, which
+`backend/scripts/build_tinyasr.sh` does as the workflow and the API image
+do, and `TINYASR_LIBRARY` pointing at it:
 
-    TINYASR_LIBRARY=/path/to/libtinyasr.so python benchmarks/benchmark_wer.py \
+    sh backend/scripts/build_tinyasr.sh /tmp/tinyasr
+    TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so python benchmarks/benchmark_wer.py \
         --manifest benchmarks/data/heldout/manifest.csv \
         --models tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
 
@@ -152,10 +158,11 @@ workflow's build step, and `TINYASR_LIBRARY` pointing at it:
 10-minute recording and runs it through the same steps as
 `POST /v1/audio/transcriptions`: streaming decode, windows cut at pauses,
 the engine with the product's default settings (CPU int8, beam 5, VAD, word
-timestamps for line confidence), merge and post-processing. Each model runs
-in its own process, one after the other on the same runner.
+timestamps for line confidence; TinyASR with beam 4 and its own VAD), merge
+and post-processing. Each model runs in its own process, one after the
+other on the same runner.
 
-Two runs of the [Speed benchmark](../.github/workflows/benchmark-speed.yml)
+Three runs of the [Speed benchmark](../.github/workflows/benchmark-speed.yml)
 workflow on GitHub runners with 4 vCPUs, recording of 601.03 seconds from 121
 clips, median of three passes:
 
@@ -165,6 +172,9 @@ clips, median of three passes:
 | | `small` | 0.84 | 17.71 | 37.88 | 819.6 | 1593.9 |
 | AMD EPYC 7763, #149 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52833208720)) | default | 0.67 | 33.59 | 118.85 | 1011.8 | 1389.3 |
 | | `small` | 0.78 | 22.06 | 70.57 | 604.7 | 1602.7 |
+| AMD EPYC 7763, #187 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52969743570)) | default | 0.58 | 33.52 | 117.33 | 1011.1 | 1389.4 |
+| | `small` | 0.80 | 22.74 | 73.12 | 604.1 | 1721.2 |
+| | TinyASR `fa` | 0.24 | 2.66 | 8.14 | 177.4 | 308.3 |
 
 The kernels are not pinned here, so each runner shows what a deployment on
 that CPU would get. On Intel, CTranslate2 uses MKL, which pre-packs the
@@ -172,10 +182,14 @@ weight matrices at load time by default (`CT2_PACKED_GEMM`); that is the
 likely reason for the larger resident memory there. Every pass and the
 provenance are in [results/speed/](results/speed/). A continuous recording is
 the cheap case: Whisper encodes 30-second windows, so many short clips cost
-more per minute of audio than one long file.
+more per minute of audio than one long file. TinyASR decoded on the 4 vCPUs
+(`threads` 4); its memory is the whole Python process, engine included.
 
     python benchmarks/heldout.py fetch
     python benchmarks/speed.py run --model small --out /tmp/speed-small.json
+    sh backend/scripts/build_tinyasr.sh /tmp/tinyasr
+    TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so python benchmarks/speed.py run \
+        --model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239 --out /tmp/speed-tinyasr.json
 
 ## Long recordings and babble
 
