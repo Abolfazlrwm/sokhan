@@ -112,12 +112,12 @@ scaling, backups, retention and the operator CLI are in
 
 The browser demo downloads the page and the model weights; it does not
 upload the audio. A self-hosted installation keeps recordings under
-`DATA_DIR` and transcripts and usage in its database.
-`AUDIO_RETENTION_DAYS` deletes the recordings of finished jobs after that
-many days and keeps their transcripts; it is off by default. Users can
-export their data or delete their account from the Account page. Summaries
-are off by default; turned on, they send transcript text to the LLM
-endpoint you configure.
+`DATA_DIR` and transcripts and usage in its database. Recordings of
+finished jobs are deleted after 7 days and their transcripts are kept;
+`AUDIO_RETENTION_DAYS` sets the window, and `0` keeps recordings until the
+job is deleted. Users can export their data or delete their account from
+the Account page. Summaries are off by default; turned on, they send
+transcript text to the LLM endpoint you configure.
 
 To check accuracy on your own material, evaluate representative recordings,
 with the speakers' permission, on a local instance
