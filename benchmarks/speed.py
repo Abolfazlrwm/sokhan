@@ -92,8 +92,14 @@ def _cpu_seconds() -> float:
     return usage.ru_utime + usage.ru_stime
 
 
-def transcribe_file(engine, path: Path, duration: float, language: str) -> list:
-    """The steps of POST /v1/audio/transcriptions (sokhan/api/routes_openai.py)."""
+def transcribe_file(
+    engine, path: Path, duration: float, language: str, windows: list | None = None
+) -> list:
+    """The steps of POST /v1/audio/transcriptions (sokhan/api/routes_openai.py).
+
+    With ``windows``, the ``(start, end)`` seconds of every decoded window are
+    appended to it.
+    """
     from sokhan.config import get_settings
     from sokhan.core.audio import iter_mono_16k_blocks
     from sokhan.core.chunking import DEFAULT_OVERLAP_SECONDS, iter_chunks
@@ -108,23 +114,33 @@ def transcribe_file(engine, path: Path, duration: float, language: str) -> list:
     for chunk in chunks:
         chunk_segments.append(engine.transcribe(chunk.samples, SAMPLE_RATE, language))
         chunk_starts.append(chunk.start)
+        if windows is not None:
+            windows.append((chunk.start, chunk.end))
     merged = merge_chunks(chunk_segments, chunk_starts, DEFAULT_OVERLAP_SECONDS, duration)
     return postprocess_segments(merged, get_settings())
+
+
+def build_engine(model: str) -> tuple:
+    """The product engine over weights already on disk, and their commit.
+
+    The weights are downloaded first, so loading them holds no network time.
+    """
+    from faster_whisper.utils import download_model
+    from sokhan.core.transcribe import FasterWhisperTranscriber, model_revision
+
+    model_id, pinned = benchmark_wer.parse_model_spec(model)
+    revision = pinned or model_revision(model_id)
+    model_path = download_model(model_id, revision=revision)
+    engine = FasterWhisperTranscriber(model_size=model_path, revision=revision)
+    return engine, benchmark_wer.resolved_revision(model_path) or revision
 
 
 def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
     import resource
 
-    from faster_whisper.utils import download_model
     from sokhan.config import get_settings
-    from sokhan.core.transcribe import FasterWhisperTranscriber, model_revision
 
-    model_id, pinned = benchmark_wer.parse_model_spec(model)
-    revision = pinned or model_revision(model_id)
-    # Downloaded first and loaded from disk, so the load time holds no network.
-    model_path = download_model(model_id, revision=revision)
-    engine = FasterWhisperTranscriber(model_size=model_path, revision=revision)
-
+    engine, revision = build_engine(model)
     started = time.perf_counter()
     engine._load()
     load_seconds = time.perf_counter() - started
@@ -148,7 +164,7 @@ def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
     settings = get_settings()
     return {
         "model": model,
-        "model_revision": benchmark_wer.resolved_revision(model_path) or revision,
+        "model_revision": revision,
         "device": settings.whisper_device,
         "compute_type": settings.whisper_compute_type,
         "beam_size": settings.whisper_beam_size,
