@@ -223,41 +223,67 @@ how it does on a real interview or meeting. The
 workflow runs each condition in its own job and pairs it with the clean
 run.
 
-Results of the workflow on `main` at `13698f9`
-([run 52914272812](https://github.com/Abolfazlrwm/sokhan/actions/runs/52914272812),
-2026-12-31): the default engine at `88ba02d3`, the 500 held-out clips
-(2,499.78 seconds, 3,421 reference words), each condition in its own job
-with the CTranslate2 kernels pinned as in the held-out run.
+Two runs of the workflow, both on the 500 held-out clips (2,499.78
+seconds, 3,421 reference words) with each condition in its own job:
 
-| Condition | WER | 95% interval | CER | Paired difference from clean, points (95% interval) |
-| --- | ---: | ---: | ---: | ---: |
-| Clean, each clip its own file | 13.65% | 11.90–15.42 | 3.80% | |
-| Babble at 20 dB | 18.80% | 16.85–20.88 | 6.33% | +5.14 (+3.82 to +6.52) |
-| Babble at 10 dB | 35.22% | 32.08–38.31 | 17.72% | +21.57 (+18.93 to +24.27) |
-| Babble at 5 dB | 56.56% | 52.58–60.70 | 35.14% | +42.91 (+39.15 to +46.66) |
-| Babble at 0 dB | 95.26% | 90.86–99.58 | 67.49% | +81.61 (+77.28 to +86.06) |
+- **Whisper**, the Persian fine-tune at `88ba02d3` (`ENGINE=whisper`), on
+  `main` at `13698f9`
+  ([run 52914272812](https://github.com/Abolfazlrwm/sokhan/actions/runs/52914272812),
+  2026-12-31), with the CTranslate2 kernels pinned as in the held-out run.
+- **TinyASR**, the `fa` pack at `0b8ad96c` (`ENGINE=tinyasr`), its library
+  at `c2e03f2`, on #188
+  ([run 53031050861](https://github.com/Abolfazlrwm/sokhan/actions/runs/53031050861),
+  2026-12-31).
 
-Joined into five recordings (41.7 minutes), the clips were cut into 101
+| Condition | Engine | WER | 95% interval | CER | Paired difference from clean, points (95% interval) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Clean, each clip its own file | Whisper | 13.65% | 11.90–15.42 | 3.80% | |
+| | TinyASR | 10.87% | 9.41–12.35 | 2.58% | |
+| Babble at 20 dB | Whisper | 18.80% | 16.85–20.88 | 6.33% | +5.14 (+3.82 to +6.52) |
+| | TinyASR | 14.56% | 12.86–16.42 | 4.95% | +3.68 (+2.60 to +4.83) |
+| Babble at 10 dB | Whisper | 35.22% | 32.08–38.31 | 17.72% | +21.57 (+18.93 to +24.27) |
+| | TinyASR | 26.86% | 24.17–29.54 | 14.94% | +15.99 (+13.54 to +18.43) |
+| Babble at 5 dB | Whisper | 56.56% | 52.58–60.70 | 35.14% | +42.91 (+39.15 to +46.66) |
+| | TinyASR | 49.78% | 46.20–53.32 | 37.01% | +38.91 (+35.47 to +42.36) |
+| Babble at 0 dB | Whisper | 95.26% | 90.86–99.58 | 67.49% | +81.61 (+77.28 to +86.06) |
+| | TinyASR | 81.82% | 78.65–84.70 | 71.41% | +70.94 (+67.79 to +73.99) |
+
+Joined into five recordings, the clips were cut into 101
 windows, every one at a pause; 15 of those pauses fell inside a clip's
-speech rather than between clips. Scored per recording, WER was 14.94%
-(13.46–16.52, resampling windows) against 13.62% for the clean transcripts
-of the same clips joined and scored the same way: the long-file path adds
-1.32 points (+0.23 to +2.46). The same job on #156, on another CPU model,
-produced the same five transcripts.
+speech rather than between clips. The windows come before the engine, so
+both runs decoded the same ones. Scored per recording, Whisper's WER was
+14.94% (13.46–16.52, resampling windows) against 13.62% for its clean
+transcripts of the same clips joined and scored the same way: the
+long-file path adds 1.32 points (+0.23 to +2.46). The same job on #156, on
+another CPU model, produced the same five transcripts. TinyASR's WER was
+11.78% (10.56–13.13) against 10.87%, 0.91 points more (+0.18 to +1.63).
 
-| Clean clips by length | Clips | Words | WER | 95% interval |
-| --- | ---: | ---: | ---: | ---: |
-| Under 3 s | 34 | 95 | 22.11% | 10.53–35.62 |
-| 3 to 5 s | 262 | 1,323 | 13.23% | 10.83–15.56 |
-| 5 to 7 s | 134 | 1,174 | 14.40% | 11.07–17.74 |
-| 7 s and longer | 70 | 829 | 12.30% | 8.85–16.27 |
+| Clean clips by length | Clips | Words | Whisper WER | 95% interval | TinyASR WER | 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Under 3 s | 34 | 95 | 22.11% | 10.53–35.62 | 23.16% | 11.70–36.46 |
+| 3 to 5 s | 262 | 1,323 | 13.23% | 10.83–15.56 | 10.66% | 8.41–12.86 |
+| 5 to 7 s | 134 | 1,174 | 14.40% | 11.07–17.74 | 9.97% | 7.63–12.31 |
+| 7 s and longer | 70 | 829 | 12.30% | 8.85–16.27 | 11.10% | 8.16–14.27 |
 
-Competing voices are the weak point: the paired difference is +5.14 points
-at 20 dB, +21.57 at 10 dB and +42.91 at 5 dB, and at 0 dB most words are
-wrong. Decoding long files instead of single sentences costs 1.32 points.
-Clips under three seconds score worst, but 34 clips (95 words) are too few
-to say by how much. Per-clip transcripts and provenance are in
-[results/conditions/2026-12-31.json](results/conditions/2026-12-31.json).
+Competing voices are the weak point of both engines. TinyASR's WER is the
+lower one at every level, though the intervals overlap at 5 dB, and the
+two fail differently: at 5 and 0 dB TinyASR returned no text for 114 and
+245 of the 500 clips, while Whisper wrote more words than the references
+hold (3,751 and 3,844 against 3,421). A clip with no text counts every one
+of its characters as an error, while a wrong word usually still matches
+some letters of the right one, which is why TinyASR's CER is the higher
+one at those two levels. Decoding long files instead of single sentences
+costs 1.32 points with Whisper and 0.91 with TinyASR. Clips under three
+seconds score worst with both, but 34 clips (95 words) are too few to say
+by how much.
+
+For TinyASR the clean figure is also the held-out one: after normalization
+its 500 transcripts match those of `benchmark_wer.py` in the held-out run,
+so the product's post-processing changed only punctuation and spacing,
+which the scoring drops. Per-clip transcripts and provenance are in
+[results/conditions/2026-12-31.json](results/conditions/2026-12-31.json)
+(Whisper) and
+[results/conditions/2026-12-31-tinyasr.json](results/conditions/2026-12-31-tinyasr.json).
 
     python benchmarks/heldout.py fetch
     python benchmarks/conditions.py run --condition clean --model small --out /tmp/clean.json
@@ -265,6 +291,9 @@ to say by how much. Per-clip transcripts and provenance are in
         --out /tmp/babble-10.json
     python benchmarks/conditions.py report /tmp/clean.json /tmp/babble-10.json \
         --out /tmp/conditions.json
+
+For TinyASR, build the library as for the speed benchmark, set
+`TINYASR_LIBRARY` and pass `--model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239`.
 
 ## Scoring
 
