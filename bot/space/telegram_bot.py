@@ -5,6 +5,10 @@ refusals, "received") go back in the webhook response itself; a file is
 queued for one worker thread, which downloads it to a temporary directory,
 transcribes it, replies and deletes it. Nothing is kept: no database, no
 account, no copy of the audio or the text.
+
+Hugging Face does not let Spaces connect to api.telegram.org, so on the
+Space the worker's Bot API calls go to a relay that forwards them
+(deploy/telegram_relay.py); `api_root` names it.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ import logging
 import queue
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +32,12 @@ from sokhan_bot.texts import fa_digits
 logger = logging.getLogger(__name__)
 
 API_ROOT = "https://api.telegram.org"
+# A request is sent again after a dropped connection or a gateway error from
+# the relay, never after Telegram's own refusal. A message whose answer was
+# lost may then arrive twice, which is better than a transcript that never
+# arrives.
+ATTEMPTS = 3
+GATEWAY_ERRORS = frozenset({502, 503, 504})
 # The Bot API lets a bot download files up to 20 MB.
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 
@@ -111,15 +122,40 @@ def reply(chat_id: int, text: str, message_id: int | None = None) -> dict:
 class BotApi:
     """The Bot API methods the worker needs. Errors never carry a URL, which holds the token."""
 
-    def __init__(self, token: str, http: httpx.Client | None = None) -> None:
-        self._base = f"{API_ROOT}/bot{token}"
-        self._files = f"{API_ROOT}/file/bot{token}"
+    def __init__(
+        self,
+        token: str,
+        http: httpx.Client | None = None,
+        api_root: str = API_ROOT,
+        retry_delay_seconds: float = 2.0,
+    ) -> None:
+        self._base = f"{api_root}/bot{token}"
+        self._files = f"{api_root}/file/bot{token}"
         self._http = http or httpx.Client(timeout=60)
+        self._retry_delay = retry_delay_seconds
+
+    def _send(self, method: str, url: str, **options: Any) -> httpx.Response:
+        attempt = 1
+        while True:
+            try:
+                response = self._http.request(method, url, **options)
+                if response.status_code not in GATEWAY_ERRORS or attempt == ATTEMPTS:
+                    return response
+            except httpx.TransportError:
+                if attempt == ATTEMPTS:
+                    raise
+            time.sleep(self._retry_delay * attempt)
+            attempt += 1
 
     def call(self, method: str, **params: object) -> Any:
-        body = self._http.post(f"{self._base}/{method}", json=params).json()
+        response = self._send("POST", f"{self._base}/{method}", json=params)
+        try:
+            body = response.json()
+        except ValueError:
+            raise BotApiError(f"{method}: HTTP {response.status_code}, not JSON") from None
         if not body.get("ok"):
-            raise BotApiError(f"{method}: {body.get('description')}")
+            reason = body.get("description") or f"HTTP {response.status_code}"
+            raise BotApiError(f"{method}: {reason}")
         return body["result"]
 
     def send(self, call: dict) -> None:
@@ -127,13 +163,12 @@ class BotApi:
         self.call(params.pop("method"), **params)
 
     def download(self, file_id: str, target: Path) -> None:
+        """Save a file of at most MAX_DOWNLOAD_BYTES, read whole so that a retry starts clean."""
         file_path = self.call("getFile", file_id=file_id)["file_path"]
-        with self._http.stream("GET", f"{self._files}/{file_path}") as response:
-            if response.status_code != 200:
-                raise BotApiError(f"file download answered {response.status_code}")
-            with target.open("wb") as handle:
-                for block in response.iter_bytes():
-                    handle.write(block)
+        response = self._send("GET", f"{self._files}/{file_path}")
+        if response.status_code != 200:
+            raise BotApiError(f"file download answered {response.status_code}")
+        target.write_bytes(response.content)
 
 
 class Bot:

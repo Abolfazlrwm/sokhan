@@ -12,6 +12,8 @@ windows, merging and post-processing run on the Space's CPU as in the API
   signed-in caller's.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
+Variable: TELEGRAM_API_ROOT, the relay for Bot API calls, which Hugging Face
+does not let a Space make to api.telegram.org itself.
 The published accuracy was measured on CPU with int8 weights; here the same
 int8 weights run with float16 compute, which has not been measured.
 """
@@ -22,6 +24,8 @@ import torch  # noqa: F401  (loads the CUDA 12 cuBLAS that CTranslate2 uses on t
 import hmac
 import logging
 import os
+import threading
+import time
 from pathlib import Path
 
 import gradio as gr
@@ -38,6 +42,7 @@ import transcription
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # httpx logs every request URL at INFO, and a Bot API URL carries the token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+logger = logging.getLogger(__name__)
 
 SPACE_ID = os.environ.get("SPACE_ID", "Abol0pati/sokhan-bot")
 MAX_SECONDS = 300
@@ -96,16 +101,35 @@ def transcribe_for_bot(path: Path) -> str:
 
 
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_API_ROOT = os.environ.get("TELEGRAM_API_ROOT", "").rstrip("/") or telegram_bot.API_ROOT
 bot = None
 bot_username = ""
+
+
+def find_bot_username(api: telegram_bot.BotApi) -> None:
+    """Learn the bot's name for the page, asking every minute until Telegram answers.
+
+    The link on the page also shows that the Space reaches the Bot API; the
+    deploy job checks for it.
+    """
+    global bot_username
+    while True:
+        try:
+            bot_username = api.call("getMe")["username"]
+            return
+        except telegram_bot.BotApiError as error:
+            logger.error("Telegram refused getMe (%s); the page shows no bot link", error)
+            return
+        except Exception as error:
+            logger.warning("getMe failed (%r); asking again in a minute", error)
+            time.sleep(60)
+
+
 if BOT_TOKEN:
-    bot_api = telegram_bot.BotApi(BOT_TOKEN)
+    bot_api = telegram_bot.BotApi(BOT_TOKEN, api_root=TELEGRAM_API_ROOT)
     bot = telegram_bot.Bot(bot_api, transcribe_for_bot, MAX_SECONDS)
     bot.start()
-    try:
-        bot_username = bot_api.call("getMe")["username"]
-    except Exception:
-        logging.getLogger(__name__).warning("getMe failed; the page shows no bot link")
+    threading.Thread(target=find_bot_username, args=(bot_api,), daemon=True).start()
 SECRET = telegram_bot.webhook_secret(BOT_TOKEN) if BOT_TOKEN else ""
 
 
