@@ -27,13 +27,19 @@ leaves your device.
 
 ![Upload, transcription and archive search in the self-hosted dashboard](docs/assets/demo.gif)
 
-## Browser demo
+## Try it
 
-The [demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) runs a
-smaller Persian model on your CPU through WebAssembly: record a voice
+The [browser demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)
+runs a smaller Persian model on your CPU through WebAssembly: record a voice
 message or pick a sample, then copy the text or download TXT, SRT or WebVTT.
 It uses a different model from the server, and its accuracy is measured
 separately ([browser results](benchmarks/README.md#browser-demo-accuracy)).
+
+The Telegram bot [@sokhan_repo_bot](https://t.me/sokhan_repo_bot) runs the
+server's default engine on a free Hugging Face ZeroGPU Space: send a voice
+message or an audio file of up to five minutes and it replies with the
+transcript. Nothing is stored, and a daily GPU quota limits how much it
+transcribes ([how it works](bot/space/README.md)).
 
 ## Accuracy
 
