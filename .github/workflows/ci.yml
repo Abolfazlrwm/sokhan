@@ -192,6 +192,11 @@ jobs:
       - name: Build the web image
         run: docker build --pull -t sokhan-web:ci web
 
+      - name: Build the bot image
+        run: |
+          docker build --pull -t sokhan-bot:ci bot
+          docker run --rm sokhan-bot:ci python -c "import sokhan_bot.main"
+
       # Real integration smoke: bring up the actual stack the self-hoster
       # runs (postgres + redis + api), wait for /healthz, and assert the
       # public surfaces answer. Validates wiring the unit tests cannot see.

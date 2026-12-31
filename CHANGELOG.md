@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Added
+
+- The Telegram bot ships as an image (`ghcr.io/abolfazlrwm/sokhan-bot`)
+  and runs with the rest of the stack under the compose profile
+  `telegram`: `docker compose -f deploy/docker-compose.yml --profile
+  telegram up -d` ([deployment guide](docs/deployment.md#9-telegram-bot)).
+
 ## [1.17.0] - 2026-12-31
 
 The README's accuracy figures now come from 500 held-out Common Voice

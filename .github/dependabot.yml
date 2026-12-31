@@ -91,6 +91,15 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
+    directory: /bot
+    schedule:
+      interval: weekly
+    ignore:
+      # the same base image as the API, kept on the same Python minor
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker
     directory: /web
     schedule:
       interval: weekly

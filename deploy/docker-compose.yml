@@ -161,6 +161,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The Telegram bot starts only with `--profile telegram`. It needs
+  # TELEGRAM_BOT_TOKEN and the same BOT_API_SECRET as the API, talks to the
+  # API over this network and keeps its per-user tokens on a volume.
+  bot:
+    image: ghcr.io/abolfazlrwm/sokhan-bot:latest
+    build:
+      context: ../bot
+    profiles: [telegram]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_API_SECRET: ${BOT_API_SECRET:-}
+      API_BASE_URL: http://api:8000
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
+    volumes:
+      - bot-data:/app/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   sokhan-data:
+  bot-data:
