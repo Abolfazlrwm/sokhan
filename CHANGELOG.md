@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - `docs/ROADMAP.md` lists only open work, each item with how it will be
   measured; shipped phases are in this changelog. The old page still
   described the MIT license and the 37-clip fixture as the evaluation rule.
+- `docs/architecture.md` describes the orthography polish after the
+  punctuation pass, the 7-day audio retention and the ZeroGPU bot.
 
 ### Fixed
 

@@ -55,7 +55,7 @@ sequenceDiagram
 
 ## Request flow
 
-1. **Upload** — a client (browser or bot) posts multipart audio to
+1. **Upload.** A client (browser or bot) posts multipart audio to
    `POST /jobs`. An exhausted allowance is refused before any byte is
    stored (an advisory check without a row lock; the transaction ends
    before file I/O). The file is streamed to
@@ -67,7 +67,7 @@ sequenceDiagram
    client's file name is only a display name (`core/filenames.py`): path
    components, control and bidi-override characters are removed and it is
    capped at 255 characters; it never reaches the filesystem.
-2. **Process** — the worker decodes to mono 16 kHz PCM (PyAV, no external
+2. **Process.** The worker decodes to mono 16 kHz PCM (PyAV, no external
    ffmpeg) and splits it into windows of at most 30 seconds, the most
    Whisper decodes at once. Each window ends in the longest pause of its
    last 10 seconds (`core/chunking.py::find_pause`: 25 ms frames, level
@@ -87,22 +87,26 @@ sequenceDiagram
    Peak worker RAM tracks one 30-second window, not the file: a full decode
    holds the whole recording as 16 kHz float32 samples (about 230 MB per
    hour of audio), the streaming path one window and a block buffer.
-   Diarization engines that need the whole signal (`energy`, `pyannote`
-   — every engine whose `requires_full_audio` is true) automatically take
+   Diarization engines that need the whole signal (`energy`, `pyannote`:
+   every engine whose `requires_full_audio` is true) automatically take
    the legacy full decode; `test_streaming.py` proves both paths produce
    identical chunks.
-3. **Post-process** — when `PUNCTUATION_ENABLED` (default), each merged
+3. **Post-process.** When `PUNCTUATION_ENABLED` (default), each merged
    segment passes the rule-based Persian punctuation restoration
    (`core/punctuation.py`): terminal `؟` on question sentences, `.` on
    declaratives, Latin `,`/`;`/`?` mapped to their Persian counterparts and
-   spacing fixed around every mark. The pass is deterministic and the WER
-   benchmark path bypasses it, so measured numbers stay comparable.
-4. **Persist** — merged segments (including the engine's confidence: the
+   spacing fixed around every mark. When `FA_POLISH` (default), the
+   orthography polish follows (`core/fa_polish.py`: ZWNJ, Arabic
+   look-alikes, split imperatives; spelling only, never rewording). Both
+   passes are deterministic. The held-out benchmark decodes without them
+   and scores punctuation-free text; the conditions benchmark goes through
+   them, as the product does.
+4. **Persist.** Merged segments (including the engine's confidence: the
    mean probability of the segment's words, from faster-whisper's word
    timestamps), plain text and a search-normalized copy of the text
    (`normalize_for_search`: `normalize_persian` plus punctuation stripping)
    go to Postgres; usage seconds are appended.
-5. **Consume** — clients poll `GET /jobs/{id}` for progress and fetch
+5. **Consume.** Clients poll `GET /jobs/{id}` for progress and fetch
    `GET /jobs/{id}/transcript?format=txt|srt|vtt|json|docx` when done.
    Segments below `LOW_CONFIDENCE_THRESHOLD` are flagged for human review
    in the exports (`⚠` prefix) and the dashboard ("needs review" badge).
@@ -116,13 +120,16 @@ sequenceDiagram
 ## Storage notes
 
 - With `STREAMING_DECODE=true` (default) the worker never holds the whole
-  recording in memory — peak RAM is one 30-second window plus a block
+  recording in memory: peak RAM is one 30-second window plus a block
   buffer (see Request flow step 2). The OpenAI-compatible route decodes the
   same way.
   Diarization engines that need the full signal still use the one-shot
   decode.
 - Uploaded audio lives on the `sokhan-data` docker volume; exports are
-  generated on the fly from segments.
+  generated on the fly from segments. The audio of a finished job is
+  deleted after `AUDIO_RETENTION_DAYS` (7 by default, `0` keeps it until
+  the job is deleted); the purge runs after every job, at worker start and
+  at API start in inline mode (`core/retention.py`).
 
 ## Speaker diarization
 
@@ -132,8 +139,8 @@ decoded mono PCM and labels segments by temporal overlap (ADR 0003 defines the
 
 | Value | Engine | Labels |
 | --- | --- | --- |
-| `stub` (default) | no-op | none — speaker stays empty, exactly the v1 behaviour |
-| `energy` | short-time energy VAD plus a two-cluster k-means over log-band features, numpy only | `SPK_1`/`SPK_2` — **acoustic similarity, not verified speaker identity** |
+| `stub` (default) | no-op | none; the speaker stays empty, as in v1 |
+| `energy` | short-time energy VAD plus a two-cluster k-means over log-band features, numpy only | `SPK_1`/`SPK_2`: **acoustic similarity, not verified speaker identity** |
 | `pyannote` | `pyannote/speaker-diarization-3.1` pipeline | model-assigned speaker identities |
 
 Diarization is an enhancement, never a dependency: if the selected engine
@@ -184,13 +191,12 @@ Enforcement lives in the API layer:
   automatically; renewals stack the remaining time on top.
 - Operators grant subscriptions with `POST /admin/users/{email}/plan`
   authenticated by `X-Admin-Key` (constant-time comparison; the admin
-  surface answers 503 unless `ADMIN_API_KEY` is configured). There is
-  deliberately **no payment gateway** — plan changes are an operator
-  decision, not a checkout.
+  surface answers 503 unless `ADMIN_API_KEY` is configured). There is no
+  payment gateway: plan changes are an operator decision.
 
-Rejections are transparent, not silent: the dashboard and the bot
-surface the same 402 codes (the bot checks a voice's length against the
-caller's plan before upload and answers `/quota` with live numbers).
+The dashboard and the bot show the same 402 codes (the bot checks a
+voice's length against the caller's plan before upload and answers
+`/quota` with the current numbers).
 
 ## Reliability and operations (1.6–1.7)
 
@@ -215,8 +221,9 @@ caller's plan before upload and answers `/quota` with live numbers).
   Prometheus metrics whose job series are read from the database at scrape
   time (`observability.py`); `/readyz` checks the database revision, storage
   and the broker.
-- **Privacy.** Audio retention, JSON export and self-service account
-  deletion (`core/retention.py`, `api/routes_account.py`).
+- **Privacy.** Audio retention (7 days by default), JSON export and
+  self-service account deletion (`core/retention.py`,
+  `api/routes_account.py`).
 - **Integrations.** `mcp-server/` exposes the REST API to AI agents over the
   Model Context Protocol.
 
@@ -261,7 +268,23 @@ new callbacks or call an LLM. They are **not** redactions.
 | Flag | Default | Effect when off |
 | --- | --- | --- |
 | `CELERY_ENABLED` | `true` | Jobs run inline in a daemon thread; no Redis needed |
+| `AUDIO_RETENTION_DAYS` | `7` | `0` keeps recordings until their job is deleted |
 | `SUMMARY_ENABLED` | `false` | Jobs complete without a summary; no LLM calls |
 | `DIARIZATION_ENGINE` | `stub` | Jobs complete without speaker labels; `energy`/`pyannote` opt in (see above) |
 | `MAIL_BACKEND` / `SMTP_HOST` | `auto` / empty | No email: the dashboard hides password reset and verification ([deployment](deployment.md#7-email-password-reset-and-verification)) |
 | `REQUIRE_VERIFIED_EMAIL` | `false` | Unverified accounts may upload; when on, uploads answer `403 email_unverified` until the address is confirmed |
+
+## The Telegram bot without a server
+
+`bot/space/` runs a reduced bot on a Hugging Face ZeroGPU Space and does
+not use the API, the database or Celery. Telegram posts each update to the
+Space's `/telegram` route, which answers quick replies in the webhook
+response and queues a file for one worker thread. The worker downloads it
+to a temporary directory and calls the Space's queued `/transcribe`
+endpoint, which cuts the product's pause-cut windows on the CPU, decodes
+all of them in one `@spaces.GPU` call with `FasterWhisperTranscriber`, and
+merges and post-processes them as step 3 does. The bot calls `/transcribe`
+through the public address with the owner's token, so ZeroGPU counts the
+GPU time against that account. Nothing is stored. The *Bot Space* workflow
+uploads the app with `backend/sokhan`, checks the endpoint on a fixture
+clip and registers the webhook.
