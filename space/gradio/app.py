@@ -42,11 +42,11 @@ except ImportError:  # copied without the backend: serve the raw text
 
 
 def post_process(text: str) -> str:
-    """fa_polish -> punctuation, the same order the backend pipeline uses."""
-    if polish_transcript:
-        text = polish_transcript(text)
+    """Punctuation, then the orthography polish: the order of sokhan.core.postprocess."""
     if restore_punctuation:
         text = restore_punctuation(text)
+    if polish_transcript:
+        text = polish_transcript(text)
     return text
 
 
