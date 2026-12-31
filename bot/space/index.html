@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ربات تلگرام سخن</title>
+<style>
+  body { font-family: Vazirmatn, Tahoma, sans-serif; line-height: 1.9; max-width: 42rem;
+         margin: 2rem auto; padding: 0 1rem; color: #1f2933; background: #fbfbfc; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+  code, pre { direction: ltr; text-align: left; font-family: ui-monospace, monospace; }
+  pre { background: #eef1f5; padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
+  a { color: #1d4ed8; }
+</style>
+</head>
+<body>
+<h1>ربات تلگرام سخن</h1>
+<p>پیام صوتی یا فایل صوتی تا ۵ دقیقه را به {bot_link} بفرستید تا متن فارسی‌اش را برگرداند.</p>
+<p>این Space همان موتور پیش‌فرض سرور سخن را روی سهمیهٔ رایگان ZeroGPU در Hugging Face اجرا
+می‌کند. صدا و متن ذخیره نمی‌شوند. اگر سهمیهٔ روزانه تمام شود، ربات این را می‌گوید؛ اگر Space
+مدتی بی‌استفاده بماند می‌خوابد و اولین پیام بعدی تا بیدار شدنش منتظر می‌ماند.</p>
+<p>دقت سنجیده‌شدهٔ این موتور و روش سنجش در
+<a href="https://github.com/Abolfazlrwm/sokhan#accuracy">README پروژه</a> آمده است؛ آن عددها
+روی CPU با وزن‌های int8 اندازه گرفته شده‌اند و اجرای این Space روی GPU جداگانه سنجیده نشده است.</p>
+<p>از Python هم می‌شود صدا داد:</p>
+<pre>from gradio_client import Client, handle_file
+
+client = Client("Abol0pati/sokhan-bot")
+print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))</pre>
+<p><a href="https://github.com/Abolfazlrwm/sokhan">کد و مستندات</a> ·
+<a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo">دموی مرورگری</a> ·
+مدل: <a href="https://huggingface.co/givia/whisper-large-v3-turbo-persian">givia/whisper-large-v3-turbo-persian</a>
+(CC-BY-4.0)، تبدیل‌شده به CTranslate2 در
+<a href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2">Abol0pati/whisper-large-v3-turbo-persian-ct2</a></p>
+</body>
+</html>

@@ -1,2 +1,4 @@
-# deploy/sync_space.py publishes the browser demo to the Hugging Face Space.
+# deploy/sync_space.py publishes the browser demo to the Hugging Face Space;
+# deploy/sync_bot_space.py publishes the bot Space and calls its endpoint.
 huggingface_hub>=2.8.0,<3.0
+gradio_client>=2.0

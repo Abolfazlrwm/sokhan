@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Publish the Telegram bot Space (bot/space/) and point the bot at it.
+
+Used by .github/workflows/bot-space.yml. The Space runs the product's
+engine code, so the upload bundles backend/sokhan and the two shared bot
+modules next to the app. In order:
+
+1. create the Space on ZeroGPU hardware if it does not exist;
+2. store the Space's HF token and, when set, TELEGRAM_BOT_TOKEN as secrets;
+3. upload the bundle (a new commit rebuilds the Space);
+4. wait until the Space runs and transcribe a fixture clip through
+   /transcribe, failing if nothing Persian comes back;
+5. with a bot token, register the Space's /telegram route as the webhook.
+
+    HF_TOKEN=... [TELEGRAM_BOT_TOKEN=...] python deploy/sync_bot_space.py
+
+BOT_SPACE_HF_TOKEN, when set, is the token stored in the Space for its
+calls to its own endpoint; a read-only token is enough. Otherwise HF_TOKEN
+is stored.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from huggingface_hub import HfApi
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "bot"), str(ROOT / "bot" / "space")]
+
+from telegram_bot import webhook_secret  # noqa: E402
+
+SPACE_ID = "Abol0pati/sokhan-bot"
+SPACE_HOST = "https://abol0pati-sokhan-bot.hf.space"
+HARDWARE = "zero-a10g"
+APP_FILES = (
+    "app.py",
+    "transcription.py",
+    "telegram_bot.py",
+    "index.html",
+    "requirements.txt",
+    "README.md",
+)
+BOT_MODULES = ("__init__.py", "split.py", "texts.py")
+FIXTURE_MANIFEST = ROOT / "benchmarks" / "data" / "manifest.csv"
+FAILED_STAGES = {"BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR", "NO_APP_FILE"}
+IDLE_STAGES = {"SLEEPING", "PAUSED", "STOPPED"}
+
+
+def build_bundle(target: Path) -> None:
+    for name in APP_FILES:
+        shutil.copy2(ROOT / "bot" / "space" / name, target / name)
+    shutil.copytree(
+        ROOT / "backend" / "sokhan",
+        target / "sokhan",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    (target / "sokhan_bot").mkdir()
+    for name in BOT_MODULES:
+        shutil.copy2(ROOT / "bot" / "sokhan_bot" / name, target / "sokhan_bot" / name)
+
+
+def wait_until_running(api: HfApi, timeout_seconds: int = 1800) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    stage = None
+    while time.monotonic() < deadline:
+        stage = api.get_space_runtime(SPACE_ID).stage
+        if stage in FAILED_STAGES:
+            raise SystemExit(f"the Space stopped at {stage}; see its logs on huggingface.co")
+        if stage == "RUNNING":
+            return
+        if stage in IDLE_STAGES:
+            api.restart_space(SPACE_ID)
+        time.sleep(20)
+    raise SystemExit(f"the Space did not start within {timeout_seconds} s (last stage {stage})")
+
+
+def check_transcription(token: str, attempts: int = 6) -> None:
+    from gradio_client import Client, handle_file
+
+    audio_file, _, reference = (
+        FIXTURE_MANIFEST.read_text(encoding="utf-8").splitlines()[1].partition("|")
+    )
+    clip = FIXTURE_MANIFEST.parent / audio_file
+    for attempt in range(1, attempts + 1):
+        try:
+            text = Client(SPACE_ID, hf_token=token, verbose=False).predict(
+                handle_file(str(clip)), api_name="/transcribe"
+            )
+            break
+        except Exception as error:  # the Space may still be restarting
+            print(f"attempt {attempt}: {error}")
+            if attempt == attempts:
+                raise
+            time.sleep(30)
+    print(f"reference:  {reference}\ntranscript: {text}")
+    if not any("\u0600" <= char <= "\u06ff" for char in text):
+        raise SystemExit("the endpoint returned no Persian text")
+
+
+def telegram(token: str, method: str, **params: object) -> Any:
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/{method}",
+        data=json.dumps(params).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        body = json.loads(response.read().decode("utf-8"))
+    if not body.get("ok"):
+        raise SystemExit(f"Telegram refused {method}: {body.get('description')}")
+    return body["result"]
+
+
+def register_webhook(bot_token: str) -> None:
+    telegram(
+        bot_token,
+        "setWebhook",
+        url=f"{SPACE_HOST}/telegram",
+        secret_token=webhook_secret(bot_token),
+        allowed_updates=["message"],
+        max_connections=4,
+    )
+    telegram(bot_token, "setMyCommands", commands=[{"command": "start", "description": "راهنما"}])
+    info = telegram(bot_token, "getWebhookInfo")
+    print(
+        f"webhook: {info.get('url')} (pending updates: {info.get('pending_update_count')}, "
+        f"last error: {info.get('last_error_message') or 'none'})"
+    )
+
+
+def main() -> int:
+    token = os.environ.get("HF_TOKEN", "")
+    if not token:
+        print("HF_TOKEN is not set.", file=sys.stderr)
+        return 1
+    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    api = HfApi(token=token)
+
+    api.create_repo(
+        SPACE_ID, repo_type="space", space_sdk="gradio", space_hardware=HARDWARE, exist_ok=True
+    )
+    if api.get_space_runtime(SPACE_ID).requested_hardware != HARDWARE:
+        api.request_space_hardware(SPACE_ID, HARDWARE)
+    api.add_space_secret(SPACE_ID, "HF_TOKEN", os.environ.get("BOT_SPACE_HF_TOKEN") or token)
+    if bot_token:
+        api.add_space_secret(SPACE_ID, "TELEGRAM_BOT_TOKEN", bot_token)
+    else:
+        print("TELEGRAM_BOT_TOKEN is not set: the Space runs without the bot.")
+
+    sha = os.environ.get("GITHUB_SHA", "")[:7] or "local"
+    with tempfile.TemporaryDirectory() as directory:
+        build_bundle(Path(directory))
+        commit = api.upload_folder(
+            folder_path=directory,
+            repo_id=SPACE_ID,
+            repo_type="space",
+            commit_message=f"sync from GitHub {sha}",
+            delete_patterns=["*.py", "*.html", "sokhan/**", "sokhan_bot/**"],
+        )
+    print(f"uploaded: {getattr(commit, 'commit_url', None) or 'no change'}")
+
+    # A new commit or secret restarts the Space; give the build a moment to begin.
+    time.sleep(60)
+    wait_until_running(api)
+    check_transcription(token)
+    if bot_token:
+        register_webhook(bot_token)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
