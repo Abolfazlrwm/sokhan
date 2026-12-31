@@ -67,14 +67,16 @@ falling back to an existing database.
 
 ## The browser demo and the sync-space workflow
 
-`space/` is the static demo where Whisper runs entirely client-side
+`space/` is the static demo where Whisper runs in the visitor's browser
 (transformers.js). The `Sync demo Space` workflow publishes it to
 hf.co/spaces/Abol0pati/sokhan-fa-demo on every push that touches
-`space/`, using the repo's `HF_TOKEN` Actions secret - so the public
-demo can never drift from `main`. `space/gradio/` is a separate,
-self-hostable app that serves the fine-tuned checkpoint with the
-production engine config; it is deliberately not uploaded to the public
-Space (HF's 2026 pricing gates hosted Gradio/Docker Spaces behind PRO).
+`space/`, using the repository's `HF_TOKEN` Actions secret, so the public
+demo always matches `main`. `space/gradio/` is a separate app for
+self-hosting that serves the fine-tuned checkpoint with the production
+engine settings on CPU. Since 2026 Hugging Face hosts Gradio and Docker
+Spaces on CPU only for paid plans; a free account may host two Gradio
+Spaces on ZeroGPU, which is where the Telegram bot Space (`bot/space/`,
+published by the `Bot Space` workflow) runs.
 
 ## Measurement-first rule
 

@@ -2,10 +2,10 @@
 """Publish the browser demo (space/) to the Hugging Face Space.
 
 Used by .github/workflows/sync-space.yml on every push that touches
-space/, so the live demo can never drift from main. The fine-tuned
-Gradio app in space/gradio/ is deliberately excluded: HF's 2026 pricing
-gates hosted Gradio/Docker Spaces behind PRO, so the public Space is the
-static page and gradio/ stays self-host only.
+space/, so the live demo always matches main. The Gradio app in
+space/gradio/ is left out: it decodes on CPU, and Hugging Face hosts CPU
+Gradio Spaces only on paid plans. The bot Space (bot/space/, ZeroGPU) has
+its own script, deploy/sync_bot_space.py.
 
 Run locally:
 

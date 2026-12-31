@@ -1,23 +1,16 @@
-"""Sokhan live demo — Persian speech-to-text in the browser.
+"""A self-hostable Gradio app: Sokhan's small fine-tune next to untuned small.
 
-Runs the exact engine Sokhan serves in production (faster-whisper on CPU,
-int8) over the LoRA fine-tuned Whisper checkpoint published on the Hub,
-with the same two Persian post-processing passes the backend pipeline
-applies: `fa_polish` (ZWNJ repair, Arabic look-alikes, split imperatives)
-and rule-based punctuation restoration. Raw Whisper output goes in —
-publishable Persian text comes out.
+It runs faster-whisper on CPU with int8 weights, as the server does, over
+the LoRA fine-tune of Whisper small published on the Hub
+(Abol0pati/whisper-small-fa-sokhan), and applies the server's two Persian
+text passes, the orthography polish and rule-based punctuation. A radio
+switches the same clip between the fine-tune and untuned small, and the
+transcript can be downloaded as SRT.
 
-Designed to be deployed as a Hugging Face Space (sdk: gradio), but it is a
-plain Gradio app: `python app.py` runs it locally too. The A/B radio lets
-anyone transcribe the same clip through the fine-tuned model and the
-untuned baseline, which is the honest way to hear what a fine-tune changes.
-Downloads: the polished transcript as SRT subtitles alongside the text.
-
-The backend's default engine is a Persian fine-tune of large-v3-turbo, not
-this checkpoint; the measured numbers of both families are in
-benchmarks/README.md. Persian Common Voice is colloquial and noisy, so every
-model still makes mistakes; this app lets people try the engine without
-self-hosting the whole service.
+The server's default engine is a different model, a Persian fine-tune of
+large-v3-turbo; the measured numbers of both are in benchmarks/. Run it from
+a repository checkout with `python app.py`. Copied elsewhere, it serves the
+raw Whisper text without the text passes.
 """
 
 from __future__ import annotations
@@ -31,10 +24,9 @@ from pathlib import Path
 import gradio as gr
 from faster_whisper import WhisperModel
 
-# The post-processing passes live in the backend package. When the app runs
-# from a repo checkout (the documented way), add backend/ to sys.path; when
-# someone copies space/gradio elsewhere, the demo still works — it just
-# serves the raw Whisper text instead of the polished one.
+# The text passes live in the backend package: from a repository checkout
+# backend/ goes on sys.path; a copy of space/gradio elsewhere serves the raw
+# Whisper text instead.
 _BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 if (_BACKEND_DIR / "sokhan").is_dir():
     sys.path.insert(0, str(_BACKEND_DIR))
@@ -44,7 +36,7 @@ from demo_files import resolve_upload, write_srt  # noqa: E402  (next to this fi
 try:
     from sokhan.core.fa_polish import polish_transcript
     from sokhan.core.punctuation import restore_punctuation
-except ImportError:  # copied standalone — degrade gracefully, stay honest
+except ImportError:  # copied without the backend: serve the raw text
     polish_transcript = None
     restore_punctuation = None
 
@@ -129,7 +121,7 @@ def transcribe(audio_path: str | None, label: str) -> tuple[str, str, str | None
 
     transcript = " ".join(seg.text for seg in demo_segments).strip()
     if not transcript:
-        transcript = "(متنی تشخیص داده نشد — شاید صدا بیش‌ازحد کوتاه یا نویزی بود.)"
+        transcript = "(متنی تشخیص داده نشد؛ شاید صدا خیلی کوتاه یا پرنویز بود.)"
 
     srt_path = write_srt(build_srt(demo_segments)) if demo_segments else None
 
@@ -144,17 +136,16 @@ def transcribe(audio_path: str | None, label: str) -> tuple[str, str, str | None
 
 TITLE = "سخن · تبدیل گفتار فارسی به نوشتار"
 DESCRIPTION = """
-دموی زنده‌ی موتور **Sokhan** — همان موتور faster-whisper که در خودِ محصول
-روی CPU سرو می‌شود، اینجا با چک‌پوینت ریزتنظیم‌شده با LoRA روی ۵۰۰ کلیپ
-Common Voice فارسی (آموزش رایگان روی T4 کولب) و با همان دو پست‌پروس متنی
-نسخهٔ سرور: پولیش ارتوگرافی فارسی (نیم‌فاصله، حروف عربی، فعل‌های شکسته) و
-بازگردانی نشانه‌گذاری.
+این اپ موتور faster-whisper سرور سخن را روی CPU و با وزن‌های int8 اجرا می‌کند،
+با چک‌پوینت small که سخن با LoRA روی ۵۰۰ کلیپ Common Voice فارسی ریزتنظیم کرده
+است، و همان دو پس‌پردازش متن سرور را روی خروجی می‌گذارد: اصلاح املای فارسی
+(نیم‌فاصله، حروف عربی، فعل‌های جداشده) و نشانه‌گذاری.
 
-داده‌ی آموزش این مدل کم است و Common Voice فارسی محاوره‌ای و پرنویز است؛
-همه‌ی مدل‌ها اشتباه می‌کنند. موتور پیش‌فرض محصول مدل دیگری است و عددهای
-سنجیده‌شده‌ی هر دو در benchmarks/README.md آمده‌اند. برای مقایسه، همان صدا را با هر دو مدل اجرا کنید.
-متن و زیرنویس SRT را می‌توانید دانلود کنید.
-کد کامل: [github.com/Abolfazlrwm/sokhan](https://github.com/Abolfazlrwm/sokhan)
+دادهٔ آموزش این مدل کم است و Common Voice فارسی محاوره‌ای و پرنویز است، پس
+اشتباه خواهد داشت. موتور پیش‌فرض سرور مدل دیگری است؛ عددهای سنجیده‌شدهٔ هر
+دو در benchmarks/ آمده‌اند. برای مقایسه، همان صدا را با هر دو مدل اجرا کنید.
+متن و زیرنویس SRT قابل دانلود است.
+کد: [github.com/Abolfazlrwm/sokhan](https://github.com/Abolfazlrwm/sokhan)
 """
 
 CSS = """
@@ -176,7 +167,7 @@ with gr.Blocks(title=TITLE, **BLOCKS_CSS) as demo:
         audio_in = gr.Audio(
             sources=["microphone", "upload"],
             type="filepath",
-            label="صدا — ضبط با میکروفن یا انتخاب فایل",
+            label="صدا: ضبط با میکروفن یا انتخاب فایل",
         )
         model_choice = gr.Radio(
             choices=list(CHOICE_LABELS.values()),
@@ -193,7 +184,7 @@ with gr.Blocks(title=TITLE, **BLOCKS_CSS) as demo:
         elem_classes=["transcript"],
         placeholder="بعد از پردازش اینجا نوشته می‌شود…",
     )
-    stats_out = gr.Markdown("(نخستین اجرا مدل را دانلود می‌کند — چند دقیقه صبر کنید.)")
+    stats_out = gr.Markdown("(اولین اجرا مدل را دانلود می‌کند و چند دقیقه طول می‌کشد.)")
     srt_out = gr.File(label="زیرنویس SRT", interactive=False)
 
     transcribe_btn.click(
@@ -205,7 +196,7 @@ with gr.Blocks(title=TITLE, **BLOCKS_CSS) as demo:
 if __name__ == "__main__":
     if polish_transcript is None:
         print(
-            "note: sokhan.core post-processing not importable — serving raw "
-            "Whisper text (run this app from a repo checkout for the polished output)"
+            "note: sokhan.core is not importable, so the raw Whisper text is served "
+            "(run the app from a repository checkout for the text passes)"
         )
     demo.launch(**LAUNCH_KWARGS)

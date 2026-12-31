@@ -28,6 +28,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   (default engine, 500 held-out clips): decoding the clips joined into
   long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
   5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
+- The browser demo no longer labels `large-v3-turbo` the most accurate
+  model, which nothing measured in the browser, and its texts, the demo's
+  Space card and the project site describe what runs where without
+  promotional wording. The site's windowing description matches the
+  pause-cut windows of 1.14.
+- The contributing guides now say that a free Hugging Face account may
+  host two Gradio Spaces on ZeroGPU; they used to say every Gradio or
+  Docker Space needs PRO.
 
 ### Fixed
 
