@@ -1,0 +1,136 @@
+name: Conditions benchmark
+
+# The default engine on the held-out clips away from the clean one-sentence
+# case (benchmarks/conditions.py): each clip as its own file, the clips
+# joined into long recordings, and the clips under babble at four
+# signal-to-noise ratios. Each condition runs in its own job through the
+# product's transcription steps; the report pairs every condition with the
+# clean run. A stand-in for issue #61 until consented recordings exist.
+on:
+  pull_request:
+    paths:
+      - benchmarks/conditions.py
+      - .github/workflows/benchmark-conditions.yml
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Engine to measure, NAME or NAME@COMMIT
+        default: Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conditions-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The same CPU kernels on every runner (see benchmark-heldout.yml).
+  CT2_USE_MKL: "0"
+  CT2_FORCE_CPU_ISA: AVX2
+  ONEDNN_MAX_CPU_ISA: AVX2
+  MODEL: ${{ inputs.model || 'Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe' }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - name: Write the held-out clips as 16 kHz WAV
+        run: python benchmarks/heldout.py fetch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conditions-clips
+          path: benchmarks/data/heldout/clips
+          retention-days: 7
+
+  measure:
+    needs: fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: clean
+            args: --condition clean
+          - label: long
+            args: --condition long
+          - label: babble-20
+            args: --condition babble --snr 20
+          - label: babble-10
+            args: --condition babble --snr 10
+          - label: babble-5
+            args: --condition babble --snr 5
+          - label: babble-0
+            args: --condition babble --snr 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine and benchmark dependencies
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python -m pip install -r benchmarks/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: conditions-clips
+          path: benchmarks/data/heldout/clips
+      - name: Transcribe and score (${{ matrix.label }})
+        env:
+          ARGS: ${{ matrix.args }}
+          LABEL: ${{ matrix.label }}
+          # Logs the CPU, the selected ISA and whether MKL is in use.
+          CT2_VERBOSE: "1"
+        run: |
+          # ARGS is split into words on purpose.
+          # shellcheck disable=SC2086
+          python benchmarks/conditions.py run $ARGS --model "$MODEL" --out "runs/$LABEL.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conditions-run-${{ matrix.label }}
+          path: runs/${{ matrix.label }}.json
+
+  report:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the engine dependencies
+        run: python -m pip install --require-hashes -r backend/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: conditions-run-*
+          merge-multiple: true
+          path: runs
+      - name: Pair every condition with the clean run
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python benchmarks/conditions.py report runs/*.json \
+            --out conditions-session.json --run-url "$RUN_URL" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: conditions-session
+          path: conditions-session.json
+          retention-days: 90

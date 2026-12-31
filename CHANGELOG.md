@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - `benchmarks/speed.py` and the *Speed benchmark* workflow measure seconds of
   processing per minute of audio and peak memory on CPU for the default
   engine and `small`, through the same steps as the OpenAI-compatible route.
+- `benchmarks/conditions.py` and the *Conditions benchmark* workflow run the
+  product's transcription steps on the held-out clips as separate files,
+  joined into 10-minute recordings, and mixed with babble at 20, 10, 5 and
+  0 dB, and pair each condition with the clean run. A stand-in for the
+  consented recordings #61 asks for.
 
 ### Changed
 
