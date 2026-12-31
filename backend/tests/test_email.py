@@ -362,7 +362,9 @@ def test_a_tampered_verification_link_is_refused(mclient):
     register(mclient)
     _, token = link_in(outbox()[0])
     payload, _, signature = token.partition(".")
-    forged = f"{payload}.{signature[:-2]}AA"
+    # Change the first character: it carries six bits of the HMAC. The last
+    # one carries four, so a real signature ends in "AA" once in 1024 runs.
+    forged = f"{payload}.{'B' if signature[0] == 'A' else 'A'}{signature[1:]}"
     response = mclient.post("/auth/email/verify", json={"token": forged})
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "invalid_token"
