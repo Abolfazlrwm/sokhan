@@ -32,6 +32,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Changed
 
+- The *Conditions benchmark* workflow measures TinyASR's `fa` pack unless
+  the run names another engine, and `benchmarks/conditions.py` records
+  TinyASR's decoding settings. In its first run the pack lost 0.91 WER
+  points on long files (95% interval 0.18 to 1.63) and 3.68, 15.99, 38.91
+  and 70.94 points under babble at 20, 10, 5 and 0 dB, where the Whisper
+  engine lost 1.32 and 5.14, 21.57, 42.91 and 81.61. At 5 and 0 dB it
+  returned no text for 114 and 245 of the 500 clips
+  ([benchmarks](benchmarks/README.md#long-recordings-and-babble)).
 - `benchmarks/README.md` reports the held-out run of 2026-12-31, where the
   default engine scored 13.83% (12.06 to 15.60). On an AMD runner, 46 of
   its 500 transcripts differed from the Intel runner's of the day before
