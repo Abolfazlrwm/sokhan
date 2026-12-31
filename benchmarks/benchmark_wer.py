@@ -33,7 +33,9 @@ benchmark workflow runs):
 
 A model is a faster-whisper size name or a Hugging Face repo id; append
 ``@<revision>`` (a commit hash) to pin third-party weights. Every run
-records the commit of the weights it actually loaded.
+records the commit of the weights it actually loaded. ``tinyasr:PACK@COMMIT``
+runs a TinyASR language pack instead (tinyasr_engine.py); it needs the
+library built with its C API, named by ``TINYASR_LIBRARY``.
 
 Requirements: the backend package must be importable (``pip install -e
 "backend[dev]"``), plus benchmarks/requirements.txt and the faster-whisper
@@ -51,6 +53,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 import wave
 from importlib import metadata
@@ -62,7 +65,9 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 import regression  # noqa: E402
 import scoring  # noqa: E402
 import stats  # noqa: E402
+import tinyasr_engine  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
+from faster_whisper.audio import decode_audio  # noqa: E402
 from faster_whisper.utils import download_model  # noqa: E402
 from sokhan.core.transcribe import looks_like_wrong_language  # noqa: E402
 
@@ -111,6 +116,10 @@ MODEL_PARAMS = {
 # language-drift guard active. Decode options live in run_model() below;
 # keep the two in sync when you change the engine.
 DECODE_PROMPT = ""
+DECODING = (
+    "beam_size=5, VAD filter on, no initial prompt, "
+    "language-drift guard (mirrors the product engine), CPU int8"
+)
 
 
 def load_manifest(manifest: Path = MANIFEST) -> list[dict[str, str]]:
@@ -144,7 +153,75 @@ def resolved_revision(model_path: str) -> str | None:
     return path.name if path.parent.name == "snapshots" else None
 
 
+def summarize(
+    model_name: str,
+    per_clip: list[dict],
+    clips: list[dict],
+    wall_time: float,
+    language: str,
+    **details: object,
+) -> dict:
+    """A run: what was decoded (``details``), then its rates with their interval."""
+    ci_low, ci_high = stats.bootstrap_ci(per_clip)
+    with_punctuation = scoring.corpus_wer_with_punctuation(per_clip)
+    return {
+        "model": model_name,
+        **details,
+        "language": language,
+        "clips": len(per_clip),
+        "audio_seconds": round(sum(c["duration"] for c in clips), 2),
+        "wall_time_seconds": round(wall_time, 2),
+        "wer": round(stats.corpus_wer(per_clip), 4),
+        "wer_ci95": [round(ci_low, 4), round(ci_high, 4)],
+        "cer": round(stats.corpus_cer(per_clip), 4),
+        "wer_with_punctuation": (
+            round(with_punctuation, 4) if with_punctuation is not None else None
+        ),
+        "per_clip": per_clip,
+    }
+
+
+def run_tinyasr(spec: str, clips: list[dict], language: str) -> dict:
+    """A TinyASR language pack, on the same 16 kHz audio faster-whisper decodes."""
+    pack, revision = tinyasr_engine.parse_spec(spec)
+    library = os.environ.get("TINYASR_LIBRARY")
+    if not library:
+        raise SystemExit(f"{spec}: set TINYASR_LIBRARY to libtinyasr built with --features c-api")
+    with tempfile.TemporaryDirectory() as directory:
+        model_path, vad_path, digests = tinyasr_engine.fetch_model(pack, revision, Path(directory))
+        engine = tinyasr_engine.TinyAsr(
+            Path(library), model_path, vad_path, threads=os.cpu_count() or 1
+        )
+    per_clip: list[dict] = []
+    wall_start = time.perf_counter()
+    for clip in clips:
+        hypothesis = engine.transcribe(decode_audio(str(clip["path"])), language)
+        scored = scoring.score_clip(clip["reference"], hypothesis)
+        per_clip.append({"audio": clip["audio"], "raw_hypothesis": hypothesis, **scored})
+    wall_time = time.perf_counter() - wall_start
+    engine.close()
+    return summarize(
+        spec,
+        per_clip,
+        clips,
+        wall_time,
+        language,
+        model_revision=revision,
+        params="?",
+        compute_type="int4",
+        decoding=tinyasr_engine.DECODING,
+        tinyasr={
+            "library_commit": os.environ.get("TINYASR_COMMIT"),
+            "library_version": engine.version,
+            "rustc": os.environ.get("TINYASR_RUSTC"),
+            "files_sha256": digests,
+        },
+    )
+
+
 def run_model(model_name: str, clips: list[dict], language: str) -> dict:
+    if model_name.startswith("tinyasr:"):
+        return run_tinyasr(model_name, clips, language)
     model_id, revision = parse_model_spec(model_name)
     # A local CTranslate2 directory is used as is; anything else is a size
     # name or Hub repo id, downloaded (or found in the cache) at `revision`.
@@ -182,32 +259,23 @@ def run_model(model_name: str, clips: list[dict], language: str) -> dict:
         per_clip.append({"audio": clip["audio"], "raw_hypothesis": hypothesis, **scored})
 
     wall_time = time.perf_counter() - wall_start
-    ci_low, ci_high = stats.bootstrap_ci(per_clip)
-    with_punctuation = scoring.corpus_wer_with_punctuation(per_clip)
-
-    return {
-        "model": model_name,
-        "model_revision": resolved_revision(model_path) or revision,
-        "params": MODEL_PARAMS.get(model_id, "?"),
-        "compute_type": "int8",
-        "language": language,
-        "clips": len(per_clip),
-        "audio_seconds": round(sum(c["duration"] for c in clips), 2),
-        "wall_time_seconds": round(wall_time, 2),
-        "wer": round(stats.corpus_wer(per_clip), 4),
-        "wer_ci95": [round(ci_low, 4), round(ci_high, 4)],
-        "cer": round(stats.corpus_cer(per_clip), 4),
-        "wer_with_punctuation": (
-            round(with_punctuation, 4) if with_punctuation is not None else None
-        ),
-        "per_clip": per_clip,
-    }
+    return summarize(
+        model_name,
+        per_clip,
+        clips,
+        wall_time,
+        language,
+        model_revision=resolved_revision(model_path) or revision,
+        params=MODEL_PARAMS.get(model_id, "?"),
+        compute_type="int8",
+        decoding=DECODING,
+    )
 
 
 def archive_label(spec: str) -> str:
     """File-name-safe model label: ``org/name@abcdef0123456789`` -> ``org_name@abcdef012345``."""
     model_id, revision = parse_model_spec(spec)
-    label = model_id.replace("/", "_")
+    label = model_id.replace("/", "_").replace(":", "_")
     return f"{label}@{revision[:12]}" if revision else label
 
 
@@ -362,8 +430,8 @@ def main() -> int:
         ),
         "normalization": scoring.NORMALIZATION,
         "aggregation": "per-utterance corpus rate: summed edits / total reference words",
-        "decoding": "beam_size=5, VAD filter on, no initial prompt, "
-        "language-drift guard (mirrors the product engine), CPU int8",
+        # Whisper decoding; a TinyASR run carries its own ("decoding" per run).
+        "decoding": DECODING,
         "total_audio_seconds": round(total_audio, 2),
         "provenance": provenance(clips, args.manifest),
         "runs": [],

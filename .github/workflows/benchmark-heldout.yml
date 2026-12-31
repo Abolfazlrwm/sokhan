@@ -2,14 +2,16 @@ name: Held-out benchmark
 
 # Scores the Persian engines on the held-out Common Voice set built by
 # benchmarks/heldout.py: clips whose speakers and sentences appear in none of
-# the default engine's published training data. The select job rebuilds the
-# selection from pinned dataset commits and fails if it no longer matches the
-# committed manifest, so the set cannot drift silently.
+# the default engine's published training data. The engines are the Whisper
+# ones and TinyASR's Persian packs, built from source. The select job
+# rebuilds the selection from pinned dataset commits and fails if it no
+# longer matches the committed manifest, so the set cannot drift silently.
 on:
   pull_request:
     paths:
       - benchmarks/heldout.py
       - benchmarks/benchmark_wer.py
+      - benchmarks/tinyasr_engine.py
       - benchmarks/data/heldout/**
       - .github/workflows/benchmark-heldout.yml
   schedule:
@@ -35,6 +37,9 @@ env:
   CT2_USE_MKL: "0"
   CT2_FORCE_CPU_ISA: AVX2
   ONEDNN_MAX_CPU_ISA: AVX2
+  # TinyASR is built from this commit of github.com/dkaraush/tinyasr, the
+  # latest when the Hub packs below were published (Apache-2.0 since ded454f).
+  TINYASR_COMMIT: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
 
 jobs:
   select:
@@ -106,6 +111,12 @@ jobs:
             model: medium
           - label: small
             model: small
+          # Int4 Zipformer packs of about 30 to 34 MiB: Persian alone, and
+          # English with Persian.
+          - label: tinyasr-fa
+            model: tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
+          - label: tinyasr-en-fa
+            model: tinyasr:en-fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -123,6 +134,19 @@ jobs:
         with:
           name: heldout-clips
           path: benchmarks/data/heldout/clips
+      # Only the sources: the repository also keeps every model, over 1 GB.
+      - name: Build the TinyASR library with its C API
+        if: startsWith(matrix.label, 'tinyasr')
+        run: |
+          git init --quiet tinyasr
+          cd tinyasr
+          git remote add origin https://github.com/dkaraush/tinyasr.git
+          git sparse-checkout set --no-cone /Cargo.toml /LICENSE /src/ /include/
+          git fetch --quiet --depth 1 --filter=blob:none origin "$TINYASR_COMMIT"
+          git checkout --quiet FETCH_HEAD
+          cargo rustc --release --lib --features c-api --crate-type cdylib
+          echo "TINYASR_LIBRARY=$PWD/target/release/libtinyasr.so" >> "$GITHUB_ENV"
+          echo "TINYASR_RUSTC=$(rustc --version)" >> "$GITHUB_ENV"
       - name: Decode and score ${{ matrix.label }}
         env:
           MODEL: ${{ matrix.model }}
@@ -161,6 +185,7 @@ jobs:
         run: |
           python benchmarks/heldout.py report \
             runs/default.json runs/large-v3-turbo.json runs/medium.json runs/small.json \
+            runs/tinyasr-fa.json runs/tinyasr-en-fa.json \
             --out heldout-session.json \
             --run-url "$RUN_URL" \
             --baseline benchmarks/results/heldout/baseline.json \
