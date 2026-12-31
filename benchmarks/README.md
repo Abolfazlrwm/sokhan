@@ -164,6 +164,42 @@ how it does on a real interview or meeting. The
 workflow runs each condition in its own job and pairs it with the clean
 run.
 
+Results of the workflow on `main` at `13698f9`
+([run 52914272812](https://github.com/Abolfazlrwm/sokhan/actions/runs/52914272812),
+2026-12-31): the default engine at `88ba02d3`, the 500 held-out clips
+(2,499.78 seconds, 3,421 reference words), each condition in its own job
+with the CTranslate2 kernels pinned as in the held-out run.
+
+| Condition | WER | 95% interval | CER | Paired difference from clean, points (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Clean, each clip its own file | 13.65% | 11.90–15.42 | 3.80% | |
+| Babble at 20 dB | 18.80% | 16.85–20.88 | 6.33% | +5.14 (+3.82 to +6.52) |
+| Babble at 10 dB | 35.22% | 32.08–38.31 | 17.72% | +21.57 (+18.93 to +24.27) |
+| Babble at 5 dB | 56.56% | 52.58–60.70 | 35.14% | +42.91 (+39.15 to +46.66) |
+| Babble at 0 dB | 95.26% | 90.86–99.58 | 67.49% | +81.61 (+77.28 to +86.06) |
+
+Joined into five recordings (41.7 minutes), the clips were cut into 101
+windows, every one at a pause; 15 of those pauses fell inside a clip's
+speech rather than between clips. Scored per recording, WER was 14.94%
+(13.46–16.52, resampling windows) against 13.62% for the clean transcripts
+of the same clips joined and scored the same way: the long-file path adds
+1.32 points (+0.23 to +2.46). The same job on #156, on another CPU model,
+produced the same five transcripts.
+
+| Clean clips by length | Clips | Words | WER | 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Under 3 s | 34 | 95 | 22.11% | 10.53–35.62 |
+| 3 to 5 s | 262 | 1,323 | 13.23% | 10.83–15.56 |
+| 5 to 7 s | 134 | 1,174 | 14.40% | 11.07–17.74 |
+| 7 s and longer | 70 | 829 | 12.30% | 8.85–16.27 |
+
+Competing voices are the weak point: the paired difference is +5.14 points
+at 20 dB, +21.57 at 10 dB and +42.91 at 5 dB, and at 0 dB most words are
+wrong. Decoding long files instead of single sentences costs 1.32 points.
+Clips under three seconds score worst, but 34 clips (95 words) are too few
+to say by how much. Per-clip transcripts and provenance are in
+[results/conditions/2026-12-31.json](results/conditions/2026-12-31.json).
+
     python benchmarks/heldout.py fetch
     python benchmarks/conditions.py run --condition clean --model small --out /tmp/clean.json
     python benchmarks/conditions.py run --condition babble --snr 10 --model small \

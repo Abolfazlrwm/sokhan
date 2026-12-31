@@ -58,9 +58,14 @@ workflow on `main` ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/528
 2026-12-30): CPU int8, beam 5, VAD, punctuation not scored.
 [Per-clip results](benchmarks/results/heldout/2026-12-30.json).
 
-These are short read sentences: they say nothing about long recordings,
-conversation or noisy rooms (#61). OpenAI does not publish the training
-data of the multilingual models, which may include Common Voice.
+These are short read sentences. Two harder conditions built from the same
+clips and run through the product's own steps give a first idea until real
+recordings exist (#61): joined into ten-minute files, WER rises by 1.32
+points (95% interval 0.23 to 2.46); with four other voices mixed in, it
+rises by 5.14 points at 20 dB and 21.57 at 10 dB
+([details](benchmarks/README.md#long-recordings-and-babble)). Neither is a
+conversation or a real meeting. OpenAI does not publish the training data
+of the multilingual models, which may include Common Voice.
 
 ## Speed and memory on CPU
 
