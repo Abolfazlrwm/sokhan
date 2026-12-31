@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-31
+
+The Telegram bot runs without a server: [@sokhan_repo_bot](https://t.me/sokhan_repo_bot)
+decodes with the default engine on a free Hugging Face ZeroGPU Space, and
+the full bot now ships as an image that joins the compose stack with
+`--profile telegram`. A conditions benchmark measures the product's path on
+the held-out clips joined into long recordings and mixed with babble:
+long files add 1.32 WER points, babble at 10 dB adds 21.57. No database
+migration.
+
 ### Added
 
 - The Telegram bot ships as an image (`ghcr.io/abolfazlrwm/sokhan-bot`)
