@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - `benchmarks/speed.py` and the *Speed benchmark* workflow measure seconds of
   processing per minute of audio and peak memory on CPU for the default
   engine and `small`, through the same steps as the OpenAI-compatible route.
+- `CONTRIBUTING.md` states the terms contributions are accepted on: the
+  PolyForm Noncommercial license, plus a license to the maintainer that
+  lets the separate commercial license cover contributed code.
 
 ### Changed
 

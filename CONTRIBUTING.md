@@ -78,10 +78,42 @@ Space (HF's 2026 pricing gates hosted Gradio/Docker Spaces behind PRO).
 
 ## Measurement-first rule
 
-Any accuracy claim (WER, CER, speed) that lands in the README, the model
-card or the changelog must come from `benchmarks/benchmark_wer.py` (or
-the notebook eval) with the fixture and hardware noted. No invented
-numbers.
+Any accuracy, speed or memory number (WER, CER, seconds per audio minute,
+RSS) that lands in the README, the model card or the changelog must come
+from a CI run of the benchmark workflows, with the clip set, the run and
+the hardware named and the confidence interval given where there is one.
+The protocol is in [benchmarks/README.md](benchmarks/README.md). No
+invented numbers.
+
+## Licensing your contribution
+
+Sokhan is licensed under the PolyForm Noncommercial License 1.0.0, and
+commercial use needs a separate license from the maintainer (see
+[LICENSE](LICENSE)). To keep both possible, contributions are accepted on
+the following terms. By submitting a contribution (a pull request, a
+patch, or code, text, data or media attached to an issue) you agree that:
+
+1. You keep the copyright in your contribution.
+2. You license it under the PolyForm Noncommercial License 1.0.0, like the
+   rest of the project.
+3. You also grant Abolfazl Ranjbaran, the licensor named in LICENSE, a
+   perpetual, worldwide, non-exclusive, royalty-free and irrevocable
+   license to use, reproduce, modify, display, distribute and sublicense
+   your contribution, as part of Sokhan or of works based on it, under any
+   terms, including commercial ones. This is what lets the commercial
+   license cover the whole project.
+4. The grant in point 3 includes any patent you own or control that covers
+   your contribution.
+5. The contribution is your own work, or you have the right to submit it
+   on these terms. If an employer or client has rights in it, they have
+   agreed. Anything taken from elsewhere is marked with its source and
+   license, and that license allows these terms.
+6. You provide the contribution as is, without warranty.
+
+If you cannot agree, open an issue to discuss the change instead of
+sending code. [CONTRIBUTING.fa.md](CONTRIBUTING.fa.md) carries a Persian
+translation of these terms; where the two differ, this English text
+applies.
 
 ## Security
 
