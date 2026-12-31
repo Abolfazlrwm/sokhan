@@ -19,9 +19,10 @@ models:
 # Sokhan Telegram bot
 
 The Telegram bot of [Sokhan](https://github.com/Abolfazlrwm/sokhan) without
-the rest of the service: send it a voice message or an audio or video file
-of up to five minutes and it answers with the Persian transcript. The same
-engine is available to scripts as the `/transcribe` endpoint:
+the rest of the service: send [@sokhan_repo_bot](https://t.me/sokhan_repo_bot)
+a voice message or an audio or video file of up to five minutes and it
+answers with the Persian transcript. The same engine is available to
+scripts as the `/transcribe` endpoint:
 
 ```python
 from gradio_client import Client, handle_file

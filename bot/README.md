@@ -40,7 +40,8 @@ TELEGRAM_BOT_TOKEN=... BOT_API_SECRET=... python -m sokhan_bot.main
 
 ## Without a server
 
-[`space/`](space/README.md) runs a reduced bot on a Hugging Face ZeroGPU
+[`space/`](space/README.md) runs a reduced bot,
+[@sokhan_repo_bot](https://t.me/sokhan_repo_bot), on a Hugging Face ZeroGPU
 Space, [Abol0pati/sokhan-bot](https://huggingface.co/spaces/Abol0pati/sokhan-bot):
 no accounts, plans or history, files of up to five minutes, and nothing
 stored. It uses the engine code from `backend/sokhan` and this package's

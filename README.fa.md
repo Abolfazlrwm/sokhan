@@ -20,9 +20,11 @@
 
 ![آپلود، رونویسی و جست‌وجو در آرشیو داشبورد نسخهٔ سرور](docs/assets/demo.gif)
 
-## دموی مرورگر
+## امتحان کن
 
-[دمو](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) یک مدل فارسی کوچک‌تر را با WebAssembly روی CPU خودت اجرا می‌کند: پیام صوتی ضبط کن یا یک نمونه را انتخاب کن، بعد متن را کپی کن یا TXT، SRT یا WebVTT بگیر. مدل دمو با مدل سرور فرق دارد و دقتش جداگانه سنجیده می‌شود ([نتایج مرورگر](benchmarks/README.md#browser-demo-accuracy)).
+[دموی مرورگری](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) یک مدل فارسی کوچک‌تر را با WebAssembly روی CPU خودت اجرا می‌کند: پیام صوتی ضبط کن یا یک نمونه را انتخاب کن، بعد متن را کپی کن یا TXT، SRT یا WebVTT بگیر. مدل دمو با مدل سرور فرق دارد و دقتش جداگانه سنجیده می‌شود ([نتایج مرورگر](benchmarks/README.md#browser-demo-accuracy)).
+
+ربات تلگرام [‎@sokhan_repo_bot](https://t.me/sokhan_repo_bot) موتور پیش‌فرض سرور را روی یک Space رایگان ZeroGPU در Hugging Face اجرا می‌کند: پیام صوتی یا فایل صوتی تا پنج دقیقه بفرست تا متنش را برگرداند. چیزی ذخیره نمی‌شود و سهمیهٔ روزانهٔ GPU مقدار رونویسی را محدود می‌کند ([چطور کار می‌کند](bot/space/README.md)).
 
 ## دقت
 
