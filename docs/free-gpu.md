@@ -63,7 +63,7 @@ notebook on Kaggle:
   free; the notebook's `hf_hub` mode uploads `whisper-small-fa-ct2`.
 - **A demo:** since 2026 Hugging Face hosts Gradio and Docker Spaces on CPU
   only for paid plans. A free account may host two Gradio Spaces on
-  ZeroGPU; `bot/space/` shows one running Sokhan's engine there.
+  ZeroGPU; `bot/space/` shows one running Sokhan's Whisper engine there.
 - **Self-hosting:** `deploy/docker-compose.yml` is the main path; point
   `WHISPER_MODEL_SIZE` at the converted model folder.
 

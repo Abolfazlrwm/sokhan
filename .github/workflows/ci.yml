@@ -113,9 +113,9 @@ jobs:
         run: pytest -m "not gpu_optional" backend/tests
 
   tinyasr:
-    # The TinyASR engine with its real library and Persian pack: the library
+    # The default engine with its real library and Persian pack: the library
     # is built the way the API image builds it, then fixture clips are
-    # transcribed through TinyAsrTranscriber.
+    # transcribed through TinyAsrTranscriber and tinylid names their language.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -257,7 +257,10 @@ jobs:
           python3 -c 'import json; plans={p["code"] for p in json.load(open("/tmp/plans.json"))["plans"]}; assert {"free","pro"} <= plans, plans; print("plans OK:", sorted(plans))'
           curl -sf http://localhost:8000/docs > /dev/null || {
             echo "::error::/docs failed"; exit 1; }
-          # The TinyASR library the image ships loads in it (ENGINE=tinyasr).
+          # The default engine is TinyASR's Persian pack, and the library the
+          # image ships for it loads.
+          python3 -c 'import json; h=json.load(open("/tmp/health.json")); assert h["whisper_model"] == "tinyasr:fa", h' || {
+            echo "::error::/healthz does not name tinyasr:fa as the engine"; exit 1; }
           $compose exec -T api python -c 'import ctypes, os; print("tinyasr API version", ctypes.CDLL(os.environ["TINYASR_LIBRARY"]).tinyasr_version())' || {
             echo "::error::the image's TinyASR library does not load"; exit 1; }
           echo "compose smoke: all surfaces OK"

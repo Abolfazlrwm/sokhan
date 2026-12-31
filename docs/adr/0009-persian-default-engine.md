@@ -1,6 +1,6 @@
 # ADR 0009: The default engine is a pinned Persian fine-tune that Sokhan converts itself
 
-- Status: accepted
+- Status: accepted; since [ADR 0013](0013-tinyasr-default.md) the engine runs with `ENGINE=whisper` and TinyASR is the default
 - Date: 2026-12-10 (ships in 1.13.0)
 
 ## Context

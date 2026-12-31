@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>سخن، تبدیل گفتار فارسی به متن | Sokhan</title>
-  <meta name="description" content="سخن، تبدیل گفتار فارسی به متن روی سرور خودتان: API با FastAPI و faster-whisper، داشبورد وب فارسی و ربات تلگرام. رایگان برای استفادهٔ غیرتجاری.">
+  <meta name="description" content="سخن، تبدیل گفتار فارسی به متن روی سرور خودتان: API با FastAPI و TinyASR یا faster-whisper، داشبورد وب فارسی و ربات تلگرام. رایگان برای استفادهٔ غیرتجاری.">
   <meta property="og:title" content="Sokhan: Persian speech-to-text you host yourself">
-  <meta property="og:description" content="Persian speech-to-text you host yourself: FastAPI, faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
+  <meta property="og:description" content="Persian speech-to-text you host yourself: FastAPI, TinyASR or faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://abolfazlrwm.github.io/sokhan/">
   <meta property="og:image" content="https://abolfazlrwm.github.io/sokhan/assets/og-image.png">
@@ -14,7 +14,7 @@
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Sokhan: Persian speech-to-text you host yourself">
-  <meta name="twitter:description" content="Persian speech-to-text you host yourself: FastAPI, faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
+  <meta name="twitter:description" content="Persian speech-to-text you host yourself: FastAPI, TinyASR or faster-whisper, a Next.js dashboard and a Telegram bot. Accuracy measured in CI on held-out clips. Free for noncommercial use.">
   <meta name="twitter:image" content="https://abolfazlrwm.github.io/sokhan/assets/og-image.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
   <link rel="stylesheet" href="./style.css">
@@ -43,7 +43,7 @@
       <h1>تبدیل گفتار فارسی به متن،<br><span class="accent">روی سرور خودتان</span></h1>
       <p class="hero-fa">
         سخن یک کیت تبدیل گفتار به متن است: سرویس FastAPI با موتور
-        faster-whisper، صف پردازش Celery، داشبورد وب فارسی‌محور (راست‌به‌چپ)
+        TinyASR یا faster-whisper، صف پردازش Celery، داشبورد وب فارسی‌محور (راست‌به‌چپ)
         و ربات تلگرام. رونویسی روی سرور خودتان انجام می‌شود. خلاصه‌سازی اختیاری است؛
         اگر آن را فعال کنید، متن به سرویس مدل زبانی‌ای که تنظیم کرده‌اید فرستاده می‌شود.
       </p>
@@ -73,12 +73,12 @@
   <section class="stats">
     <div class="container stats-grid">
       <div class="stat">
-        <div class="stat-num">13.83٪</div>
-        <div class="stat-label">خطای واژه‌ای موتور فارسی پیش‌فرض سرور <small>(۵۰۰ کلیپ کنارگذاشته؛ بستهٔ fa از TinyASR: 10.87٪)</small></div>
+        <div class="stat-num">10.87٪</div>
+        <div class="stat-label">خطای واژه‌ای موتور پیش‌فرض سرور <small>(۵۰۰ کلیپ کنارگذاشته؛ موتور Whisper: 13.83٪)</small></div>
       </div>
       <div class="stat">
-        <div class="stat-num">24.01</div>
-        <div class="stat-label">ثانیه پردازش برای هر دقیقه صدا <small>(موتور پیش‌فرض، runner گیت‌هاب با ۴ هستهٔ مجازی Intel)</small></div>
+        <div class="stat-num">2.66</div>
+        <div class="stat-label">ثانیه پردازش برای هر دقیقه صدا <small>(موتور پیش‌فرض، runner گیت‌هاب با AMD EPYC 7763 و ۴ هستهٔ مجازی)</small></div>
       </div>
       <div class="stat">
         <div class="stat-num">۵</div>
@@ -110,7 +110,7 @@
         </div>
         <div class="card">
           <h3>پرچم «نیاز به بازبینی»</h3>
-          <p>اطمینان مدل برای هر بخش متن ذخیره می‌شود؛ بخش‌های کم‌اطمینان در خروجی‌ها با «⚠» و در داشبورد با نشان بازبینی مشخص می‌شوند.</p>
+          <p>با موتور Whisper، اطمینان مدل برای هر بخش متن ذخیره می‌شود؛ بخش‌های کم‌اطمینان در خروجی‌ها با «⚠» و در داشبورد با نشان بازبینی مشخص می‌شوند. موتور پیش‌فرض اطمینان نمی‌دهد.</p>
         </div>
         <div class="card">
           <h3>سازگار با API اوپن‌ای‌آی</h3>
@@ -137,7 +137,7 @@
         پیش‌فرض است. برای دیدن تفاوت آن با مدل چندزبانه لازم نیست وزن مدل را دانلود
         کنید: در مقایسهٔ شنیداری، صدای هر کلیپ را کنار مرجع انسانی و خروجی واقعی هر دو مدل ببینید.
         ربات تلگرام <a href="https://t.me/sokhan_repo_bot" rel="noopener" dir="ltr">@sokhan_repo_bot</a>
-        موتور پیش‌فرض سرور را روی سهمیهٔ رایگان GPU در Hugging Face اجرا می‌کند: پیام صوتی تا پنج دقیقه
+        موتور Whisper سرور را روی سهمیهٔ رایگان GPU در Hugging Face اجرا می‌کند: پیام صوتی تا پنج دقیقه
         بفرستید تا متنش را برگرداند؛ چیزی ذخیره نمی‌شود.
       </p>
       <div class="shots">
@@ -154,7 +154,7 @@
         <a class="btn btn-primary" href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">باز کردن دموی زنده ↗</a>
         <a class="btn btn-ghost" href="https://t.me/sokhan_repo_bot" rel="noopener">ربات تلگرام ↗</a>
         <a class="btn btn-ghost" href="./listen/">شنیدن و مقایسهٔ خروجی دو مدل</a>
-        <a class="btn btn-ghost" href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2" rel="noopener">مدل پیش‌فرض سرور روی HF ↗</a>
+        <a class="btn btn-ghost" href="https://huggingface.co/TelegramMessenger/TinyASR" rel="noopener">مدل پیش‌فرض سرور روی HF ↗</a>
       </div>
     </div>
   </section>
@@ -166,7 +166,7 @@
       <p class="lead">
         ۵۰۰ کلیپ از بخش آزمون Common Voice 26.0 فارسی، از ۵۰۰ گویندهٔ متفاوت
         (۲٬۴۹۹٫۷۸ ثانیه صدا، ۳٬۴۲۱ واژهٔ مرجع). هیچ گوینده‌ای در دادهٔ Common Voice
-        آموزش موتور پیش‌فرض نیست و هیچ جمله‌ای در دیتاست‌هایی که کارت مدلش نام برده
+        آموزش موتور Whisper نیست و هیچ جمله‌ای در دیتاست‌هایی که کارت مدلش نام برده
         نیامده است. علائم نگارشی خطا حساب نمی‌شوند و عددها از یک اجرای workflow
         ‏(۲۰۲۶-۱۲-۳۱) آمده‌اند؛ هر کسی می‌تواند همان اجرا را تکرار کند.
       </p>
@@ -179,20 +179,21 @@
             <tr><td>small</td><td>244M</td><td>71.44٪</td><td>68.73–74.11</td><td>25.12٪</td></tr>
             <tr><td>medium</td><td>769M</td><td>45.60٪</td><td>43.08–48.23</td><td>15.09٪</td></tr>
             <tr><td>large-v3-turbo</td><td>809M</td><td>35.31٪</td><td>32.58–38.37</td><td>12.53٪</td></tr>
-            <tr class="best"><td><strong>موتور فارسی (پیش‌فرض)</strong></td><td>809M</td><td>13.83٪</td><td>12.06–15.60</td><td>3.83٪</td></tr>
+            <tr><td>Whisper فارسی <small dir="ltr">(ENGINE=whisper)</small></td><td>809M</td><td>13.83٪</td><td>12.06–15.60</td><td>3.83٪</td></tr>
             <tr><td>TinyASR <span dir="ltr">en-fa</span></td><td>—</td><td>13.77٪</td><td>12.05–15.40</td><td>3.65٪</td></tr>
-            <tr><td>TinyASR <span dir="ltr">fa</span> <small dir="ltr">(ENGINE=tinyasr)</small></td><td>—</td><td>10.87٪</td><td>9.41–12.35</td><td>2.58٪</td></tr>
+            <tr class="best"><td><strong>TinyASR <span dir="ltr">fa</span> (پیش‌فرض)</strong></td><td>—</td><td>10.87٪</td><td>9.41–12.35</td><td>2.58٪</td></tr>
           </tbody>
         </table>
       </div>
       <p class="fineprint">
-        موتور فارسی، ریزتنظیم givia روی large-v3-turbo با مجوز CC-BY-4.0 است. روی همین
-        کلیپ‌ها WER آن ۲۱٫۴۸ واحد کمتر از large-v3-turbo است (بازهٔ جفتی ۹۵٪: ۱۹٫۲۷ تا
-        ۲۳٫۹۱). بستهٔ fa از TinyASR، یک مدل int4 با حجم ۳۴٫۲ مبی‌بایت و مجوز Apache-2.0، روی
-        همین کلیپ‌ها ۲٫۹۵ واحد کمتر از موتور پیش‌فرض خطا داشت (‎-۴٫۲۱ تا ‎-۱٫۶۶)؛ دادهٔ آموزشش
-        کامل منتشر نشده و نمی‌شد آن را با این کلیپ‌ها مقایسه کرد. این‌ها جمله‌های
-        کوتاهِ خوانده‌شده‌اند. اگر همین کلیپ‌ها به فایل‌های ده‌دقیقه‌ای چسبانده شوند WER ‏۱٫۳۲ واحد بالا می‌رود و با صدای چهار نفر دیگر در ۱۰ دسی‌بل ۲۱٫۵۷ واحد؛
-        گفت‌وگو و جلسهٔ واقعی هنوز سنجیده نشده است. روش، اجرای CI و نتیجهٔ هر کلیپ در
+        موتور پیش‌فرض، بستهٔ fa از TinyASR، یک مدل int4 با حجم ۳۴٫۲ مبی‌بایت و مجوز
+        Apache-2.0 است و روی همین کلیپ‌ها ۲٫۹۵ واحد کمتر از موتور Whisper خطا داشت (بازهٔ
+        جفتی ۹۵٪: ‎-۴٫۲۱ تا ‎-۱٫۶۶)؛ دادهٔ آموزشش کامل منتشر نشده و نمی‌شد آن را با این
+        کلیپ‌ها مقایسه کرد. موتور Whisper، ریزتنظیم givia روی large-v3-turbo با مجوز
+        CC-BY-4.0 است و WER آن ۲۱٫۴۸ واحد کمتر از large-v3-turbo است (۱۹٫۲۷ تا ۲۳٫۹۱).
+        این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند. با موتور پیش‌فرض، اگر همین کلیپ‌ها به
+        فایل‌های ده‌دقیقه‌ای چسبانده شوند WER ‏۰٫۹۱ واحد بالا می‌رود و با صدای چهار نفر دیگر
+        در ۱۰ دسی‌بل ۱۵٫۹۹ واحد؛ گفت‌وگو و جلسهٔ واقعی هنوز سنجیده نشده است. روش، اجرای CI و نتیجهٔ هر کلیپ در
         <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
       </p>
     </div>
@@ -217,7 +218,7 @@ docker compose -f deploy/docker-compose.yml up -d --no-build
 <span class="c"># with the Telegram bot: set TELEGRAM_BOT_TOKEN and BOT_API_SECRET first</span>
 docker compose -f deploy/docker-compose.yml --profile telegram up -d</pre>
       </div>
-      <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستندات تعاملی: <code dir="ltr">localhost:8000/docs</code>. Whisper روی CPU اجرا می‌شود و GPU لازم نیست.</p>
+      <p class="lead">داشبورد: <code dir="ltr">localhost:3000</code> · API و مستندات تعاملی: <code dir="ltr">localhost:8000/docs</code>. هر دو موتور روی CPU اجرا می‌شوند و GPU لازم نیست.</p>
 
       <div class="arch" aria-label="معماری">
         <span class="chip">ربات تلگرام</span>
@@ -228,7 +229,7 @@ docker compose -f deploy/docker-compose.yml --profile telegram up -d</pre>
         <span class="arrow" aria-hidden="true">←</span>
         <span class="chip">Redis / Celery</span>
         <span class="arrow" aria-hidden="true">←</span>
-        <span class="chip chip-strong">Worker: faster-whisper یا TinyASR</span>
+        <span class="chip chip-strong">Worker: TinyASR یا faster-whisper</span>
         <span class="arrow" aria-hidden="true">←</span>
         <span class="chip">Postgres</span>
       </div>
@@ -247,11 +248,12 @@ docker compose -f deploy/docker-compose.yml --profile telegram up -d</pre>
       <a href="https://github.com/Abolfazlrwm/sokhan/discussions" rel="noopener">Discussions</a>
       <a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo" rel="noopener">Live demo</a>
       <a href="https://t.me/sokhan_repo_bot" rel="noopener">Telegram bot</a>
-      <a href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2" rel="noopener">Model card</a>
+      <a href="https://huggingface.co/TelegramMessenger/TinyASR" rel="noopener">TinyASR</a>
+      <a href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2" rel="noopener">Persian Whisper</a>
       <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/docs/ROADMAP.md" rel="noopener">Roadmap</a>
       <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/docs/architecture.md" rel="noopener">Architecture</a>
     </nav>
-    <p class="footer-en" dir="ltr">FastAPI · faster-whisper · Celery · Next.js · aiogram</p>
+    <p class="footer-en" dir="ltr">FastAPI · TinyASR · faster-whisper · Celery · Next.js · aiogram</p>
   </div>
 </footer>
 

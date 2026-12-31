@@ -24,7 +24,7 @@ Set at least:
 | `WEB_BASE_URL` | the public dashboard origin; emailed links point at it |
 | `SMTP_HOST` … `MAIL_FROM` | optional; enables password reset and email verification ([§7](#7-email-password-reset-and-verification)) |
 | `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy); 7 by default, 0 keeps them |
-| `ENGINE` | `tinyasr` for TinyASR's 34 MiB Persian pack instead of the 825 MB Whisper model; accuracy, speed and memory of both are in the README |
+| `ENGINE` | `tinyasr` (default), TinyASR's 34.2 MiB Persian pack, decodes Persian and English; `whisper` downloads the 825 MB Whisper model, also decodes other languages and flags uncertain lines for review. Accuracy, speed and memory of both are in the README; an upgrade from a release that defaulted to Whisper switches engines unless this is set |
 
 Every variable is documented inline in `.env.example`.
 
@@ -36,8 +36,14 @@ docker compose -f deploy/docker-compose.yml up -d        # or: make up
 
 The API migrates the database on startup (`AUTO_MIGRATE=true`); the worker
 and the dashboard wait until the API reports ready. The first transcription
-downloads the Whisper model (with `ENGINE=tinyasr`, the TinyASR pack) into
-the `sokhan-data` volume.
+downloads TinyASR's Persian pack and Silero VAD (with `ENGINE=whisper`, the
+Whisper model) into the `sokhan-data` volume; the first English job adds the
+`en-fa` pack and the first `auto` job tinylid. At the pinned commit each file
+is checked against the SHA-256 the Hub lists. The API image ships TinyASR's
+library; to run the API or the worker outside it, build the library with
+`backend/scripts/build_tinyasr.sh` and set `TINYASR_LIBRARY`, or set
+`ENGINE=whisper`. The API logs an error at startup when the library is
+missing.
 
 ## 3. Put TLS in front
 
@@ -228,8 +234,8 @@ webhook. Each user's API token is kept in the `bot-data` volume; without it
 the bot signs the user in again on the next message, on the same account.
 
 Without a server, [`bot/space/`](../bot/space/README.md) runs a reduced bot
-on a free Hugging Face ZeroGPU Space: the same engine on a GPU slot, files
-of up to five minutes, no accounts, history or stored audio. The *Bot
+on a free Hugging Face ZeroGPU Space: the Whisper engine on a GPU slot,
+files of up to five minutes, no accounts, history or stored audio. The *Bot
 Space* workflow publishes it and, once the repository has a
 `TELEGRAM_BOT_TOKEN` secret, registers its webhook with Telegram. Telegram
 refuses polling while a webhook is set, so before moving the same bot to a

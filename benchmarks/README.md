@@ -5,10 +5,11 @@ this repository, run on public audio, and can be run again. There are two
 test sets:
 
 - the **held-out Common Voice set**: 500 clips whose speakers and sentences
-  the default engine's published training data does not contain. The
-  accuracy numbers in the main README come from it;
+  the Whisper engine's published training data does not contain (TinyASR's
+  is not fully published, see below). The accuracy numbers in the main
+  README come from it;
 - the **fixture**: 37 clips in `data/`, references checked by listening. The
-  default engine trained on 23 of its sentences, so the fixture only guards
+  Whisper engine trained on 23 of its sentences, so the fixture only guards
   against regressions.
 
 Measurements made before the held-out set, most of them local runs, are in
@@ -24,14 +25,14 @@ Lower is better; the intervals are 95% bootstrap intervals over clips.
 
 | Engine | WER | 95% interval | CER | Clips without a word error |
 | --- | ---: | ---: | ---: | ---: |
-| Default: `Abol0pati/whisper-large-v3-turbo-persian-ct2` at `88ba02d3` | 13.83% | 12.06–15.60 | 3.83% | 281 |
-| TinyASR `fa` at `0b8ad96` | 10.87% | 9.41–12.35 | 2.58% | 317 |
+| Default: TinyASR `fa` at `0b8ad96` | 10.87% | 9.41–12.35 | 2.58% | 317 |
+| Whisper: `Abol0pati/whisper-large-v3-turbo-persian-ct2` at `88ba02d3` | 13.83% | 12.06–15.60 | 3.83% | 281 |
 | TinyASR `en-fa` at `0b8ad96` | 13.77% | 12.05–15.40 | 3.65% | 280 |
 | `large-v3-turbo` | 35.31% | 32.58–38.37 | 12.53% | 103 |
 | `medium` | 45.60% | 43.08–48.23 | 15.09% | 59 |
 | `small` | 71.44% | 68.73–74.11 | 25.12% | 8 |
 
-Paired on the same clips, each engine's WER minus the default engine's:
+Paired on the same clips, each engine's WER minus the Whisper engine's:
 TinyASR `fa` -2.95 points (-4.21 to -1.66), TinyASR `en-fa` -0.06 (-1.59 to
 1.47), `large-v3-turbo` +21.48 (19.27 to 23.91), `medium` +31.77 (29.52 to
 33.99), `small` +57.61 (54.91 to 60.06). Per-clip transcripts and provenance
@@ -70,7 +71,7 @@ CPU model both times, also with the same transcripts.
 ### How the set is built
 
 [heldout.py](heldout.py) draws it from the test split of the Common Voice
-26.0 mirror whose train and validation splits the default engine trained on
+26.0 mirror whose train and validation splits the Whisper engine trained on
 (`aliyzd95/common_voice_26_0_fa` at `842a5820`), by rules fixed before any
 model ran on it:
 
@@ -106,7 +107,7 @@ fine-tunes can be scored on the clips they never saw with
 
 Prebuilt CTranslate2 uses Intel MKL on Intel CPUs and oneDNN on others, and
 their int8 results differ slightly. Before the workflows pinned the kernels,
-the weekly fixture run of 2026-12-28 changed four of the default engine's 37
+the weekly fixture run of 2026-12-28 changed four of the Whisper engine's 37
 transcripts with the same code, weights and decoding packages as the week
 before ([before](https://github.com/Abolfazlrwm/sokhan/actions/runs/50783065446),
 [after](https://github.com/Abolfazlrwm/sokhan/actions/runs/52287492714)),
@@ -115,18 +116,18 @@ now set `CT2_USE_MKL=0` and `CT2_FORCE_CPU_ISA=AVX2`. In the 2026-12-30 run
 on `main` and an earlier full run on #148
 ([run 52813841584](https://github.com/Abolfazlrwm/sokhan/actions/runs/52813841584))
 every engine ran on two different CPU models, three of them across AMD and
-Intel. The default engine produced the same 500 transcripts in both; for the
+Intel. The Whisper engine produced the same 500 transcripts in both; for the
 others, up to 5 transcripts differed and the word-error totals by at most 1.
 
 The pinned kernels do not make the results identical everywhere. In the
 2026-12-31 run above, with the same code paths, packages and settings as
-on 2026-12-30, the default engine ran on an AMD EPYC 7763 instead of an
+on 2026-12-30, the Whisper engine ran on an AMD EPYC 7763 instead of an
 Intel Xeon Platinum 8370C: 46 of its 500 transcripts differed, and its WER
 was 13.83% instead of 13.97%. For the other Whisper engines 494 to 499
 transcripts were the same, including `small`, which ran on the same CPU
 model both times. The cause has not been isolated; one candidate is Silero
 VAD, whose ONNX Runtime kernels are chosen per CPU and are not pinned. A
-difference of this size moves the default engine's WER by tenths of a
+difference of this size moves the Whisper engine's WER by tenths of a
 point, well inside its interval.
 
 The weekly run fails if an engine's WER rises more than one point above
@@ -168,13 +169,13 @@ clips, median of three passes:
 
 | Runner CPU | Engine | Load (s) | Seconds per audio minute | CPU seconds per audio minute | Resident after load (MB) | Peak resident (MB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel Xeon Platinum 8573C, `main` ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52838729959)) | default | 0.78 | 24.01 | 53.10 | 1741.4 | 2126.8 |
+| Intel Xeon Platinum 8573C, `main` ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52838729959)) | Whisper | 0.78 | 24.01 | 53.10 | 1741.4 | 2126.8 |
 | | `small` | 0.84 | 17.71 | 37.88 | 819.6 | 1593.9 |
-| AMD EPYC 7763, #149 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52833208720)) | default | 0.67 | 33.59 | 118.85 | 1011.8 | 1389.3 |
+| AMD EPYC 7763, #149 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52833208720)) | Whisper | 0.67 | 33.59 | 118.85 | 1011.8 | 1389.3 |
 | | `small` | 0.78 | 22.06 | 70.57 | 604.7 | 1602.7 |
-| AMD EPYC 7763, #187 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52969743570)) | default | 0.58 | 33.52 | 117.33 | 1011.1 | 1389.4 |
+| AMD EPYC 7763, #187 ([run](https://github.com/Abolfazlrwm/sokhan/actions/runs/52969743570)) | Whisper | 0.58 | 33.52 | 117.33 | 1011.1 | 1389.4 |
 | | `small` | 0.80 | 22.74 | 73.12 | 604.1 | 1721.2 |
-| | TinyASR `fa` | 0.24 | 2.66 | 8.14 | 177.4 | 308.3 |
+| | TinyASR `fa` (default) | 0.24 | 2.66 | 8.14 | 177.4 | 308.3 |
 
 The kernels are not pinned here, so each runner shows what a deployment on
 that CPU would get. On Intel, CTranslate2 uses MKL, which pre-packs the
@@ -256,7 +257,11 @@ both runs decoded the same ones. Scored per recording, Whisper's WER was
 transcripts of the same clips joined and scored the same way: the
 long-file path adds 1.32 points (+0.23 to +2.46). The same job on #156, on
 another CPU model, produced the same five transcripts. TinyASR's WER was
-11.78% (10.56–13.13) against 10.87%, 0.91 points more (+0.18 to +1.63).
+11.78% (10.56–13.13) against 10.87%, 0.91 points more (+0.18 to +1.63). A
+second run of the workflow on #188
+([run 53033851709](https://github.com/Abolfazlrwm/sokhan/actions/runs/53033851709)),
+with five of the six jobs on other CPU models, gave TinyASR's same
+transcripts for every clip and recording.
 
 | Clean clips by length | Clips | Words | Whisper WER | 95% interval | TinyASR WER | 95% interval |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -320,9 +325,11 @@ For TinyASR, build the library as for the speed benchmark, set
   vector extensions, the CTranslate2 kernel settings, the git commit and the
   commit of the weights it loaded.
 
-Decoding mirrors the product engine: CPU int8, beam 5, VAD filter, no
-initial prompt, and one deterministic retry when a forced-Persian decode
-comes back in another script. Changing the scoring or the decoding changes
+Decoding of the Whisper engines mirrors the product's: CPU int8, beam 5,
+VAD filter, no initial prompt, and one deterministic retry when a
+forced-Persian decode comes back in another script. TinyASR decodes with
+its own defaults for a recorded file, as the product does: beam 4 and its
+built-in Silero VAD. Changing the scoring or the decoding changes
 the protocol: it goes into the CHANGELOG, and [rescore.py](rescore.py)
 re-scores stored sessions under new scoring rules without decoding again.
 
@@ -330,12 +337,16 @@ re-scores stored sessions under new scoring rules without decoding again.
 
 The fixture's clips and references are in [data/](data/).
 [overlap.py](overlap.py) records which fixture sentences a training corpus
-contains ([results/overlap/](results/overlap/)): the default engine trained
+contains ([results/overlap/](results/overlap/)): the Whisper engine trained
 on a split that holds 23 of the 37, so its fixture WER says little about its
-accuracy. The weekly [fixture gate](../.github/workflows/benchmark.yml)
-decodes the fixture with four engines and fails when one gets more than two
-WER points worse than [results/baseline.json](results/baseline.json); it
-guards engine and dependency upgrades.
+accuracy, and TinyASR's training data cannot be checked. The weekly
+[fixture gate](../.github/workflows/benchmark.yml) decodes the fixture with
+five engines and fails when one gets more than two WER points worse than
+[results/baseline.json](results/baseline.json); it guards engine and
+dependency upgrades. TinyASR's `fa` pack entered the baseline with a run
+of the workflow on #189
+([run 53035366521](https://github.com/Abolfazlrwm/sokhan/actions/runs/53035366521)):
+10.27% (5.79–15.16) on the 37 clips.
 
 ## Browser demo accuracy
 
@@ -401,6 +412,6 @@ minutes, corpus WER/CER), as #61 requires.
   that mirror; 25 more (`clips/cv_fa_test_*.wav`, named by audio SHA-256)
   sampled from its `test` split by `extend_fixture.py --seed 42` and checked
   by listening on 2026-12-08.
-- The overlap checks read only the text of the datasets on the default
+- The overlap checks read only the text of the datasets on the Whisper
   engine's model card: `google/fleurs`, `shekar-ai/Neyshekar`,
   `MahtaFetrat/Mana-TTS` and `espnet/yodas2`.

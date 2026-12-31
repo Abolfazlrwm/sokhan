@@ -57,7 +57,7 @@ from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan.core.merge import merge_chunks
 from sokhan.core.postprocess import postprocess_segments
 from sokhan.core.quota import record_usage
-from sokhan.core.transcribe import Segment, engine_name, get_transcriber
+from sokhan.core.transcribe import Segment, engine_languages, engine_name, get_transcriber
 from sokhan.db import get_db
 from sokhan.models import Usage, User
 
@@ -128,6 +128,11 @@ def _normalize_language(language: str) -> str:
     if code not in _LANGUAGES:
         raise HTTPException(
             422, "language must be an ISO-639-1 code Whisper supports (e.g. fa, en) or auto"
+        )
+    decoded = engine_languages(get_settings())
+    if decoded is not None and code not in decoded:
+        raise HTTPException(
+            422, f"this server's engine transcribes {', '.join(sorted(decoded))}, not {code}"
         )
     return code
 

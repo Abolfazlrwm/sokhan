@@ -128,12 +128,18 @@ def test_the_committed_session_rescores_to_its_numbers():
         )
 
 
-def test_the_default_engine_is_measured_at_its_pinned_commit():
+def test_both_engines_are_measured_at_their_pinned_commits():
+    from sokhan.config import Settings
+    from sokhan.core.tinyasr import PINNED_REVISION
     from sokhan.core.transcribe import DEFAULT_ENGINE, PINNED_MODEL_REVISIONS
 
-    spec = f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}"
+    pack = Settings.model_fields["tinyasr_pack"].default
     baseline = json.loads((RESULTS / "baseline.json").read_text(encoding="utf-8"))
     workflow = BENCHMARKS_DIR.parent / ".github" / "workflows" / "benchmark-heldout.yml"
 
-    assert spec in baseline["models"]
-    assert spec in workflow.read_text(encoding="utf-8")
+    for spec in (
+        f"tinyasr:{pack}@{PINNED_REVISION}",
+        f"{DEFAULT_ENGINE}@{PINNED_MODEL_REVISIONS[DEFAULT_ENGINE]}",
+    ):
+        assert spec in baseline["models"]
+        assert spec in workflow.read_text(encoding="utf-8")

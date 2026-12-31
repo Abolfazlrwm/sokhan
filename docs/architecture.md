@@ -16,7 +16,7 @@ flowchart LR
     api -- "SQLAlchemy + Alembic" --> db[("PostgreSQL<br/>users · jobs · segments · usage")]
     api -- "job id" --> redis[("Redis broker")]
     api -- "streamed upload" --> files[("DATA_DIR/audio")]
-    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ faster-whisper or TinyASR → merge → punctuation + polish"]
+    redis --> worker["Celery worker<br/>decode → ≤30 s windows cut at pauses<br/>→ TinyASR or faster-whisper → merge → punctuation + polish"]
     worker -- "claim · heartbeat · results" --> db
     files --> worker
     worker -- "HMAC-signed webhook" --> hook["callback_url"]
@@ -75,9 +75,11 @@ sequenceDiagram
    so no word is cut in half and the next window starts exactly there;
    only a window without any pause (continuous speech, music, noise) is cut
    at 30 seconds with a 1-second overlap. Each window is transcribed by the
-   engine: faster-whisper by default, or with `ENGINE=tinyasr` a TinyASR
-   language pack, which cuts the window again at its own pauses with Silero
-   VAD and gives one segment per piece (`core/tinyasr.py`, ADR 0012). Then
+   engine: by default TinyASR (`core/tinyasr.py`, ADR 0012 and 0013), which
+   decodes Persian with the `fa` pack and English with `en-fa`, picks one of
+   the two with tinylid when the job is in `auto`, cuts the window again at
+   its own pauses with Silero VAD and gives one segment per piece; with
+   `ENGINE=whisper`, faster-whisper. Then
    the per-chunk segments are merged: chunk-local timestamps become
    file-global, duplicate boundary phrases in an overlap are dropped
    (higher-confidence variant wins), timestamps are clamped to
@@ -112,7 +114,8 @@ sequenceDiagram
 5. **Consume.** Clients poll `GET /jobs/{id}` for progress and fetch
    `GET /jobs/{id}/transcript?format=txt|srt|vtt|json|docx` when done.
    Segments below `LOW_CONFIDENCE_THRESHOLD` are flagged for human review
-   in the exports (`⚠` prefix) and the dashboard ("needs review" badge).
+   in the exports (`⚠` prefix) and the dashboard ("needs review" badge);
+   with TinyASR, which reports no confidence, none is.
    Callers that prefer push over poll pass a `callback_url` with the
    upload: when the job completes or fails, the worker POSTs a JSON event
    signed in `X-Sokhan-Signature: t=<unix>,v1=<hex hmac-sha256(secret,

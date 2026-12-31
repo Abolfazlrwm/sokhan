@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # deploy step; the API then refuses to start on an outdated schema.
     auto_migrate: bool = True
 
-    # Whisper
+    # Whisper (ENGINE=whisper)
     # Default: a Persian fine-tune of large-v3-turbo (givia v5, CC-BY-4.0)
     # converted to CTranslate2 int8 and pinned by commit (ADR 0009), the
     # size of large-v3-turbo (825 MB to download). Its accuracy, speed and
@@ -52,15 +52,17 @@ class Settings(BaseSettings):
     whisper_initial_prompt: str = ""
     whisper_hotwords: str = ""
 
-    # Engine: "whisper" (faster-whisper with the WHISPER_* settings) or
-    # "tinyasr", an int4 Zipformer language pack of about 34 MiB that runs
-    # on the CPU (sokhan/core/tinyasr.py). Both are measured on the held-out
-    # set in benchmarks/README.md.
-    engine: Literal["whisper", "tinyasr"] = "whisper"
-    # TinyASR: the language pack ("fa", or "en-fa" for English and Persian),
-    # the Hub commit it is loaded at (empty: the commit Sokhan pins), the
-    # shared library built with its C API (the API image sets this) and the
-    # threads it decodes on (0: one per CPU).
+    # Engine: "tinyasr" (default), TinyASR's int4 Zipformer pack for Persian,
+    # 34.2 MiB, on the CPU (sokhan/core/tinyasr.py, ADR 0013); or "whisper",
+    # faster-whisper with the WHISPER_* settings above. TinyASR decodes
+    # Persian and English ("auto" picks between them); Whisper also the other
+    # languages it knows, and only it scores each line's confidence. Both are
+    # measured on the held-out set in benchmarks/README.md.
+    engine: Literal["whisper", "tinyasr"] = "tinyasr"
+    # TinyASR: the Persian pack ("fa", or "en-fa", which also has English),
+    # the Hub commit the packs are loaded at (empty: the commit Sokhan pins),
+    # the shared library built with its C API (the API image sets this) and
+    # the threads it decodes on (0: one per CPU).
     tinyasr_pack: str = "fa"
     tinyasr_revision: str = ""
     tinyasr_library: str = ""

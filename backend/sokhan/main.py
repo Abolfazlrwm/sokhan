@@ -107,6 +107,13 @@ def create_app() -> FastAPI:
             from sokhan.worker.tasks import recover_orphaned_jobs
 
             recover_orphaned_jobs()
+        if settings.engine == "tinyasr" and not os.path.isfile(settings.tinyasr_library):
+            logger.error(
+                "ENGINE=tinyasr but TINYASR_LIBRARY (%r) is not a file: transcription fails "
+                "until it names libtinyasr (backend/scripts/build_tinyasr.sh; the API image "
+                "ships it) or ENGINE=whisper is set",
+                settings.tinyasr_library,
+            )
         logger.info(describe_mail_settings(settings))
         from sokhan.core.retention import safe_purge
 

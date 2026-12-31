@@ -1,6 +1,6 @@
 # ADR 0012: TinyASR as a second engine, opt-in until the product path is measured
 
-- Status: accepted
+- Status: accepted; [ADR 0013](0013-tinyasr-default.md) made TinyASR the default
 - Date: 2026-12-31 (after 1.18.0)
 
 ## Context
