@@ -22,6 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
   0 dB, and pair each condition with the clean run. A stand-in for the
   consented recordings #61 asks for.
 
+### Changed
+
+- The README and `benchmarks/README.md` report the first conditions run
+  (default engine, 500 held-out clips): decoding the clips joined into
+  long files adds 1.32 WER points (95% interval 0.23 to 2.46); babble adds
+  5.14 points at 20 dB, 21.57 at 10 dB, 42.91 at 5 dB and 81.61 at 0 dB.
+
 ## [1.17.0] - 2026-12-31
 
 The README's accuracy figures now come from 500 held-out Common Voice
