@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from sokhan.core.quota import (
     QuotaExceededError,
@@ -23,14 +25,16 @@ def test_month_key_and_start():
 
 def test_quota_counts_only_current_month(app, seeded_user):
     moment = utcnow()
-    last_month = moment.replace(month=max(1, moment.month - 1))
+    # The last day of the previous month exists in every month; replacing the
+    # month number fails on the 31st after a shorter month and stays in the
+    # same month in January.
+    last_month = month_start(moment) - timedelta(days=1)
     with session_scope() as session:
         session.add(Usage(user_id=seeded_user["id"], job_id=None, seconds=600))
         session.add(Usage(user_id=seeded_user["id"], job_id=None, seconds=300))
-        if last_month.month != moment.month:
-            stale = Usage(user_id=seeded_user["id"], job_id=None, seconds=600)
-            stale.created_at = last_month
-            session.add(stale)
+        stale = Usage(user_id=seeded_user["id"], job_id=None, seconds=600)
+        stale.created_at = last_month
+        session.add(stale)
 
     with session_scope() as session:
         used = used_seconds_in_month(session, seeded_user["id"], moment)
