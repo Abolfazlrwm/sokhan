@@ -41,6 +41,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 - The contributing guides now say that a free Hugging Face account may
   host two Gradio Spaces on ZeroGPU; they used to say every Gradio or
   Docker Space needs PRO.
+- The training docs and model cards point at `benchmarks/HISTORY.md` for the
+  old fixture rows, warn that the training mirror contains most held-out
+  sentences, score new fine-tunes on the held-out set, and drop the
+  predictions nothing measured. `docs/free-gpu.md` no longer says a free
+  Space can run the API on CPU, and no longer suggests a VPN to get around
+  Colab's regional restriction.
 
 ### Fixed
 
