@@ -34,8 +34,8 @@ benchmark workflow runs):
 A model is a faster-whisper size name or a Hugging Face repo id; append
 ``@<revision>`` (a commit hash) to pin third-party weights. Every run
 records the commit of the weights it actually loaded. ``tinyasr:PACK@COMMIT``
-runs a TinyASR language pack instead (tinyasr_engine.py); it needs the
-library built with its C API, named by ``TINYASR_LIBRARY``.
+runs a TinyASR language pack instead (backend/sokhan/core/tinyasr.py); it
+needs the library built with its C API, named by ``TINYASR_LIBRARY``.
 
 Requirements: the backend package must be importable (``pip install -e
 "backend[dev]"``), plus benchmarks/requirements.txt and the faster-whisper
@@ -65,10 +65,10 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 import regression  # noqa: E402
 import scoring  # noqa: E402
 import stats  # noqa: E402
-import tinyasr_engine  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
 from faster_whisper.audio import decode_audio  # noqa: E402
 from faster_whisper.utils import download_model  # noqa: E402
+from sokhan.core import tinyasr  # noqa: E402
 from sokhan.core.transcribe import looks_like_wrong_language  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -183,15 +183,13 @@ def summarize(
 
 def run_tinyasr(spec: str, clips: list[dict], language: str) -> dict:
     """A TinyASR language pack, on the same 16 kHz audio faster-whisper decodes."""
-    pack, revision = tinyasr_engine.parse_spec(spec)
+    pack, revision = tinyasr.parse_spec(spec)
     library = os.environ.get("TINYASR_LIBRARY")
     if not library:
         raise SystemExit(f"{spec}: set TINYASR_LIBRARY to libtinyasr built with --features c-api")
     with tempfile.TemporaryDirectory() as directory:
-        model_path, vad_path, digests = tinyasr_engine.fetch_model(pack, revision, Path(directory))
-        engine = tinyasr_engine.TinyAsr(
-            Path(library), model_path, vad_path, threads=os.cpu_count() or 1
-        )
+        model_path, vad_path, digests = tinyasr.fetch_model(pack, revision, Path(directory))
+        engine = tinyasr.TinyAsr(Path(library), model_path, vad_path, threads=os.cpu_count() or 1)
     per_clip: list[dict] = []
     wall_start = time.perf_counter()
     for clip in clips:
@@ -209,7 +207,7 @@ def run_tinyasr(spec: str, clips: list[dict], language: str) -> dict:
         model_revision=revision,
         params="?",
         compute_type="int4",
-        decoding=tinyasr_engine.DECODING,
+        decoding=tinyasr.DECODING,
         tinyasr={
             "library_commit": os.environ.get("TINYASR_COMMIT"),
             "library_version": engine.version,

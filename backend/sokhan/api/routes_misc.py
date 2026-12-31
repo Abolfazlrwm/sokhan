@@ -26,6 +26,7 @@ from sokhan.config import get_settings
 from sokhan.core.plans import active_plans
 from sokhan.core.quota import get_quota_info
 from sokhan.core.summary import summaries_available
+from sokhan.core.transcribe import engine_name
 from sokhan.db import get_db
 from sokhan.models import User, utcnow
 from sokhan.schemas import (
@@ -106,7 +107,7 @@ def healthz() -> HealthResponse:
     return HealthResponse(
         status="ok",
         version=__version__,
-        whisper_model=settings.whisper_model_size,
+        whisper_model=engine_name(settings),
         celery_enabled=settings.celery_enabled,
     )
 

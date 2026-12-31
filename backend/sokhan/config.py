@@ -52,6 +52,20 @@ class Settings(BaseSettings):
     whisper_initial_prompt: str = ""
     whisper_hotwords: str = ""
 
+    # Engine: "whisper" (faster-whisper with the WHISPER_* settings) or
+    # "tinyasr", an int4 Zipformer language pack of about 34 MiB that runs
+    # on the CPU (sokhan/core/tinyasr.py). Both are measured on the held-out
+    # set in benchmarks/README.md.
+    engine: Literal["whisper", "tinyasr"] = "whisper"
+    # TinyASR: the language pack ("fa", or "en-fa" for English and Persian),
+    # the Hub commit it is loaded at (empty: the commit Sokhan pins), the
+    # shared library built with its C API (the API image sets this) and the
+    # threads it decodes on (0: one per CPU).
+    tinyasr_pack: str = "fa"
+    tinyasr_revision: str = ""
+    tinyasr_library: str = ""
+    tinyasr_threads: int = 0
+
     # Voice-activity filtering before decode. On short clean clips it costs
     # a little accuracy, but on real uploads it strips the silence that
     # makes Whisper hallucinate repeated text, so it stays on by default.

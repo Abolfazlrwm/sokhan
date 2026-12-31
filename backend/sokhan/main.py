@@ -21,6 +21,7 @@ from sokhan.api.security_headers import SecurityHeadersMiddleware
 from sokhan.config import get_settings
 from sokhan.core.audio import StorageUnavailableError, audio_dir
 from sokhan.core.mail import check_mail_settings, describe_mail_settings
+from sokhan.core.transcribe import engine_name
 from sokhan.db import configure, create_all, get_engine
 from sokhan.observability import (
     Metrics,
@@ -79,9 +80,7 @@ def create_app() -> FastAPI:
     # Inconsistent mail settings (credentials over plain text, a required
     # verification nobody could complete) stop the start, loudly.
     check_mail_settings(settings)
-    metrics = (
-        Metrics(__version__, settings.whisper_model_size) if settings.metrics_enabled else None
-    )
+    metrics = Metrics(__version__, engine_name(settings)) if settings.metrics_enabled else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

@@ -210,5 +210,6 @@ class PlanAssignmentOut(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     version: str
+    # The engine in use: a Whisper model, or tinyasr:<pack> (the name predates ENGINE).
     whisper_model: str
     celery_enabled: bool
