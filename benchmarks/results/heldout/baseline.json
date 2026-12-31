@@ -1,19 +1,25 @@
 {
-  "session": "benchmarks/results/heldout/2026-12-30.json",
-  "run_url": "https://github.com/Abolfazlrwm/sokhan/actions/runs/52832979658",
+  "session": "benchmarks/results/heldout/2026-12-31.json",
+  "run_url": "https://github.com/Abolfazlrwm/sokhan/actions/runs/52965266447",
   "normalization": "v3: polish + normalize_persian + Unicode punctuation removed, applied to both reference and hypothesis",
   "models": {
     "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe": {
-      "wer": 0.1397
+      "wer": 0.1383
     },
     "large-v3-turbo": {
-      "wer": 0.354
+      "wer": 0.3531
     },
     "medium": {
-      "wer": 0.4557
+      "wer": 0.456
     },
     "small": {
       "wer": 0.7144
+    },
+    "tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239": {
+      "wer": 0.1087
+    },
+    "tinyasr:en-fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239": {
+      "wer": 0.1377
     }
   }
 }

@@ -32,7 +32,29 @@ def test_transcriptions_json_with_fake_engine(client, seeded_user, wav_bytes, mo
     # Punctuation restoration applies to every product surface, including
     # the OpenAI-compatible endpoint.
     assert body["text"] == "سلام بر تو."
-    assert body["model"].startswith("whisper-")
+    assert body["model"] == "tinyasr:fa"
+
+
+def test_a_language_the_engine_does_not_decode_is_refused(
+    client, seeded_user, wav_bytes, monkeypatch
+):
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: FakeTranscriber())
+
+    refused = _post(client, seeded_user, wav_bytes, language="de")
+
+    assert refused.status_code == 422
+    assert "auto, en, fa" in refused.json()["detail"]
+    assert _post(client, seeded_user, wav_bytes, language="en").status_code == 200
+
+
+def test_whisper_decodes_the_other_languages(app_factory, seeded_user, wav_bytes, monkeypatch):
+    monkeypatch.setattr("sokhan.api.routes_openai.get_transcriber", lambda: FakeTranscriber())
+
+    with TestClient(app_factory(ENGINE="whisper")) as client:
+        response = _post(client, seeded_user, wav_bytes, language="de")
+
+    assert response.status_code == 200
+    assert response.json()["model"].startswith("whisper-")
 
 
 def test_transcriptions_text_format(client, seeded_user, wav_bytes, monkeypatch):

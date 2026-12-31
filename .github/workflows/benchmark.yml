@@ -38,15 +38,28 @@ jobs:
           python -m pip install --require-hashes -r backend/requirements.txt
           python -m pip install -r benchmarks/requirements.txt
 
-        # The default engine is gated at the commit it is pinned to. It
-        # trained on 23 of the 37 fixture sentences, so its full-fixture WER
-        # looks better than it is, but a regression gate only compares it
-        # with itself.
+      # The same commit and toolchain as the API image.
+      - name: Build the TinyASR library with its C API
+        run: |
+          sh backend/scripts/build_tinyasr.sh "$PWD/tinyasr"
+          toolchain=$(sed -n 's/^RUST_TOOLCHAIN=//p' backend/scripts/build_tinyasr.sh)
+          {
+            echo "TINYASR_LIBRARY=$PWD/tinyasr/target/release/libtinyasr.so"
+            echo "TINYASR_COMMIT=$(sed -n 's/^TINYASR_COMMIT=//p' backend/scripts/build_tinyasr.sh)"
+            echo "TINYASR_RUSTC=$(rustc "+$toolchain" --version)"
+          } >> "$GITHUB_ENV"
+
+        # The engines are gated at the commits they are pinned to. The
+        # Whisper fine-tune trained on 23 of the 37 fixture sentences, so its
+        # full-fixture WER looks better than it is, and TinyASR's training
+        # data is not fully published; a regression gate only compares an
+        # engine with itself.
       - name: Run the fixture benchmark with the regression gate
         run: |
           python benchmarks/benchmark_wer.py \
             --models small medium large-v3-turbo \
               Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe \
+              tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239 \
             --baseline benchmarks/results/baseline.json \
             --max-regression 2.0 \
             --archive

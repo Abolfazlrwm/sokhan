@@ -308,11 +308,23 @@ class FakeTranscriber:
 _transcriber: Transcriber | None = None
 
 
+# The languages ENGINE=tinyasr decodes (sokhan/core/tinyasr.py); a job may
+# also ask for "auto".
+TINYASR_LANGUAGES = ("fa", "en")
+
+
 def engine_name(settings: Settings) -> str:
     """What a deployment transcribes with: the Whisper model, or ``tinyasr:<pack>``."""
     if settings.engine == "tinyasr":
         return f"tinyasr:{settings.tinyasr_pack}"
     return settings.whisper_model_size
+
+
+def engine_languages(settings: Settings) -> frozenset[str] | None:
+    """The job languages the configured engine decodes, "auto" included; None for Whisper's all."""
+    if settings.engine == "tinyasr":
+        return frozenset({*TINYASR_LANGUAGES, "auto"})
+    return None
 
 
 def get_transcriber() -> Transcriber:

@@ -51,7 +51,7 @@ services:
       HF_HOME: /data/huggingface
       SOKHAN_CORS_ORIGINS: ${SOKHAN_CORS_ORIGINS:-}
       # TINYASR_LIBRARY is set by the image itself.
-      ENGINE: ${ENGINE:-whisper}
+      ENGINE: ${ENGINE:-tinyasr}
       TINYASR_PACK: ${TINYASR_PACK:-fa}
       TINYASR_REVISION: ${TINYASR_REVISION:-}
       TINYASR_THREADS: ${TINYASR_THREADS:-0}

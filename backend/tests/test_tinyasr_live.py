@@ -39,3 +39,22 @@ def test_fixture_clips_come_back_as_persian_segments_inside_each_clip(monkeypatc
         assert all(0 <= s.start <= s.end <= duration + 0.1 for s in segments)
         assert script_ratio(text, PERSIAN) > 0.9
     get_settings.cache_clear()
+
+
+def test_tinylid_hears_persian_in_the_fixture_clips(monkeypatch, tmp_path):
+    from faster_whisper.audio import decode_audio
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    with (FIXTURE / "manifest.csv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="|"))[:5]
+    transcriber = TinyAsrTranscriber()
+
+    heard = [
+        transcriber.language_of(decode_audio(str(FIXTURE / row["audio_file"])), "auto")
+        for row in rows
+    ]
+    print(f"::notice title=tinylid::languages heard in 5 Persian clips: {heard}")
+
+    assert heard == ["fa"] * len(rows)
+    get_settings.cache_clear()
