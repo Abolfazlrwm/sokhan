@@ -68,11 +68,13 @@ compatibility is not, on purpose:
 | Install | Pinning |
 | --- | --- |
 | API/worker image (`backend/Dockerfile`) | `pip install --require-hashes -r backend/requirements.txt`, then `pip check`; the project itself is installed from the build context with `--no-deps` |
+| Bot image (`bot/Dockerfile`) | `pip install --require-hashes -r bot/requirements.txt`; the bot itself from the build context with `--no-deps`, then `pip check` |
+| Bot Space (`bot/space/requirements.txt`) | exact versions without hashes, because the Space build installs them next to its own Gradio and `spaces` pins; torch stays at 2.10.0 for CUDA 12, and its two advisories, in code paths the Space does not use, are recorded in `bot/space/osv-scanner.toml` |
 | Dashboard image (`web/Dockerfile`) | `npm ci` from `web/package-lock.json` (integrity hashes) |
 | CI PostgreSQL and E2E jobs | the image lock plus `backend/requirements-test.txt`, both `--require-hashes` |
 | Space sync (holds a write token) | `deploy/requirements-sync.txt`, `--require-hashes` |
 | Engine conversion and publish (holds a write token) | `training/requirements-convert.txt` (CPU-only torch), `--require-hashes` |
-| Weekly benchmark | the image lock by hash; the benchmark-only extras by range |
+| Benchmarks (weekly, held-out, conditions, speed) | the image lock by hash; the benchmark-only extras by range |
 | CI Python 3.10–3.12 matrix, training smoke test | ranges, deliberately: they exist to catch upstream breakage before Dependabot proposes it for the locks |
 | GitHub Actions and base images | pinned by commit SHA and digest |
 
