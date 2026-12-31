@@ -88,7 +88,7 @@ class Settings(BaseSettings):
 
     # Privacy: delete the stored audio of finished jobs after this many days
     # (transcripts are kept). 0 keeps audio until the job is deleted.
-    audio_retention_days: int = 0
+    audio_retention_days: int = 7
 
     # Crash recovery. A processing job whose heartbeat (refreshed with every
     # progress write) is older than JOB_STALE_SECONDS is considered orphaned

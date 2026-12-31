@@ -49,13 +49,20 @@ def process_job_task(job_id: str) -> str:
     return status
 
 
+def _process_inline(job_id: str) -> None:
+    # Inline mode has no worker hooks, so this is where the retention window
+    # is enforced while the API keeps running.
+    process_job(job_id)
+    safe_purge()
+
+
 def enqueue_job(job_id: str) -> None:
     """Hand a job to Celery, or run it inline when Celery is disabled."""
     if get_settings().celery_enabled:
         process_job_task.delay(job_id)
     else:
         thread = threading.Thread(
-            target=process_job, args=(job_id,), name=f"sokhan-job-{job_id}", daemon=True
+            target=_process_inline, args=(job_id,), name=f"sokhan-job-{job_id}", daemon=True
         )
         thread.start()
 

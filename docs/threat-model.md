@@ -38,7 +38,7 @@ endpoint (outbound, internet).
 | Tokens and transcripts kept by caches | Every API response, errors included, carries `Cache-Control: no-store` and `nosniff` | `api/security_headers.py` | `test_response_headers.py` |
 | Tokens at rest in the bot | Store written 0600, fsynced, atomically replaced | `bot/sokhan_bot/store.py` | `bot/tests/test_store.py` |
 | Tampered or drifting image dependencies | The API/worker image installs a hash-pinned lock (`--require-hashes`) and fails on `pip check` | `backend/requirements.txt`, `backend/Dockerfile` | CI compose job |
-| Retained recordings | `AUDIO_RETENTION_DAYS` purges finished jobs' audio; self-service export and account deletion | `core/retention.py`, `api/routes_account.py` | `test_privacy.py` |
+| Retained recordings | `AUDIO_RETENTION_DAYS` (7 days by default) purges finished jobs' audio; self-service export and account deletion | `core/retention.py`, `api/routes_account.py` | `test_privacy.py` |
 | Account enumeration by timing | Unknown emails still pay one scrypt evaluation | `api/routes_auth.login` | `test_login_throttle.py` |
 | Account takeover through password reset | Stateless HMAC-SHA256 links bound to the random salt of the current password hash (single use, die with any password change), 30-minute lifetime, purpose-separated from verification links; the reset rotates the API token | `core/account_tokens.py`, `api/routes_email.py` | `test_email.py`, E2E email tests |
 | Reset-link poisoning and leaks | Links are built from `WEB_BASE_URL`, never the `Host` header; the token rides in the URL fragment (not sent to servers, not in logs or `Referer`) and is wiped from the address bar once read | `api/account_mail.py`, `web/src/lib/link-token.ts` | `test_email.py` |

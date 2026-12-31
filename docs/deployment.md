@@ -23,7 +23,7 @@ Set at least:
 | `DEVICE_COOKIE_SECRET` | optional; otherwise a key is generated in the data volume |
 | `WEB_BASE_URL` | the public dashboard origin; emailed links point at it |
 | `SMTP_HOST` … `MAIL_FROM` | optional; enables password reset and email verification ([§7](#7-email-password-reset-and-verification)) |
-| `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy) |
+| `AUDIO_RETENTION_DAYS` | delete recordings of finished jobs after N days (privacy); 7 by default, 0 keeps them |
 
 Every variable is documented inline in `.env.example`.
 

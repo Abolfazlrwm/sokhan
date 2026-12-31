@@ -1,11 +1,12 @@
 """Audio retention: remove stored recordings of finished jobs after N days.
 
 Recordings are the most sensitive data Sokhan holds, and once a job has
-finished they are only needed to retry it. With ``AUDIO_RETENTION_DAYS`` set,
-the audio of completed and failed jobs older than the window is deleted;
-transcripts, segments and usage stay. The purge is cheap and idempotent and
-runs after every job, when a worker starts, when the API starts in inline
-mode, and on demand (``python -m sokhan.cli purge-audio``).
+finished they are only needed to retry it. The audio of completed and failed
+jobs older than ``AUDIO_RETENTION_DAYS`` (7 by default, 0 turns the purge
+off) is deleted; transcripts, segments and usage stay. The purge is cheap and
+idempotent and runs after every job (Celery or inline), when a worker
+starts, when the API starts in inline mode, and on demand
+(``python -m sokhan.cli purge-audio``).
 """
 
 from __future__ import annotations
