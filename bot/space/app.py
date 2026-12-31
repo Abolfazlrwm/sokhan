@@ -84,7 +84,7 @@ def transcribe_for_bot(path: Path) -> str:
 
     global _client
     if _client is None:
-        _client = Client(SPACE_ID, hf_token=os.environ.get("HF_TOKEN"), verbose=False)
+        _client = Client(SPACE_ID, token=os.environ.get("HF_TOKEN"), verbose=False)
     try:
         return _client.predict(handle_file(str(path)), api_name="/transcribe")
     except AppError as error:

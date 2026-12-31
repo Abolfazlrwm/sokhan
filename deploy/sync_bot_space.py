@@ -99,7 +99,7 @@ def check_transcription(token: str, attempts: int = 8) -> None:
     clip = FIXTURE_MANIFEST.parent / audio_file
     for attempt in range(1, attempts + 1):
         try:
-            text = Client(SPACE_ID, hf_token=token, verbose=False).predict(
+            text = Client(SPACE_ID, token=token, verbose=False).predict(
                 handle_file(str(clip)), api_name="/transcribe"
             )
             break
