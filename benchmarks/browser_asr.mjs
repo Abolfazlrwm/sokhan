@@ -99,6 +99,38 @@ try {
     errors, ref_words:refWords, wer:errors / refWords, per_clip:rows};
   await writeFile(output, JSON.stringify(result, null, 2) + "\n");
   console.log(`Corpus WER: ${(100 * result.wer).toFixed(1)}% (${errors}/${refWords})`);
+
+  // Repeat the first input in a fresh document, outside the measured run.
+  // The worker, WebAssembly and both model files must survive a cold page load.
+  if (model === "tinyasr-fa" && process.env.TARGET === "checkout") {
+    await page.locator("#prepare").click();
+    const link = page.locator("#offline-link");
+    await link.waitFor({state: "visible", timeout: 90000});
+    const offlineURL = new URL(await link.getAttribute("href"), page.url());
+    await page.context().setOffline(true);
+    const response = await page.goto(offlineURL.href, {waitUntil: "domcontentloaded"});
+    if (!response?.fromServiceWorker()) throw new Error("Offline navigation missed the shell cache");
+    if (await page.locator("#model").isEnabled()) throw new Error("Offline model must be fixed");
+    await page.locator("#file").setInputFiles(resolve(data, rows[0].audio));
+    await page.waitForFunction(() => window.asrReply, null, {timeout: 120000});
+    const replay = await page.evaluate(() => window.asrReply);
+    if (replay.type !== "result" || replay.payload.device !== "wasm") {
+      throw new Error(await page.locator("#status").innerText());
+    }
+    const text = replay.payload.text.trim() ? await page.locator("#transcript").innerText() : "";
+    if (text !== rows[0].hypothesis) throw new Error("Offline transcript changed");
+    if (replay.payload.segments.length) {
+      const first = page.locator("#hits button").first();
+      await first.click();
+      await page.waitForFunction(() => {
+        const audio = document.querySelector("#player");
+        return audio.currentTime > 0 && (!audio.paused || audio.ended);
+      });
+    }
+    await page.locator("#clear-audio").click();
+    if (await page.locator("#player").getAttribute("src")) throw new Error("Recording still attached");
+    console.log("Offline TinyASR replay matched the first online transcript.");
+  }
 } finally {
   await browser.close();
 }

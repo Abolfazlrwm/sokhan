@@ -61,6 +61,9 @@ const ABS_MAX_SECONDS = 1800; // hard ceiling even on WebGPU (30 min)
 const DECODE_TIMEOUT_MS = 45000; // watchdog: decodeAudioData must resolve
 
 const $ = (id) => document.getElementById(id);
+const offlineOnly = globalThis.location?.search === "?offline=1" || navigator.onLine === false;
+const prepare = $("prepare");
+const offlineState = $("offline-state");
 const modelSel = $("model");
 const modelHint = $("model-hint");
 const micBtn = $("mic");
@@ -406,6 +409,13 @@ async function ensureFinetunedOption() {
 let modelChoiceRevision = 0;
 
 async function applyDefaultModel() {
+  if (offlineOnly) {
+    $("status").textContent = "برای شروع، یک فایل محلی انتخاب کنید یا صدا ضبط کنید.";
+    modelSel.value = TINYASR_MODEL;
+    modelSel.disabled = sampleBtn.disabled = prepare.disabled = true;
+    offlineState.textContent = "حالت آفلاین · یک فایل محلی انتخاب کنید یا صدا ضبط کنید. نمونه‌های اینترنتی و مدل‌های دیگر غیرفعال‌اند.";
+    return;
+  }
   const revision = modelChoiceRevision;
   const hasFinetuned = await ensureFinetunedOption();
   let stored = null;
@@ -512,6 +522,225 @@ function mmss(t) {
   return `${faDigits(String(m).padStart(2, "0"))}:${faDigits(String(s % 60).padStart(2, "0"))}`;
 }
 
+const player = $("player");
+const seek = $("seek");
+const find = $("find");
+const hits = $("hits");
+let recordingURL = null;
+let timedLines = [];
+let matches = [];
+let selected = -1;
+let loopStart = null;
+let loopEnd = null;
+const loopHint = $("loop-state").textContent;
+
+function clearLoop() {
+  loopStart = loopEnd = null;
+  $("loop-range").hidden = true;
+  $("mark-out").disabled = $("clear-loop").disabled = true;
+  $("loop-state").textContent = loopHint;
+}
+
+function loopTime(seconds) {
+  return `${mmss(seconds)}٫${faDigits(Math.floor(seconds * 10) % 10)}`;
+}
+
+$("mark-in").onclick = () => {
+  clearLoop();
+  loopStart = player.currentTime;
+  $("mark-out").disabled = $("clear-loop").disabled = false;
+  $("loop-state").textContent = `شروع: ${loopTime(loopStart)} · پایان بازه را روی موج انتخاب کنید.`;
+};
+$("mark-out").onclick = () => {
+  if (loopStart === null) return;
+  if (player.currentTime - loopStart < 0.5) {
+    $("loop-state").textContent = "پایان را دست‌کم نیم ثانیه بعد از شروع انتخاب کنید.";
+    return;
+  }
+  loopEnd = player.currentTime;
+  const range = $("loop-range");
+  range.style.left = `${100 * loopStart / lastAudioSeconds}%`;
+  range.style.width = `${100 * (loopEnd - loopStart) / lastAudioSeconds}%`;
+  range.hidden = false;
+  $("mark-out").disabled = true;
+  $("loop-state").textContent = `تکرار از ${loopTime(loopStart)} تا ${loopTime(loopEnd)}`;
+  return playFrom(loopStart);
+};
+$("clear-loop").onclick = clearLoop;
+
+function inspectSignal(audio, bins) {
+  const peaks = new Float32Array(bins);
+  const frame = SAMPLE_RATE / 10;
+  let quiet = 0;
+  let longest = 0;
+  let loudest = 0;
+  let clipped = 0;
+  for (let start = 0; start < audio.length; start += frame) {
+    const end = Math.min(start + frame, audio.length);
+    let sum = 0;
+    let squares = 0;
+    for (let i = start; i < end; i++) {
+      const sample = audio[i];
+      const absolute = Math.abs(sample);
+      const bar = Math.floor(i * bins / audio.length);
+      if (absolute > peaks[bar]) peaks[bar] = absolute;
+      if (absolute >= 0.999) clipped++;
+      sum += sample;
+      squares += sample * sample;
+    }
+    // Ignore DC when measuring level: a constant offset is not speech.
+    const count = end - start;
+    const power = Math.max(0, squares / count - (sum / count) ** 2);
+    loudest = Math.max(loudest, power);
+    quiet = power < 1e-6 ? quiet + count : 0;
+    longest = Math.max(longest, quiet);
+  }
+  const warnings = [];
+  if (loudest < 1e-6) warnings.push("صدا تقریباً ساکت است. ورودی میکروفن را بررسی کنید.");
+  else {
+    if (loudest < 1e-4) warnings.push("صدا ضعیف است. نزدیک‌تر به میکروفن صحبت کنید.");
+    if (longest >= 5 * SAMPLE_RATE) warnings.push("مکث طولانی پیدا شد. بخش‌های بی‌صدا را بررسی کنید.");
+  }
+  if (clipped >= audio.length * 0.005) warnings.push("احتمال اشباع صدا وجود دارد. سطح ضبط را کمتر کنید.");
+  return { peaks, warnings };
+}
+
+function searchKey(text) {
+  return polishTranscript(text.normalize("NFKC")).toLowerCase()
+    .replace(/[\u064b-\u065f\u0670\u200c\u200d]/gu, "")
+    .replace(/[\s\p{P}]+/gu, " ").trim();
+}
+
+function closeRecording() {
+  if (!recordingURL) return;
+  clearLoop();
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  URL.revokeObjectURL(recordingURL);
+  recordingURL = null;
+  timedLines = [];
+  matches = [];
+  selected = -1;
+  hits.replaceChildren();
+  $("peaks").getContext("2d")?.clearRect(0, 0, 1200, 120);
+  $("signal").textContent = "";
+  find.value = "";
+  $("listen").hidden = true;
+  $("lookup").hidden = true;
+}
+
+function updateClock() {
+  const time = player.currentTime;
+  seek.value = String(time);
+  seek.setAttribute("aria-valuetext", mmss(time));
+  $("cursor").style.left = `${Math.min(100, time * 100 / lastAudioSeconds)}%`;
+  $("clock").textContent = `${mmss(time)} / ${mmss(lastAudioSeconds)}`;
+  for (const button of hits.children) {
+    const cue = matches[Number(button.dataset.index)];
+    if (cue.from <= time * 1000 && time * 1000 < cue.to) button.setAttribute("aria-current", "time");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function openRecording(blob, audio) {
+  const { peaks, warnings } = inspectSignal(audio, 300);
+  const canvas = $("peaks");
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#5146bc";
+    peaks.forEach((peak, i) => {
+      const height = Math.max(2, Math.min(1, peak) * canvas.height);
+      ctx.fillRect(i * 4, (canvas.height - height) / 2, 3, height);
+    });
+  }
+  $("signal").textContent = warnings.join(" ");
+  $("signal").classList.toggle("warn", warnings.length > 0);
+  $("play-error").textContent = "";
+  $("listen").hidden = false;
+  seek.max = String(lastAudioSeconds);
+  recordingURL = URL.createObjectURL(blob);
+  player.src = recordingURL;
+  updateClock();
+}
+
+function renderMatches() {
+  const query = searchKey(find.value);
+  matches = timedLines.filter(cue => cue.key.includes(query));
+  selected = -1;
+  hits.replaceChildren();
+  for (const [index, cue] of matches.entries()) {
+    const button = document.createElement("button");
+    button.dataset.index = String(index);
+    const stamp = document.createElement("bdi");
+    stamp.dir = "ltr";
+    stamp.textContent = mmss(cue.from / 1000);
+    button.append(stamp, document.createTextNode(cue.line));
+    button.onclick = () => playMatch(index);
+    hits.append(button);
+  }
+  $("previous").disabled = $("next").disabled = !matches.length;
+  $("matches").textContent = matches.length
+    ? `${faDigits(matches.length)} بخش · برای پخش از آغاز بخش، آن را انتخاب کنید.`
+    : "بخشی پیدا نشد. عبارت کوتاه‌تری بنویسید.";
+  updateClock();
+}
+
+async function playMatch(index) {
+  if (!matches.length) return;
+  selected = (index + matches.length) % matches.length;
+  const button = hits.children[selected];
+  button.scrollIntoView({ block: "nearest" });
+  clearLoop();
+  return playFrom(matches[selected].from / 1000);
+}
+
+async function playFrom(seconds) {
+  const url = recordingURL;
+  try {
+    player.currentTime = seconds;
+    await player.play();
+  } catch (error) {
+    if (recordingURL === url && error.name !== "AbortError") {
+      $("play-error").textContent = "پخش شروع نشد. دکمهٔ پخش را بزنید یا فایل WAV انتخاب کنید.";
+    }
+  }
+}
+
+$("clear-audio").onclick = closeRecording;
+player.ontimeupdate = () => {
+  if (!recordingURL) return;
+  if (loopEnd !== null && !player.paused && !player.seeking && player.currentTime >= loopEnd) {
+    player.currentTime = loopStart;
+  }
+  updateClock();
+};
+player.onended = () => { if (loopEnd !== null) void playFrom(loopStart); };
+player.onseeked = () => {
+  if (!recordingURL) return;
+  if (loopEnd !== null && (player.currentTime < loopStart || player.currentTime > loopEnd)) clearLoop();
+  updateClock();
+};
+player.onplaying = () => { $("play-error").textContent = ""; };
+player.onerror = () => {
+  if (recordingURL) $("play-error").textContent = "مرورگر نمی‌تواند این فایل را پخش کند. نسخهٔ WAV را امتحان کنید.";
+};
+seek.oninput = () => {
+  if (loopEnd !== null) clearLoop();
+  player.currentTime = Number(seek.value);
+  updateClock();
+};
+find.oninput = renderMatches;
+find.onkeydown = event => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    playMatch(event.shiftKey ? (selected < 0 ? -1 : selected - 1) : selected + 1);
+  }
+};
+$("next").onclick = () => playMatch(selected + 1);
+$("previous").onclick = () => playMatch(selected < 0 ? -1 : selected - 1);
+
 const DEVICE_LABELS = { webgpu: "WebGPU", wasm: "CPU (WASM)" };
 
 // Stage pills
@@ -550,7 +779,7 @@ function onWorkerMessage(event) {
       const pct = Math.round((loaded / total) * 100);
       barEl.style.display = "block";
       barFill.style.width = `${pct}%`;
-      setBaseStatus(`در حال دانلود مدل … ${faDigits(pct)}٪`);
+      setBaseStatus(`در حال بارگذاری مدل … ${faDigits(pct)}٪`);
     }
   } else if (type === "device") {
     badgeEl.textContent = `روی ${DEVICE_LABELS[payload] || payload}`;
@@ -600,7 +829,7 @@ function wireWorker() {
 }
 
 function workerScriptFor(modelId) {
-  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=1" : "worker.js?v=7";
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=2" : "worker.js?v=7";
 }
 
 function spawnWorker(script = workerScriptFor(modelSel.value)) {
@@ -608,6 +837,94 @@ function spawnWorker(script = workerScriptFor(modelSel.value)) {
   workerScript = script;
   wireWorker();
 }
+
+let preparation = null;
+
+async function prepareShell() {
+  const registration = await navigator.serviceWorker.register("./offline.js", { scope: "./" });
+  const service = registration.installing || registration.waiting || registration.active;
+  if (!service) throw new Error("No offline worker");
+  if (service.state !== "activated") {
+    await new Promise((resolve, reject) => {
+      service.onstatechange = () => {
+        if (service.state === "activated") resolve();
+        if (service.state === "redundant") reject(new Error("Offline installation failed"));
+      };
+    });
+  }
+  const channel = new MessageChannel();
+  const version = await new Promise(resolve => {
+    const timeout = setTimeout(() => resolve(null), 10000);
+    channel.port1.onmessage = event => {
+      clearTimeout(timeout);
+      resolve(event.data);
+    };
+    service.postMessage("verify-shell", [channel.port2]);
+  });
+  channel.port1.close();
+  if (version !== "12") throw new Error("Incomplete offline shell");
+}
+
+prepare.onclick = async () => {
+  if (busy || recorder || offlineOnly) return;
+  if (window.self !== window.top || !("serviceWorker" in navigator) || !("caches" in window)) {
+    offlineState.textContent = "برای ذخیره، صفحهٔ مستقل را در مرورگری با دسترسی به حافظهٔ محلی باز کنید.";
+    return;
+  }
+  busy = true;
+  lock();
+  const id = ++runId;
+  $("offline-link").hidden = true;
+  cancelBtn.style.display = "inline-block";
+  offlineState.textContent = "در حال ذخیرهٔ برنامه و بررسی فایل‌های موتور…";
+  let preparing;
+  preparation = new AbortController();
+  const { signal } = preparation;
+  const interrupted = new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  try {
+    await Promise.race([prepareShell(), interrupted]);
+    if (id !== runId) return;
+    const script = workerScriptFor(TINYASR_MODEL);
+    if (worker && workerScript !== script) {
+      worker.terminate();
+      worker = null;
+    }
+    if (!worker) spawnWorker(script);
+    preparing = worker;
+    const storing = new Promise((resolve, reject) => {
+      preparing.onmessage = ({ data }) => {
+        if (signal.aborted || id !== runId) return;
+        if (data.type === "stored") resolve();
+        if (data.type === "error") reject(new Error(data.payload));
+        if (data.type === "progress") {
+          const { loaded, total, file } = data.payload;
+          offlineState.textContent = `ذخیرهٔ ${file} · ${faDigits(Math.floor(100 * loaded / total))}٪`;
+        }
+      };
+      preparing.onerror = () => reject(new Error("Worker failed"));
+      preparing.postMessage({ kind: "prepare" });
+    });
+    await Promise.race([storing, interrupted]);
+    if (id !== runId) return;
+    $("offline-link").hidden = false;
+    offlineState.textContent = "نسخهٔ آفلاین آماده است. پیوند آن را نشانک‌گذاری کنید. پاک‌کردن داده‌های مرورگر این نسخه را حذف می‌کند.";
+  } catch {
+    if (id !== runId) return;
+    offlineState.textContent = signal.aborted
+      ? "آماده‌سازی متوقف شد. می‌توانید دوباره امتحان کنید."
+      : "آماده‌سازی کامل نشد. اتصال و فضای آزاد مرورگر را بررسی کنید و دوباره بزنید.";
+    preparing?.terminate();
+    if (worker === preparing) worker = null;
+  } finally {
+    if (id === runId) {
+      preparation = null;
+      if (worker) wireWorker();
+      endRun();
+    }
+  }
+};
 
 function setBaseStatus(text) {
   baseStatus = text;
@@ -641,6 +958,7 @@ function setStatus(text) {
 }
 
 function startWork(message) {
+  closeRecording();
   // Each entry point owns its run id. Reset all results before the first await.
   busy = true;
   lock();
@@ -672,6 +990,7 @@ function endRun() {
 }
 
 function fail(message) {
+  closeRecording();
   endRun();
   setStage(0);
   statusEl.textContent = message;
@@ -715,7 +1034,13 @@ function finish(payload) {
     return;
   }
   copyBtn.style.display = "inline-block";
-  if (polishedCues(lastResult.segments).length) {
+  const cues = polishedCues(lastResult.segments);
+  if (cues.length) {
+    if (recordingURL) {
+      timedLines = cues.map(cue => ({ ...cue, key: searchKey(cue.line) }));
+      $("lookup").hidden = false;
+      renderMatches();
+    }
     dlSrtBtn.style.display = "inline-block";
     dlVttBtn.style.display = "inline-block";
   }
@@ -744,14 +1069,16 @@ function lock() {
   sampleSel.disabled = true;
   fileInput.disabled = true;
   modelSel.disabled = true;
+  prepare.disabled = true;
 }
 
 function unlock() {
   micBtn.disabled = false;
-  sampleBtn.disabled = false;
+  sampleBtn.disabled = offlineOnly;
   sampleSel.disabled = false;
   fileInput.disabled = false;
-  modelSel.disabled = false;
+  modelSel.disabled = offlineOnly;
+  prepare.disabled = offlineOnly;
 }
 
 // Audio -> 16 kHz mono Float32
@@ -851,7 +1178,7 @@ async function transcribeBlob(blob, sourceLabel) {
   try {
     const bytes = await blob.arrayBuffer();
     if (id !== runId) return;
-    await transcribeRaw(bytes, sourceLabel);
+    await transcribeRaw(bytes, sourceLabel, null, blob);
   } catch (err) {
     if (id === runId) fail("خواندن صدا ناموفق بود: " + err.message);
   }
@@ -861,7 +1188,7 @@ async function transcribeBlob(blob, sourceLabel) {
 // themselves (the sample button fetches first, then starts the pipeline).
 // `ref` is the bundled sample's human reference; non-sample callers pass
 // nothing and the WER line stays hidden.
-async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
+async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
   const id = ++runId;
   startWork(`در حال آماده‌سازی صدا (${sourceLabel}) …`);
   sampleRef = ref || null;
@@ -884,7 +1211,8 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
       setStatus(tooLong(seconds));
       return;
     }
-    setStage(3); // worker will drop back to stage 2 if the model needs downloading
+    openRecording(blob, audio);
+    setStage(3);
     setBaseStatus("در حال آماده‌سازی مدل روی این دستگاه …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
     // A model of the other worker replaces the current one; the
@@ -896,7 +1224,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
     }
     if (!worker) spawnWorker(script);
     worker.postMessage(
-      { kind: "transcribe", audio, modelId: modelSel.value, seconds, detailedTimes: stampChk.checked },
+      { kind: "transcribe", audio, offlineOnly, modelId: modelSel.value, seconds, detailedTimes: stampChk.checked },
       [audio.buffer]
     );
   } catch (err) {
@@ -912,7 +1240,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
 // Inputs
 
 sampleBtn.onclick = async () => {
-  if (busy || recorder) return;
+  if (busy || recorder || offlineOnly) return;
   const sample = selectedSample();
   const id = ++runId;
   const request = new AbortController();
@@ -927,7 +1255,7 @@ sampleBtn.onclick = async () => {
     // A cancel or a new run can happen while reading the response body.
     if (id !== runId) return;
     sampleRequest = null;
-    await transcribeRaw(ab, "نمونه", sample.ref);
+    await transcribeRaw(ab, "نمونه", sample.ref, new Blob([ab], { type: "audio/wav" }));
   } catch (err) {
     if (id !== runId) return;
     fail("دریافت نمونه ناموفق بود: " + err.message);
@@ -945,6 +1273,7 @@ micBtn.onclick = async () => {
     if (recorder.state === "recording") recorder.stop();
     return;
   }
+  closeRecording();
   let stream;
   lock();
   try {
@@ -957,6 +1286,7 @@ micBtn.onclick = async () => {
       micBtn.textContent = "ضبط با میکروفن";
       micBtn.classList.remove("recording");
       const blob = new Blob(recordChunks, { type: recorder.mimeType });
+      recordChunks = [];
       recorder = null;
       unlock();
       if (blob.size > FILE_CAP_MB * 1024 * 1024) {
@@ -995,6 +1325,11 @@ fileInput.onchange = async () => {
 // Cancel / copy / timestamp toggle
 
 cancelBtn.onclick = () => {
+  if (preparation) {
+    preparation.abort();
+    return;
+  }
+  closeRecording();
   runId += 1;
   sampleRequest?.abort();
   sampleRequest = null;
@@ -1036,4 +1371,10 @@ function exportCaptions(format) {
 dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
 
+if (!offlineOnly && typeof window !== "undefined") {
+  const font = document.createElement("link");
+  font.rel = "stylesheet";
+  font.href = "https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap";
+  document.head.append(font);
+}
 applyDefaultModel();

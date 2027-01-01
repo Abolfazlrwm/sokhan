@@ -15,6 +15,8 @@ Changed. No database migration.
 
 ### Added
 
+- The standalone demo can prepare TinyASR for offline use. Check the input
+  level, seek on the waveform and search timed lines without uploading audio.
 - The held-out benchmark scores TinyASR's Persian packs (`fa`, and `en-fa`
   for English with Persian), int4 Zipformer models of 34.2 and 28.7 MiB
   under Apache-2.0, next to the Whisper engines; the workflow builds

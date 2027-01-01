@@ -95,10 +95,13 @@ async function fetchPacked(file, onProgress) {
 }
 
 /** A file of the pinned Hub commit, checked against its SHA-256 and unzipped. */
-async function download(file, onProgress) {
+async function download(file, onProgress, offlineOnly) {
   const url = HUB + file.name;
   const cache = await openCache();
   const cached = cache ? await cache.match(url) : undefined;
+  if (offlineOnly && !cached) {
+    throw new Error("مدل از حافظهٔ مرورگر پاک شده است. با اینترنت دوباره آماده‌سازی کنید.");
+  }
   const packed = cached ? await cached.arrayBuffer() : await fetchPacked(file, onProgress);
   if (hex(await crypto.subtle.digest("SHA-256", packed)) !== file.sha256) {
     if (cache) await cache.delete(url);
@@ -134,17 +137,27 @@ async function instantiate() {
   );
 }
 
-async function load() {
+async function verifyStoredModel() {
+  const cache = await openCache();
+  for (const file of Object.values(TINYASR_FILES)) {
+    const response = cache && await cache.match(HUB + file.name);
+    if (!response || hex(await crypto.subtle.digest("SHA-256", await response.arrayBuffer())) !== file.sha256) {
+      throw new Error("ذخیرهٔ مدل تأیید نشد. فضای مرورگر را بررسی کنید و دوباره امتحان کنید.");
+    }
+  }
+}
+
+async function load(offlineOnly) {
   if (models) return;
   if (typeof DecompressionStream === "undefined") {
     throw new Error("این مرورگر فایل فشردهٔ مدل را باز نمی‌کند؛ نسخهٔ تازه‌تری از مرورگر را امتحان کنید.");
   }
-  post("status", "در حال دانلود TinyASR (بستهٔ فارسی) …");
+  post("status", "در حال بارگذاری بستهٔ فارسی TinyASR …");
   tiny = tiny || (await instantiate());
   const report = (file) => (loaded, total) => post("progress", { file, loaded, total });
   const [model, vad] = await Promise.all([
-    download(TINYASR_FILES.model, report("fa.tzf.gz")),
-    download(TINYASR_FILES.vad, report("silero_vad.onnx.gz")),
+    download(TINYASR_FILES.model, report("fa.tzf.gz"), offlineOnly),
+    download(TINYASR_FILES.vad, report("silero_vad.onnx.gz"), offlineOnly),
   ]);
   const modelPointer = copyIn(model);
   const vadPointer = copyIn(vad);
@@ -222,8 +235,11 @@ self.onmessage = async (event) => {
   if (event.origin && event.origin !== self.location.origin) return;
   const { kind, audio } = event.data;
   try {
-    await load();
-    if (kind === "transcribe") transcribe(audio);
+    await load(event.data.offlineOnly);
+    if (kind === "prepare") {
+      await verifyStoredModel();
+      post("stored", true);
+    } else if (kind === "transcribe") transcribe(audio);
   } catch (error) {
     console.error(error);
     post("error", String(error && error.message ? error.message : error));

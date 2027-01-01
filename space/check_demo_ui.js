@@ -21,6 +21,17 @@ function makeEl(value) {
     dataset: {},
     disabled: false,
     options: [],
+    children: [],
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    setAttribute(key, value) { this[key] = value; },
+    removeAttribute(key) { delete this[key]; },
+    getContext() { return { fillRect() {}, clearRect() {} }; },
+    currentTime: 0,
+    pause() { this.paused = true; },
+    play() { this.paused = false; return Promise.resolve(); },
+    load() {},
+    scrollIntoView() {},
     firstElementChild: { style: {} },
     classList: { add() {}, remove() {}, toggle() {} },
     _handlers: {},
@@ -94,6 +105,23 @@ for (const { input, expected } of POLISH_PARITY) {
   assert.strictEqual(polishTranscript(input), expected, "polish parity: " + JSON.stringify(input));
 }
 assert.strictEqual(polishTranscript("کرده ایم", false), "کرده ایم", "clitic joining can be switched off");
+
+const dry = new Float32Array(16000);
+assert.match(inspectSignal(dry, 300).warnings.join(), /ساکت/);
+assert.match(inspectSignal(dry.fill(0.2), 300).warnings.join(), /ساکت/);
+assert.match(inspectSignal(Float32Array.from(voice, v => v / 50), 300).warnings.join(), /ضعیف/);
+const clipped = Float32Array.from(voice, v => Math.sign(v));
+assert.match(inspectSignal(clipped, 300).warnings.join(), /اشباع/);
+const pause = new Float32Array(6 * SAMPLE_RATE);
+pause.set(voice.subarray(0, SAMPLE_RATE));
+assert.match(inspectSignal(pause, 300).warnings.join(), /مکث/);
+assert.deepEqual(inspectSignal(voice, 300).warnings, []);
+const impulse = new Float32Array(16000);
+impulse[15999] = -0.5;
+assert.equal(inspectSignal(impulse, 300).peaks[299], 0.5);
+assert.equal(impulse[15999], -0.5, "analysis must not normalize the input");
+assert.equal(searchKey("كِتاب 12"), searchKey("کتاب ۱۲"));
+assert.equal(searchKey("می‌روم"), searchKey("میروم"));
 
 // ---- 1. pure WER helpers ----
 assert.strictEqual(wordLev(["a","b","c"], ["a","b","c"]), 0, "identical");
@@ -315,6 +343,54 @@ assert.ok(globalThis.__lastAnchor, "anchor created");
 assert.strictEqual(globalThis.__lastAnchor.download, "sokhan.srt", "filename set");
 assert.ok(globalThis.__lastAnchor.href.startsWith("blob:"), "blob url set");
 
+startWork("review");
+lastAudioSeconds = 3;
+openRecording(new Blob([voice]), voice);
+finish({ ...result, text: "کتاب اول خانه کتاب دوم", segments: [
+  { start: 0.1, end: 0.7, text: "کتاب اول" },
+  { start: 0.8, end: 1.1, text: "خانه" },
+  { start: 1.4, end: 2.9, text: "کتاب دوم" },
+] });
+const unchanged = transcriptEl.textContent;
+find.value = "كِتاب";
+find.oninput();
+assert.equal(hits.children.length, 2);
+await $("previous").onclick();
+assert.equal(player.currentTime, 1.4);
+player.ontimeupdate();
+assert.equal(hits.children[1]["aria-current"], "time");
+await $("next").onclick();
+assert.equal(player.currentTime, 0.1);
+seek.value = "1.25";
+seek.oninput();
+player.onseeked();
+assert.equal(player.currentTime, 1.25);
+assert.ok(hits.children.every(button => !button["aria-current"]));
+$("mark-in").onclick();
+player.currentTime = 1.45;
+$("mark-out").onclick();
+assert.equal(loopEnd, null);
+player.currentTime = 2.3;
+await $("mark-out").onclick();
+assert.equal(player.currentTime, 1.25);
+assert.equal($("loop-range").hidden, false);
+player.currentTime = 2.4;
+player.ontimeupdate();
+assert.equal(player.currentTime, 1.25);
+seek.value = "2.7";
+seek.oninput();
+assert.equal(loopStart, null);
+assert.equal($("loop-range").hidden, true);
+find.value = "ناموجود";
+find.oninput();
+assert.equal(hits.children.length, 0);
+assert.ok($("next").disabled);
+$("clear-audio").onclick();
+assert.equal(recordingURL, null);
+assert.ok(player.paused && !player.src && !timedLines.length && !find.value);
+assert.equal(transcriptEl.textContent, unchanged);
+assert.equal(dlSrtBtn.style.display, "inline-block");
+
 // Cancel after the headers but before the body resolves. Even a transport
 // that ignores AbortSignal cannot overwrite the replacement run.
 let releaseBody;
@@ -361,6 +437,7 @@ const document = {
   getElementById: (id) => (globalThis.__els[id] ??= globalThis.__makeEl()),
   querySelectorAll: () => [],
   createElement: () => globalThis.__makeEl(),
+  createTextNode: text => ({ textContent: text }),
 };
 const localStorage = {
   getItem: () => globalThis.__stored,
@@ -577,3 +654,70 @@ if (
   failTiny("the result: one segment per piece, joined words, the page's device name");
 }
 console.log("check_demo_ui: TinyASR worker OK");
+
+async function checkOffline() {
+  const assert = require("node:assert/strict");
+  const base = "https://demo.example/sokhan/";
+  const handlers = {};
+  const store = new Map();
+  const cache = {
+    async addAll(requests) {
+      for (const request of requests) {
+        const file = new URL(request.url).pathname.slice("/sokhan/".length);
+        const wasm = file.endsWith(".wasm");
+        const body = wasm ? new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]) : fs.readFileSync(path.join(__dirname, file));
+        store.set(request.url, new Response(body, {headers: {"content-type": "text/javascript"}}));
+      }
+    },
+    async match(url) { return store.get(url)?.clone(); },
+  };
+  const shell = vm.createContext({
+    self: {
+      registration: {scope: base},
+      addEventListener(type, fn) { handlers[type] = fn; },
+      skipWaiting() {},
+    },
+    URL, Request,
+    caches: {open: async () => cache},
+    fetch: async () => { throw new Error("offline"); },
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "offline.js"), "utf8"), shell);
+  let done;
+  const waitUntil = task => { done = task; };
+  handlers.install({waitUntil});
+  await done;
+  function intercept(url, mode, method = "GET") {
+    let result;
+    handlers.fetch({request: {url, method, mode}, respondWith(value) { result = value; }});
+    return result;
+  }
+  assert.equal(await (await intercept(base, "navigate")).text(), indexHtml);
+  const offlineUrl = base + "index.html?offline=1";
+  assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
+  const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
+    source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
+  for (const script of scripts) assert.ok(store.has(base + script), script);
+  assert.equal(intercept(base + "clip.wav", "cors"), undefined);
+  assert.equal(intercept(base + "index.html", "navigate", "POST"), undefined);
+  assert.equal(intercept("https://external.example/index.html", "navigate"), undefined);
+  store.delete(base + scripts[0]);
+  let version;
+  handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
+  await done;
+  assert.ok(store.has(base + scripts[0]));
+  assert.equal(version, "12");
+
+  let downloads = 0;
+  tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };
+  await assert.rejects(vm.runInContext("download(TINYASR_FILES.model, () => {}, true)", tinyScope), /حافظه/);
+  assert.equal(downloads, 0);
+  tinyScope.caches = {open: async () => ({ match: async () => new Response("incomplete") })};
+  tinyScope.crypto = require("node:crypto").webcrypto;
+  await assert.rejects(vm.runInContext("verifyStoredModel()", tinyScope), /تأیید نشد/);
+  console.log("check_demo_ui: offline shell, missing model and incomplete cache OK");
+}
+
+checkOffline().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

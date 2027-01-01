@@ -29,6 +29,30 @@ page.
   outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json).
 - A result can be saved as TXT, or as SRT or WebVTT when it has timings.
 
+## Local review and offline use
+
+Open the [standalone page](https://abol0pati-sokhan-fa-demo.static.hf.space/index.html)
+online and choose **آماده‌سازی آفلاین TinyASR**. Bookmark the offline link
+once it appears. Use the same browser profile. The page caches its own
+scripts, HTML and both WASM builds. The worker reads back the two compressed
+model files and verifies their pinned hashes before reporting readiness.
+Browser storage can be evicted. If that happens, prepare again online.
+Offline mode uses a local file or microphone, not remote samples or Whisper.
+Audio, transcripts and search queries are not written to these caches.
+
+Search returns matching subtitle cues, not word timestamps. Enter and
+Shift+Enter cycle through results; arrow keys seek on the waveform. Mark a
+start and an end at least half a second apart to repeat a passage. Replay
+follows browser time updates, not sample-accurate cuts. Close playback to release the local audio URL without removing text or downloads.
+
+The waveform shows peak magnitude over 300 equal intervals of the 16 kHz
+mono input. Before inference, level checks use the RMS after removing the
+mean in each 100 ms frame. A peak frame RMS below 0.001 is treated as near
+silence, below 0.01 as quiet. Five consecutive seconds below 0.001 trigger
+a pause warning in otherwise audible recordings. At least 0.5% of samples
+at absolute amplitude 0.999 or above suggests possible clipping. These are
+heuristics, not speech or noise classifiers. No samples are filtered out.
+
 ## Models
 
 | Option | Weights | Download | Runs on |
@@ -44,6 +68,10 @@ SHA-256 the server checks and kept in the browser's cache; its licence is in
 `Abol0pati/whisper-small-fa-sokhan-web` and offers it for manual comparison
 only once that export exists on the Hub (it checks for its `config.json` on
 every visit); it has not been published.
+
+The checkout browser workflow reloads the offline link in Chromium with
+network access disabled, decodes the first fixture again and compares it
+with its online transcript. This check is outside the benchmark scores.
 
 ## Accuracy in the browser
 

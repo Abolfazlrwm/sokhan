@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سخن · تبدیل گفتار فارسی به نوشتار</title>
 <meta name="description" content="دموی مرورگری سخن: مدل روی دستگاه خودتان اجرا می‌شود و صدا به هیچ سروری فرستاده نمی‌شود.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+
 <style>
   :root {
     --ink: #1c2333; --muted: #5b6472; --line: #e3e7ee;
@@ -113,6 +111,23 @@
     select { font-size: 1rem; }
     .note, footer { overflow-wrap: anywhere; }
   }
+  [hidden] { display: none !important; }
+  .local-tools { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .local-tools :is(input,button,a):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .local-tools p { margin: 5px 0; font-size: .87rem; color: var(--muted); }
+  .local-tools .warn { color: #903408; border-inline-start: 3px solid #c85009; padding-inline-start: 10px; }
+  #player { display: block; width: 100%; margin: 8px 0; }
+  .wave { position: relative; margin: 12px 0; height: 80px; background: #f0f2ff; border-radius: 9px; }
+  .wave canvas, .wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+  .wave input { opacity: 0; cursor: pointer; }
+  .wave:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #loop-range { position: absolute; inset-block: 0; background: #2d9a8029; border-inline: 2px solid #096953; pointer-events: none; }
+  #cursor { position: absolute; height: 100%; width: 2px; left: 0; background: #942a14; pointer-events: none; }
+  #find { min-width: 0; flex: 1 1 240px; border: 1px solid #8990a2; padding: 8px 12px; border-radius: 9px; font: inherit; }
+  #hits { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin: 8px 0; padding: 3px; }
+  #hits button { display: flex; gap: 12px; text-align: start; align-items: baseline; font-size: .92rem; line-height: 1.8; font-weight: 400; padding: 9px 12px; overflow-wrap: anywhere; }
+  #hits button[aria-current] { border-color: var(--accent); background: #eef1ff; }
+  #hits bdi { color: #4037bf; font-weight: 600; white-space: nowrap; }
   @media (prefers-reduced-motion:reduce) { button, .bar > div { transition: none; } }
 </style>
 </head>
@@ -177,6 +192,14 @@
              style="font-family:inherit;font-size:.9rem;color:var(--muted)">
     </div>
 
+    <div class="local-tools" id="offline-tools">
+      <div class="row">
+        <button class="mini" id="prepare">آماده‌سازی آفلاین TinyASR</button>
+        <a id="offline-link" href="./index.html?offline=1" hidden>باز کردن نسخهٔ آفلاین</a>
+        <a id="standalone" target="_blank" rel="noopener" href="./index.html">باز کردن در صفحهٔ مستقل</a>
+      </div>
+      <p id="offline-state" role="status">برای استفادهٔ آفلاین، صفحهٔ مستقل را یک‌بار با اینترنت آماده کنید. فقط مدل فارسی و فایل‌های برنامه ذخیره می‌شوند، نه صدا و متن شما.</p>
+    </div>
     <div id="status" role="status" aria-atomic="true">برای شروع، یک کلیپ آماده را اجرا کنید یا صدا ضبط/انتخاب کنید.</div>
     <div class="bar" id="bar"><div></div></div>
     <div class="row" style="margin-top:8px">
@@ -197,6 +220,38 @@
         <button class="mini" id="dl-vtt" style="display:none">دانلود WebVTT</button>
       </div>
     </div>
+    <section class="local-tools" id="listen" hidden aria-label="بازشنوی فایل">
+      <div class="row">
+        <strong>بازشنوی</strong>
+        <output dir="ltr" id="clock" aria-live="off"></output>
+        <button id="clear-audio" class="mini">بستن صدا</button>
+      </div>
+      <p id="signal" role="status"></p>
+      <div class="wave" dir="ltr">
+        <canvas id="peaks" width="1200" height="120" aria-hidden="true"></canvas>
+        <span id="loop-range" hidden></span>
+        <span id="cursor"></span>
+        <input id="seek" type="range" min="0" max="1" value="0" step="0.05" aria-label="رفتن به زمان دلخواه روی موج صدا">
+      </div>
+      <audio id="player" dir="ltr" controls preload="metadata" aria-label="پخش صدای انتخابی"></audio>
+      <div class="row">
+        <button class="mini" id="mark-in">شروع بازه</button>
+        <button class="mini" id="mark-out" disabled>پایان و تکرار</button>
+        <button class="mini" id="clear-loop" disabled>حذف بازه</button>
+      </div>
+      <p id="loop-state" role="status">روی موج به زمان دلخواه بروید و ابتدا و انتهای بازه را مشخص کنید.</p>
+      <p id="play-error" role="status"></p>
+      <div id="lookup" hidden>
+        <label for="find" class="field">جست‌وجو در بخش‌های زمان‌دار</label>
+        <div class="row">
+          <input id="find" type="search" autocomplete="off" dir="auto" placeholder="واژه یا عبارت" maxlength="150">
+          <button id="previous" class="mini">قبلی</button>
+          <button id="next" class="mini">بعدی</button>
+        </div>
+        <p id="matches" role="status"></p>
+        <div id="hits"></div>
+      </div>
+    </section>
     <div id="transcript" dir="rtl" role="region" aria-labelledby="live-result" tabindex="0">(اینجا نوشته می‌شود…)</div>
     <div id="meta"></div>
     <div id="ref"></div>
@@ -225,6 +280,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=11"></script>
+<script type="module" src="demo.js?v=12"></script>
 </body>
 </html>
