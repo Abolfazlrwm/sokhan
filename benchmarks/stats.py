@@ -154,8 +154,9 @@ def restrict_to(run: dict, audio: set[str]) -> dict:
 
 
 def _load_runs(path: Path) -> dict[str, dict]:
+    """The runs of a session; browser_asr.mjs sessions keep them under ``results``."""
     document = json.loads(path.read_text(encoding="utf-8"))
-    return {run["model"]: run for run in document.get("runs", [])}
+    return {run["model"]: run for run in document.get("runs") or document.get("results", [])}
 
 
 def main(argv: list[str] | None = None) -> int:

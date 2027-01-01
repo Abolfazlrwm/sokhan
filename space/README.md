@@ -13,53 +13,68 @@ short_description: تبدیل گفتار فارسی به متن، اجراشده
 
 # Sokhan: Persian speech-to-text in the browser
 
-The browser demo of [Sokhan](https://github.com/Abolfazlrwm/sokhan). Whisper
-runs on the visitor's device through
-[transformers.js](https://huggingface.co/docs/transformers.js); the audio is
-not uploaded and there is no server behind the page.
+The browser demo of [Sokhan](https://github.com/Abolfazlrwm/sokhan). The
+model runs on the visitor's device: by default TinyASR's Persian pack, the
+engine Sokhan's server uses by default, through TinyASR's WebAssembly
+build; Whisper models through
+[transformers.js](https://huggingface.co/docs/transformers.js) for
+comparison. The audio is not uploaded and there is no server behind the
+page.
 
 - Record with the microphone or open a file, in a right-to-left Persian
   interface.
 - Three Common Voice (fa) sample clips carry a human-checked reference; a
   run on a sample ends with its word error rate against that reference.
-- Without downloading a model, a sample can be compared with two saved
-  outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
+- Without downloading a model, a sample can be compared with three saved
+  outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json).
 - A result can be saved as TXT, or as SRT or WebVTT when it has timings.
 
 ## Models
 
 | Option | Weights | Download | Runs on |
 | --- | --- | --- | --- |
-| Persian speech (default on CPU) | [C1Tech/whisper_base_persian](https://huggingface.co/C1Tech/whisper_base_persian) (Apache-2.0) through [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx), INT8 | about 105 MB | WASM |
+| TinyASR Persian (default) | `fa` pack of [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) and Silero VAD at the commit the server pins, int4; WebAssembly built from [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (all Apache-2.0; Silero VAD MIT) | about 39 MB | WASM, one thread |
+| Persian speech | [C1Tech/whisper_base_persian](https://huggingface.co/C1Tech/whisper_base_persian) (Apache-2.0) through [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx), INT8 | about 105 MB | WASM |
 | Multilingual base and small | Whisper base and small, q8 | about 249 MB for small | WASM or WebGPU |
 | large-v3-turbo | [onnx-community/whisper-large-v3-turbo](https://huggingface.co/onnx-community/whisper-large-v3-turbo), fp16 encoder and q4 decoder | about 1.5 GB | WebGPU only |
 
-Sokhan did not train these weights. The page also knows
+Sokhan did not train these weights. TinyASR's files are checked against the
+SHA-256 the server checks and kept in the browser's cache; its licence is in
+[`tinyasr/LICENSE`](tinyasr/LICENSE). The page also knows
 `Abol0pati/whisper-small-fa-sokhan-web` and offers it for manual comparison
 only once that export exists on the Hub (it checks for its `config.json` on
 every visit); it has not been published.
 
 ## Accuracy in the browser
 
-On the 37 fixture clips, in the live demo on CPU, the Persian model scored
-19.6% WER against 74.3% for multilingual small. On the 14 of those clips
-held out from the public Common Voice training splits it scored 27.7%
-against 81.2%; its own training data is not published, so overlap with the
-other clips cannot be ruled out.
-[Both transcripts of every clip](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json).
-The server engine is a different model and decoder; its numbers are in the
+On the 37 fixture clips, in headless Chromium on CPU, TinyASR scored 12.83%
+WER (95% interval 7.41 to 18.85), the Persian Whisper model 19.62% (13.67 to
+25.68) and multilingual small 74.34%; TinyASR decoded the 37 clips in 20.54
+seconds, the Persian model in 112.19. On the 14 of those clips held out from
+the public Common Voice training splits, TinyASR scored 22.77% and the
+Persian model 27.72%, a difference the interval does not settle (-13.04 to
+2.08). Neither model's training data is fully published, so overlap with
+the clips cannot be ruled out.
+[Every transcript](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json),
+[method](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md#browser-demo-accuracy).
+The server's numbers for TinyASR, on 500 held-out clips, are in the
 [main README](https://github.com/Abolfazlrwm/sokhan#accuracy).
 
 ## How it runs
 
-- WebGPU (fp32 encoder, q4 decoder) on Chrome and Edge, WASM q8 elsewhere.
-- The page cuts the audio into 30-second windows with 5 seconds of overlap,
-  shows progress per window, the elapsed time and an estimate of the time
-  left, refuses recordings over 30 minutes on WebGPU or 10 on WASM, and
-  cancels by stopping its worker.
+- TinyASR decodes the recording in 5-second blocks with beam 4, as the
+  server does, cuts it at its own pauses with Silero VAD and times every
+  word. The relaxed-SIMD build is used where the browser has it; TinyASR's
+  build script documents the same results for both.
+- Whisper models: WebGPU (fp32 encoder, q4 decoder) on Chrome and Edge,
+  WASM q8 elsewhere. The page cuts the audio into 30-second windows with 5
+  seconds of overlap and refuses recordings over 30 minutes on WebGPU or 10
+  on WASM.
+- Every model shows progress, the elapsed time and an estimate of the time
+  left, and cancels by stopping its worker.
 - Audio is decoded at its own sample rate and resampled to 16 kHz
   offline, which avoids a Chromium hang on Opus and WebM input.
-- With the Persian CPU model, a clip of up to ten seconds is decoded for
+- With the Persian Whisper model, a clip of up to ten seconds is decoded for
   text first and tried once more with timestamps if nothing comes back.
   Such a result has one cue for the whole recording, marked in the
   interface. Choose **خط‌به‌خط با زمان** before recording or uploading when
@@ -70,5 +85,5 @@ The server engine is a different model and decoder; its numbers are in the
   every case in `backend/tests/data/fa_polish_parity.json`, and rule-based
   punctuation.
 
-Persian Common Voice is colloquial and noisy, and every Whisper size makes
+Persian Common Voice is colloquial and noisy, and every model here makes
 mistakes on it.

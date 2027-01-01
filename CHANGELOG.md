@@ -8,9 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 TinyASR's Persian pack becomes the default engine: 10.87% WER on the
 held-out set against 13.83% for the Whisper fine-tune, a minute of audio in
 2.66 seconds instead of 33.52 on the same CPU, and a 34.2 MiB download
-instead of 825 MB. The Whisper fine-tune stays as `ENGINE=whisper`. An
-installation that relied on the default engine switches on upgrade; see
-the first item under Changed. No database migration.
+instead of 825 MB. The Whisper fine-tune stays as `ENGINE=whisper`. The
+browser demo runs the same pack through WebAssembly. An installation that
+relied on the default engine switches on upgrade; see the first item under
+Changed. No database migration.
 
 ### Added
 
@@ -45,6 +46,17 @@ the first item under Changed. No database migration.
 - The weekly fixture gate decodes TinyASR's `fa` pack too. Its first run,
   10.27% (95% interval 5.79 to 15.16) on the 37 clips, is the pack's
   baseline.
+- The browser demo runs TinyASR's `fa` pack through TinyASR's WebAssembly
+  build, which CI builds from the commit and Rust toolchain the API image
+  pins. The pack and Silero VAD come from the Hub at the server's pinned
+  commit, must match the same SHA-256 and stay in the browser's cache. In
+  headless Chromium on the 37 fixture clips it scored 12.83% WER (95%
+  interval 7.41 to 18.85) against 19.62% (13.67 to 25.68) for the Persian
+  Whisper base, and decoded the clips in 20.54 seconds against 112.19
+  ([benchmarks](benchmarks/README.md#browser-demo-accuracy)). The Space sync
+  builds the WebAssembly in a job that holds no Space token.
+- `benchmarks/stats.py` reads the sessions `browser_asr.mjs` writes, so the
+  browser figures can be recomputed from the committed results.
 
 ### Changed
 
@@ -60,7 +72,14 @@ the first item under Changed. No database migration.
   (`backend/scripts/build_tinyasr.sh`) or `ENGINE=whisper`.
 - The README, its Persian version, the project site and the docs describe
   TinyASR as the default and the Whisper fine-tune as `ENGINE=whisper`.
-  The Telegram bot's Space and the browser demo keep their engines for now.
+  The Telegram bot's Space keeps the Whisper engine: Hugging Face hosts CPU
+  Spaces only on paid plans.
+- The browser demo starts with TinyASR on every device; WebGPU no longer
+  selects `large-v3-turbo`, which stays in the list. Its first card shows
+  TinyASR's recorded output next to the Persian base and multilingual small.
+  On the 14 clips held out from the public Common Voice training splits the
+  difference from the Persian base is not settled: -4.95 points (-13.04 to
+  2.08).
 - The *Conditions benchmark* workflow measures TinyASR's `fa` pack unless
   the run names another engine, and `benchmarks/conditions.py` records
   TinyASR's decoding settings. In its first run the pack lost 0.91 WER

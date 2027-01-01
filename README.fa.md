@@ -22,7 +22,7 @@
 
 ## امتحان کن
 
-[دموی مرورگری](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) یک مدل فارسی کوچک‌تر را با WebAssembly روی CPU خودت اجرا می‌کند: پیام صوتی ضبط کن یا یک نمونه را انتخاب کن، بعد متن را کپی کن یا TXT، SRT یا WebVTT بگیر. مدل دمو با مدل سرور فرق دارد و دقتش جداگانه سنجیده می‌شود ([نتایج مرورگر](benchmarks/README.md#browser-demo-accuracy)).
+[دموی مرورگری](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo) بستهٔ فارسی TinyASR، یعنی همان موتور پیش‌فرض سرور، را با WebAssembly روی CPU خودت اجرا می‌کند و بار اول حدود ۳۹ مگابایت دانلود دارد: پیام صوتی ضبط کن یا یک نمونه را انتخاب کن، بعد متن را کپی کن یا TXT، SRT یا WebVTT بگیر. دقتش در مرورگر جداگانه روی ۳۷ کلیپ ثابت سنجیده شده است: WER ‏۱۲٫۸۳٪ (بازهٔ ۹۵٪: ۷٫۴۱ تا ۱۸٫۸۵)، در برابر ۱۹٫۶۲٪ برای مدل base فارسیِ Whisper که صفحه پیش‌تر به کار می‌برد. دادهٔ آموزش هیچ‌کدام کامل منتشر نشده، پس نمی‌شود هم‌پوشانی با این کلیپ‌ها را رد کرد ([نتایج مرورگر](benchmarks/README.md#browser-demo-accuracy)).
 
 ربات تلگرام [‎@sokhan_repo_bot](https://t.me/sokhan_repo_bot) موتور Whisper سرور را روی یک Space رایگان ZeroGPU در Hugging Face اجرا می‌کند: پیام صوتی یا فایل صوتی تا پنج دقیقه بفرست تا متنش را برگرداند. چیزی ذخیره نمی‌شود و سهمیهٔ روزانهٔ GPU مقدار رونویسی را محدود می‌کند ([چطور کار می‌کند](bot/space/README.md)).
 
@@ -99,7 +99,8 @@ API هنگام شروع، دیتابیس را به نسخهٔ تازه مهاج�
   منتشر کرده است (تغییرات: فقط قالب فایل و دقت وزن‌ها؛ شناسنامهٔ تبدیل در `conversion.json`
   و دلیل تصمیم در [ADR 0009](docs/adr/0009-persian-default-engine.md)). این مدل برای فارسیِ ایران
   تنظیم شده است؛ برای استقرارهایی که بیشتر انگلیسی دارند `WHISPER_MODEL_SIZE=large-v3-turbo` را بگذارید.
-- **مدل فارسی دموی مرورگر:** [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
+- **دموی مرورگر:** بستهٔ `fa` از TinyASR و کتابخانهٔ آن که به WebAssembly ساخته می‌شود، مثل بالا؛ برای مقایسه
+  [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
   (Apache-2.0) از طریق [خروجی ONNX ساختهٔ armantee](https://huggingface.co/armantee/whisper-base-persian-onnx).
 - **صدای بنچمارک:** Mozilla Common Voice فارسی، CC-0 ([بنچمارک](benchmarks/README.md#data-attribution)).
 

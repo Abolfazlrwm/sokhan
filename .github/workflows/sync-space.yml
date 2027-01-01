@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - space/**
+      - backend/scripts/build_tinyasr.sh
       - deploy/sync_space.py
       - deploy/requirements-sync.txt
       - .github/workflows/sync-space.yml
@@ -25,11 +26,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # TinyASR's WebAssembly, from the commit and toolchain the API image pins.
+  # Built in a job without the Space token, since it compiles code fetched
+  # from another repository.
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build TinyASR's WebAssembly
+        run: sh space/build_tinyasr_wasm.sh space/tinyasr
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tinyasr-wasm
+          path: space/tinyasr
+          retention-days: 7
+
   sync:
+    needs: wasm
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tinyasr-wasm
+          path: space/tinyasr
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

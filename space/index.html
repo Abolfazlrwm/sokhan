@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سخن · تبدیل گفتار فارسی به نوشتار</title>
-<meta name="description" content="دموی مرورگری سخن: مدل Whisper روی دستگاه خودتان اجرا می‌شود و صدا به هیچ سروری فرستاده نمی‌شود.">
+<meta name="description" content="دموی مرورگری سخن: مدل روی دستگاه خودتان اجرا می‌شود و صدا به هیچ سروری فرستاده نمی‌شود.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
@@ -85,7 +85,7 @@
   h2 { font-size: 1.06rem; margin: 0; color: var(--ink); }
   .preview { border-top: 3px solid var(--accent); }
   .preview #sample, .model-field, .model-field select { width: 100%; }
-  .comparisons { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+  .comparisons { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
   .comparisons > div { background: #f6f7fb; border-radius: 10px; padding: 10px 14px; }
   .comparisons > div:first-child { background: #e9f8f3; }
   .comparisons span, .source { color: #4c586b; font-size: .82rem; }
@@ -120,14 +120,14 @@
 <div class="wrap">
   <header>
     <h1>سخن <span class="brand">·</span> تبدیل گفتار فارسی به نوشتار</h1>
-    <p class="sub">دموی مرورگری سخن؛ مدل Whisper روی دستگاه خودتان اجرا می‌شود.</p>
+    <p class="sub">دموی مرورگری سخن؛ مدل روی دستگاه خودتان اجرا می‌شود.</p>
   </header>
 
   <div class="privacy">صدا روی دستگاه شما پردازش می‌شود؛ برای اجرای زنده، مدل در مرورگر دانلود می‌شود.</div>
 
   <section class="card preview" aria-labelledby="preview-title">
     <div class="trow">
-      <h2 id="preview-title">یک صدا، دو خروجی</h2>
+      <h2 id="preview-title">یک صدا، سه خروجی</h2>
       <span class="badge">نمونهٔ ثبت‌شده · بدون دانلود مدل</span>
     </div>
       <div>
@@ -140,11 +140,12 @@
       </div>
     <div class="comparisons" aria-live="polite" aria-atomic="true">
       <div><span>متن مرجع انسانی</span><p id="preview-ref"></p></div>
+      <div><span>پیش‌فرض · <bdi>TinyASR</bdi></span><p id="preview-tinyasr"></p></div>
       <div><span>مدل ویژهٔ فارسی · <bdi>Base FA</bdi></span><p id="preview-fa"></p></div>
       <div><span>مدل چندزبانه · <bdi>Small</bdi></span><p id="preview-small"></p></div>
     </div>
     <p class="source">این‌ها نتیجهٔ اجرای قبلی روی CPU هستند، نه اجرای زنده یا معیار کلی دقت.
-      <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-live-37.json" target="_blank" rel="noopener">نتیجهٔ هر ۳۷ کلیپ</a>
+      <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json" target="_blank" rel="noopener">نتیجهٔ هر ۳۷ کلیپ</a>
     </p>
   </section>
 
@@ -160,8 +161,9 @@
       <div class="model-field">
         <label class="field" for="model">کدام مدل؟ (اولین بار دانلود می‌شود)</label>
         <select id="model">
+          <option value="tinyasr-fa" selected>TinyASR فارسی، همان موتور پیش‌فرض سرور، دانلود حدود ۳۹ مگابایت، روی CPU</option>
           <option value="onnx-community/whisper-large-v3-turbo">large-v3-turbo چندزبانه، دانلود حدود ۱٫۵ گیگابایت، فقط WebGPU</option>
-          <option value="armantee/whisper-base-persian-onnx" selected>گفتار فارسی (base ریزتنظیم‌شده)، حدود ۱۰۵ مگابایت، روی CPU</option>
+          <option value="armantee/whisper-base-persian-onnx">گفتار فارسی (base ریزتنظیم‌شده)، حدود ۱۰۵ مگابایت، روی CPU</option>
           <option value="Xenova/whisper-small">small چندزبانه، دانلود حدود ۲۵۰ مگابایت</option>
           <option value="Xenova/whisper-base">base چندزبانه، دانلود حدود ۷۵ مگابایت</option>
         </select>
@@ -200,16 +202,18 @@
     <div id="ref"></div>
   </div>
 
-  <p class="note">
-    پیام فارسی کوتاه (تا ۱۰ ثانیه) به‌طور پیش‌فرض فقط برای متن رونویسی می‌شود؛ اگر زمان
-    عبارت‌ها را می‌خواهید، پیش از اجرا «خط‌به‌خط با زمان» را روشن کنید. ضبط‌های بلند همیشه
-    زمان‌دارند. برای دیدن دقت، یکی از کلیپ‌های Common Voice فارسی فهرست را اجرا کنید؛ متن مرجع
-    انسانی و درصد خطای واژه‌ای همان اجرا نشان داده می‌شود (درصد کمتر بهتر است). نتیجهٔ یک کلیپ
-    را نمی‌شود به همهٔ لهجه‌ها یا ضبط‌های پرنویز تعمیم داد.
-    روی CPU مدل «گفتار فارسی» پیش‌فرض است؛ برای فارسی ریزتنظیم شده و دانلودش از small سبک‌تر
-    است. large-v3-turbo فقط با WebGPU اجرا می‌شود. صدا در همهٔ حالت‌ها روی دستگاه شما می‌ماند.
-    عددهای بنچمارک سرور مال موتور دیگری‌اند. اگر نسخهٔ مرورگری چک‌پوینت فارسی سخن منتشر شود،
-    در فهرست هم می‌آید. اپ Gradio برای مقایسهٔ همان چک‌پوینت روی سرور خودتان در
+<p class="note">
+    مدل پیش‌فرض TinyASR است، همان موتوری که سرور سخن به‌طور پیش‌فرض با آن کار می‌کند. بار اول
+    حدود ۳۹ مگابایت دانلود می‌شود و بعد از حافظهٔ مرورگر خوانده می‌شود. روی ۳۷ کلیپ آزمون در
+    مرورگر، خطای واژه‌ای‌اش از مدل «گفتار فارسی» کمتر بود؛ عددها و محدودیت‌های این سنجش در
+    <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md#browser-demo-accuracy">benchmarks/</a>
+    آمده است. با مدل «گفتار فارسی»، پیام کوتاه (تا ۱۰ ثانیه) به‌طور پیش‌فرض فقط برای متن
+    رونویسی می‌شود؛ اگر زمان عبارت‌ها را می‌خواهید، پیش از اجرا «خط‌به‌خط با زمان» را روشن کنید.
+    برای دیدن دقت، یکی از کلیپ‌های Common Voice فارسی فهرست را اجرا کنید؛ متن مرجع انسانی و
+    درصد خطای واژه‌ای همان اجرا نشان داده می‌شود (درصد کمتر بهتر است). نتیجهٔ یک کلیپ را
+    نمی‌شود به همهٔ لهجه‌ها یا ضبط‌های پرنویز تعمیم داد. large-v3-turbo فقط با WebGPU اجرا
+    می‌شود. صدا در همهٔ حالت‌ها روی دستگاه شما می‌ماند. اگر نسخهٔ مرورگری چک‌پوینت فارسی سخن
+    منتشر شود، در فهرست هم می‌آید. اپ Gradio برای مقایسهٔ همان چک‌پوینت روی سرور خودتان در
     <a href="https://github.com/Abolfazlrwm/sokhan/tree/main/space/gradio">space/gradio/</a>
     است.
   </p>
@@ -217,10 +221,10 @@
   <footer>
     کد کامل: <a href="https://github.com/Abolfazlrwm/sokhan">github.com/Abolfazlrwm/sokhan</a>
     · اندازه‌گیری‌ها: <a href="https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks">benchmarks/</a>
-    · اجرا با <a href="https://huggingface.co/docs/transformers.js">transformers.js</a>
+    · اجرا با <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> و <a href="https://huggingface.co/docs/transformers.js">transformers.js</a>
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=10"></script>
+<script type="module" src="demo.js?v=11"></script>
 </body>
 </html>

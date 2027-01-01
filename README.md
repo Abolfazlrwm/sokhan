@@ -32,10 +32,14 @@ leaves your device.
 ## Try it
 
 The [browser demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo)
-runs a smaller Persian model on your CPU through WebAssembly: record a voice
+runs TinyASR's Persian pack, the server's default engine, on your CPU
+through WebAssembly, about 39 MB to download the first time: record a voice
 message or pick a sample, then copy the text or download TXT, SRT or WebVTT.
-It uses a different model from the server, and its accuracy is measured
-separately ([browser results](benchmarks/README.md#browser-demo-accuracy)).
+In the browser it is measured separately on the 37 fixture clips: 12.83%
+WER (95% interval 7.41 to 18.85), against 19.62% for the Persian Whisper
+base the page used before. Neither model's training data is fully
+published, so overlap with those clips cannot be ruled out
+([browser results](benchmarks/README.md#browser-demo-accuracy)).
 
 The Telegram bot [@sokhan_repo_bot](https://t.me/sokhan_repo_bot) runs the
 server's Whisper engine on a free Hugging Face ZeroGPU Space: send a voice
@@ -189,7 +193,8 @@ Keep the recordings and the raw report private; share aggregate numbers.
   `conversion.json`, decision in [ADR 0009](docs/adr/0009-persian-default-engine.md)).
   It is tuned for Iranian Persian; set `WHISPER_MODEL_SIZE=large-v3-turbo`
   for English-first deployments.
-- **Browser demo, Persian model:** [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
+- **Browser demo:** TinyASR's `fa` pack and its library built to
+  WebAssembly, as above; for comparison, [`C1Tech/whisper_base_persian`](https://huggingface.co/C1Tech/whisper_base_persian)
   (Apache-2.0) through [armantee's ONNX export](https://huggingface.co/armantee/whisper-base-persian-onnx).
 - **Benchmark audio:** Mozilla Common Voice (fa), CC-0 ([benchmarks](benchmarks/README.md#data-attribution)).
 
