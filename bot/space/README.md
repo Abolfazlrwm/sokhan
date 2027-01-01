@@ -44,7 +44,7 @@ queues the file for one worker; a file behind others is told its place in
 the queue. The worker replies to the recording with a status message
 ("converting 42 seconds of audio"), downloads the file to a temporary
 directory and edits the status message into the transcript. A single file
-uses `/segments`. If the first two files in the queue are both at most one
+uses `/lines`. If the first two files in the queue are both at most one
 minute long, `/pair` decodes their windows in one GPU allocation. The worker
 never waits for a second file or skips a longer one. It checks both file
 hashes before sending either answer. A transcript longer than one Telegram message follows
@@ -57,13 +57,30 @@ windows are decoded in one ZeroGPU call with the product's Whisper engine
 (`ENGINE=whisper`: beam 5, VAD, language-drift retry), and the result is
 merged and post-processed separately for each recording as in the API.
 
-## File buttons and privacy
+## Text views and downloads
+
+The first reply and the subtitles keep the standard text. The same decode
+also gives the requester four ways to read it:
+
+- **متن خام**: merged Whisper segments before punctuation and spelling rules.
+- **مطالعه**: standard text with numeric typography and a new paragraph
+  after a pause of at least 1.5 seconds or four segments. No summarization.
+- **زمان‌دار**: each line with its start time.
+- **بازشنوی**: only lines whose segment score is below the server threshold
+  (default 0.9). A missing score never triggers a flag. This button appears
+  only when a line is flagged. It shows times, not audio or a probability
+  that a word is wrong.
+
+`/lines` and the segment lists in `/pair` include `raw_text`, `confidence`
+and `review`. `/segments` still returns only start, end and text.
+
+## Privacy
 
 The bot removes its temporary download after decoding. For each nonempty
-transcript it can keep the timed text, chat, requester and source message IDs
+transcript it can keep raw and polished lines, scores, times and message identifiers
 in RAM for up to ten minutes. There is no database. A restart or eviction
 of the oldest of 64 entries can end this window early. Only the requester
-in the original chat can download TXT, SRT or WebVTT. Anonymous group
+in the original chat can request text views, TXT, SRT or WebVTT. Anonymous group
 commands get no buttons. A group download is visible to the group.
 
 The delete button clears the bot's temporary copy and cancels queued exports,

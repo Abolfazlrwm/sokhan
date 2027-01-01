@@ -40,6 +40,7 @@ from huggingface_hub import HfApi
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "bot"), str(ROOT / "bot" / "space")]
 
+from reading import Line  # noqa: E402
 from telegram_bot import (  # noqa: E402
     DESCRIPTION,
     GROUP_COMMANDS,
@@ -56,6 +57,7 @@ APP_FILES = (
     "app.py",
     "transcription.py",
     "bot_fixture.py",
+    "reading.py",
     "telegram_bot.py",
     "index.html",
     "requirements.txt",
@@ -130,7 +132,13 @@ def check_transcription(token: str, attempts: int = 8) -> None:
     outputs = checked_pair(*clips, json.loads(answer))
     for row, segments in zip(rows, outputs, strict=True):
         reference = row.partition("|")[2]
-        text = " ".join(segment["text"] for segment in segments).strip()
+        lines = [Line(**segment) for segment in segments]
+        text = " ".join(line.text for line in lines).strip()
+        if any(
+            not line.raw_text or line.confidence is None or not isinstance(line.review, bool)
+            for line in lines
+        ):
+            raise SystemExit("incomplete review data")
         if not any("\u0600" <= char <= "\u06ff" for char in text):
             raise SystemExit("the endpoint returned no Persian text")
         if reference.split()[0] not in text:

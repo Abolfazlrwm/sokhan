@@ -14,6 +14,7 @@ import scoring
 import stats
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bot"))
 sys.path.insert(0, str(ROOT / "bot" / "space"))
 
 import bot_fixture  # noqa: E402
@@ -74,11 +75,11 @@ def cpu_run(fingerprint):
     return result
 
 
-def gpu_run(fingerprint):
+def gpu_run(fingerprint, endpoint="/fixture"):
     from gradio_client import Client
 
     client = Client(SPACE, token=os.environ["HF_TOKEN"], verbose=False)
-    return json.loads(client.predict(fingerprint, api_name="/fixture"))
+    return json.loads(client.predict(fingerprint, api_name=endpoint))
 
 
 def score_run(run, rows, files):
@@ -94,7 +95,8 @@ def score_run(run, rows, files):
     return {**run, "per_clip": scored}
 
 
-def comparison(cpu, gpu):
+def comparison(cpu, gpu, *, labels=("cpu", "gpu")):
+    baseline, candidate = labels
     result = {
         "clips": len(cpu),
         "same_normalized_text": sum(
@@ -106,7 +108,7 @@ def comparison(cpu, gpu):
         ("cer", stats.corpus_cer, stats.clip_char_counts),
     ):
         scores = {}
-        for device, clips in (("cpu", cpu), ("gpu", gpu)):
+        for device, clips in ((baseline, cpu), (candidate, gpu)):
             errors, units = zip(*(counts(clip) for clip in clips), strict=True)
             scores[device] = {
                 "errors": sum(errors),
@@ -115,7 +117,7 @@ def comparison(cpu, gpu):
                 "ci95": list(stats.bootstrap_ci(clips, metric=metric)),
             }
         delta, low, high = stats.paired_delta_ci(cpu, gpu, metric=metric)
-        scores["gpu_minus_cpu"] = {"delta": delta, "ci95": [low, high]}
+        scores[f"{candidate}_minus_{baseline}"] = {"delta": delta, "ci95": [low, high]}
         result[name] = scores
     return result
 

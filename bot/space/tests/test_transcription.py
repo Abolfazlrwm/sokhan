@@ -125,3 +125,42 @@ def test_pair_preserves_timestamps_across_a_multichunk_boundary(tmp_path):
     assert len(calls) == 1
     with pytest.raises(ValueError, match="incomplete"):
         transcription.pair(first, second, lambda windows, language: [[]], 60)
+
+
+def test_raw_and_review_survive_the_merge_without_marking_missing_scores():
+    found = transcription.finish(
+        [
+            [
+                Segment(0, 1, "میروم", confidence=0.89),
+                Segment(1, 2, "سلام", confidence=0.9),
+                Segment(2, 3, "خوبی", confidence=None),
+            ]
+        ],
+        [0],
+        3,
+    )
+    assert [line.review for line in found] == [True, False, False]
+    assert found[0].raw_text == "میروم" and found[0].text == "می‌روم."
+    assert found[0].confidence == 0.89
+
+
+def test_ogg_opus_conditions_run_on_the_same_public_clips_in_one_call():
+    import bot_fixture
+
+    directory = SPACE_DIR.parents[1] / "benchmarks" / "data" / "clips"
+    fingerprint = bot_fixture.fingerprint(bot_fixture.recordings(directory))
+    calls = []
+
+    def decode(windows, language):
+        calls.append((len(windows), language))
+        return [[Segment(0, 0.5, "سلام", confidence=0.75)] for _ in windows], "stub"
+
+    result = bot_fixture.measure(directory, fingerprint, decode, "stub", voice=True)
+    assert calls == [(148, "fa")]
+    assert len(result["per_clip"]) == 148
+    for offset in range(0, 148, 4):
+        group = result["per_clip"][offset : offset + 4]
+        assert len({item["audio"] for item in group}) == 1
+        assert len({item["pcm_sha256"] for item in group}) == 4
+        assert [item["variant"] for item in group] == list(bot_fixture.VARIANTS)
+        assert all(item["lines"][0]["review"] for item in group)
