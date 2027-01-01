@@ -219,6 +219,18 @@
     "emailVerified": "Email confirmed",
     "emailUnverified": "Email not confirmed"
   },
+  "playback": {
+    "choose": "Choose local recording",
+    "privacy": "Choose the original recording. It plays in this browser without another upload.",
+    "player": "Local audio playback",
+    "remove": "Close player",
+    "play": "Play segment {position} from {time}",
+    "replay": "Replay current segment",
+    "hint": "Select a timestamp to play from that segment.",
+    "mismatch": "The duration does not match this timeline. Choose the original recording.",
+    "invalid": "This browser cannot play the file. Try a WAV or MP3 copy.",
+    "blocked": "Playback did not start. Press play in the audio controls."
+  },
   "review": {
     "edited": "Corrected",
     "edit": "Edit",

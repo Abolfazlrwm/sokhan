@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 
 /** A 16-bit PCM WAV with a 440 Hz tone - enough for the fake engine. */
 function toneWav(seconds: number, rate = 16_000, channels = 1): Buffer {
@@ -57,6 +57,39 @@ test("a user signs up, transcribes a recording, exports and deletes the account"
   // Live progress ends in the transcript with its timeline.
   await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("سلام بر تو").first()).toBeVisible();
+
+  const uploads: string[] = [];
+  const watch = (request: Request) => {
+    if (request.method() === "POST" && request.headers()["content-type"]?.includes("multipart/")) {
+      uploads.push(request.url());
+    }
+  };
+  page.on("request", watch);
+  const picker = page.getByLabel("Choose local recording");
+  const second = page.getByRole("button", { name: /^Play segment 2 from/ });
+  await picker.setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: toneWav(1) });
+  await expect(page.getByRole("alert")).toContainText("duration does not match");
+  await expect(second).toHaveCount(0);
+  await picker.setInputFiles({ name: "salam.wav", mimeType: "audio/wav", buffer: toneWav(4) });
+  await expect(second).toBeVisible();
+  const player = page.locator("audio");
+  await expect(player).toHaveAttribute("src", /^blob:/);
+  await player.evaluate((audio: HTMLAudioElement) => {
+    audio.addEventListener("playing", () => audio.pause(), { once: true });
+  });
+  await second.press("Enter");
+  const current = page.locator('li[aria-current="time"]');
+  await expect(current).toContainText("حالت");
+  await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThanOrEqual(2.5);
+  await player.evaluate((audio: HTMLAudioElement) => { audio.currentTime = 2.25; });
+  await expect(current).toHaveCount(0);
+  await player.evaluate((audio: HTMLAudioElement) => { audio.currentTime = 0.5; });
+  await expect(current).toContainText("سلام بر تو");
+  await page.getByRole("button", { name: "Close player" }).click();
+  await expect(player).toHaveCount(0);
+  await expect(second).toHaveCount(0);
+  page.off("request", watch);
+  expect(uploads).toEqual([]);
 
   // Two real tabs start at the same revision. Saving in one must not
   // silently overwrite the other tab's work or discard its draft.

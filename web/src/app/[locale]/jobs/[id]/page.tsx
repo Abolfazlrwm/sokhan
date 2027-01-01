@@ -18,27 +18,11 @@ import { formatClockDuration, formatDateTime } from "@/lib/format";
 import { planLimitMessage } from "@/lib/plan-errors";
 import { useRequireSignIn } from "@/lib/session";
 import { ProgressBar, StatusBadge } from "@/components/job-bits";
-import { SegmentEditor } from "@/components/segment-editor";
+import { TranscriptTimeline } from "@/components/transcript-timeline";
 
 const POLL_INTERVAL_MS = 3000;
 
 const DOWNLOAD_FORMATS: TranscriptFormat[] = ["txt", "srt", "vtt", "json", "docx"];
-
-// Segments the engine was unsure about get a "needs review" badge in the
-// timeline, below the job's review_threshold (LOW_CONFIDENCE_THRESHOLD on
-// the server). An API that predates review_threshold flagged below 0.5.
-const LOW_CONFIDENCE_THRESHOLD = 0.5;
-
-function formatTimestamp(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  const mm = String(minutes).padStart(2, "0");
-  const ss = String(secs).padStart(2, "0");
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
 
 function formatTimestampLabel(format: TranscriptFormat, t: (key: string) => string): string {
   if (format === "txt") return t("downloadTxt");
@@ -366,47 +350,16 @@ export default function JobDetailPage() {
                 </button>
               </div>
               {job.segments && job.segments.length > 0 ? (
-                <ol className="mt-4 space-y-2.5">
-                  {job.segments.map((segment) => (
-                    <li
-                      key={`${job.id}:${segment.position}`}
-                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-stone-50 px-3 py-2.5"
-                    >
-                      <span
-                        dir="ltr"
-                        className="shrink-0 rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-700"
-                      >
-                        {formatTimestamp(segment.start)} → {formatTimestamp(segment.end)}
-                      </span>
-                      {segment.speaker ? (
-                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-800">
-                          {segment.speaker}
-                        </span>
-                      ) : null}
-                      {segment.confidence !== null &&
-                      segment.confidence < (job.review_threshold ?? LOW_CONFIDENCE_THRESHOLD) ? (
-                        <span
-                          title={t("confidencePercent", {
-                            percent: Math.round(segment.confidence * 100),
-                          })}
-                          className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800"
-                        >
-                          {t("lowConfidence")}
-                        </span>
-                      ) : null}
-                      <SegmentEditor
-                        jobId={job.id}
-                        segment={segment}
-                        revision={job.transcript_revision}
-                        onUpdated={(updated) => setJob((current) =>
-                          current?.id === updated.id &&
-                          (updated.transcript_revision ?? 0) >= (current.transcript_revision ?? 0)
-                            ? updated : current
-                        )}
-                      />
-                    </li>
-                  ))}
-                </ol>
+                <TranscriptTimeline
+                  key={job.id}
+                  job={job}
+                  segments={job.segments}
+                  onUpdated={(updated) => setJob((current) =>
+                    current?.id === updated.id &&
+                    (updated.transcript_revision ?? 0) >= (current.transcript_revision ?? 0)
+                      ? updated : current
+                  )}
+                />
               ) : (
                 <p
                   dir="auto"

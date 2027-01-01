@@ -69,6 +69,9 @@ Changed. No database migration.
   expire with the files and leave the first reply and subtitles alone.
   The manual bot benchmark adds [simulated voice notes](benchmarks/README.md#simulated-voice-notes)
   without using Telegram messages or changing the weekly gate.
+- In the dashboard, open the original recording locally to play from a
+  timestamp, follow the current line and replay it while editing. The
+  player never uploads the file, even after server-side audio deletion.
 - The Telegram bot shows the current queue position and accepts cancellation
   until the worker claims a recording. In private chats, correct one timed
   segment or undo the last change before downloading the transcript again.
