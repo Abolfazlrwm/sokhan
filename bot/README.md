@@ -44,7 +44,8 @@ TELEGRAM_BOT_TOKEN=... BOT_API_SECRET=... python -m sokhan_bot.main
 [@sokhan_repo_bot](https://t.me/sokhan_repo_bot), on a Hugging Face ZeroGPU
 Space, [Abol0pati/sokhan-bot](https://huggingface.co/spaces/Abol0pati/sokhan-bot):
 no accounts, plans or history, files of up to five minutes, SRT subtitles
-for a minute or more, `/text` in groups, and nothing stored. It runs the
+for a minute or more and `/text` in groups. Timed text stays in memory
+for up to ten minutes for TXT, SRT and WebVTT downloads. It runs the
 Whisper engine of `backend/sokhan` on a GPU slot, with this package's
 `split.py` and `texts.py`; the server's default engine is TinyASR. The
 *Bot Space* workflow publishes it and, once the repository has a

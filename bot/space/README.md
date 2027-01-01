@@ -43,8 +43,11 @@ Telegram posts each update to `/telegram`. The Space answers at once and
 queues the file for one worker; a file behind others is told its place in
 the queue. The worker replies to the recording with a status message
 ("converting 42 seconds of audio"), downloads the file to a temporary
-directory, transcribes it through `/segments` and edits the status message
-into the transcript. A transcript longer than one Telegram message follows
+directory and edits the status message into the transcript. A single file
+uses `/segments`. If the first two files in the queue are both at most one
+minute long, `/pair` decodes their windows in one GPU allocation. The worker
+never waits for a second file or skips a longer one. It checks both file
+hashes before sending either answer. A transcript longer than one Telegram message follows
 in further replies, and a recording of a minute or more also gets an SRT
 file. In groups the bot reads only commands: `/text` in reply to a voice
 message, an audio file or a video transcribes that message.
@@ -52,8 +55,20 @@ message, an audio file or a video transcribes that message.
 The file is cut into the product's pause-cut windows on the CPU, all
 windows are decoded in one ZeroGPU call with the product's Whisper engine
 (`ENGINE=whisper`: beam 5, VAD, language-drift retry), and the result is
-merged and post-processed as in the API. Nothing is stored: no account, no
-database, no copy of the audio or the text.
+merged and post-processed separately for each recording as in the API.
+
+## File buttons and privacy
+
+The bot removes its temporary download after decoding. For each nonempty
+transcript it can keep the timed text, chat, requester and source message IDs
+in RAM for up to ten minutes. There is no database. A restart or eviction
+of the oldest of 64 entries can end this window early. Only the requester
+in the original chat can download TXT, SRT or WebVTT. Anonymous group
+commands get no buttons. A group download is visible to the group.
+
+The delete button clears the bot's temporary copy and cancels queued exports,
+not a delivery already in progress or messages and files held by Telegram.
+The buttons may remain visible after expiry; they cannot retrieve expired text.
 
 ## Limits
 
@@ -62,7 +77,9 @@ database, no copy of the audio or the text.
 - GPU time comes from the daily ZeroGPU quota of the account the bot calls
   with, and ZeroGPU refuses a call that asks for more than is left. The
   bot then says so and, when there is still room for a shorter recording,
-  how long it may be; the quota refills within a day.
+  how long it may be. The fallback button opens the [browser demo](https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo).
+  Save the recording and select it there. The bot sends the demo no files,
+  chat identifiers or transcript text.
 - A free Space sleeps after a period without visits. The first message
   after that waits until the Space has started again.
 - The [paired CPU and GPU run](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks#telegram-bot-accuracy)
@@ -81,7 +98,7 @@ or receive reference transcripts. See the [protocol and overlap limits](https://
 The code is in [`bot/space/`](https://github.com/Abolfazlrwm/sokhan/tree/main/bot/space).
 The [Bot Space workflow](https://github.com/Abolfazlrwm/sokhan/blob/main/.github/workflows/bot-space.yml)
 uploads it with the engine code from `backend/sokhan`, checks that
-`/segments` transcribes a test clip, registers the webhook, the command
+`/pair` returns two fixture transcripts in order, registers the webhook, the command
 menus and the bot's descriptions with Telegram, and checks that the Space
 reaches the Bot API.
 

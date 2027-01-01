@@ -1,5 +1,6 @@
 """Update handling and Bot API calls of the Space bot, without Telegram."""
 
+import hashlib
 import json
 import sys
 import time
@@ -158,7 +159,7 @@ def test_text_in_reply_to_a_recording_in_a_private_chat_transcribes_it():
         _message(text="/text", reply_to_message={"message_id": 3, "voice": VOICE}, message_id=4)
     )
     assert answer is None
-    assert bot._queue.get_nowait() == telegram_bot.Job(42, 3, telegram_bot.Media("v", 5, None))
+    assert bot._queue.popleft() == telegram_bot.Job(42, 3, telegram_bot.Media("v", 5, None))
 
 
 def test_in_a_group_text_in_reply_to_a_recording_is_queued():
@@ -172,7 +173,7 @@ def test_in_a_group_text_in_reply_to_a_recording_is_queued():
         )
     )
     assert answer is None
-    assert bot._queue.get_nowait().message_id == 10
+    assert bot._queue.popleft().message_id == 10
 
 
 def test_in_a_group_everything_else_is_left_alone_or_explained():
@@ -187,7 +188,7 @@ def test_in_a_group_everything_else_is_left_alone_or_explained():
         _message(chat_type="group", text="/text", reply_to_message={"message_id": 3, "text": "x"})
     )
     assert not_audio["text"] == telegram_bot.GROUP_HOW
-    assert bot._queue.empty()
+    assert not bot._queue
 
 
 def test_channels_and_edits_are_ignored():
@@ -209,6 +210,7 @@ def test_the_status_message_becomes_the_transcript():
     assert status["method"] == "sendMessage"
     assert status["text"] == "در حال تبدیل ۵ ثانیه صدا به متن…"
     assert status["reply_parameters"]["message_id"] == 7
+    assert "inline_keyboard" in transcript.pop("reply_markup")
     assert transcript == telegram_bot.edit(42, 99, "سلام دنیا")
 
 
@@ -220,12 +222,14 @@ def test_a_status_message_that_cannot_be_edited_is_replaced_by_a_reply():
         "editMessageText",
         "sendMessage",
     ]
+    assert "inline_keyboard" in api.sent[-1].pop("reply_markup")
     assert api.sent[-1] == telegram_bot.reply(42, "سلام دنیا", 7)
 
 
 def test_without_a_status_message_the_transcript_is_a_reply():
     api = _Api(fail_status=True)
     _bot(api=api)._answer(_job())
+    assert "inline_keyboard" in api.sent[-1].pop("reply_markup")
     assert api.sent[-1] == telegram_bot.reply(42, "سلام دنیا", 7)
 
 
@@ -243,16 +247,20 @@ def test_the_worker_answers_queued_files_and_frees_the_chat():
     assert bot.handle(_message(message_id=8, voice=VOICE)) is None
 
 
+def _answer(bot, job, status=None):
+    return bot._calls(job, status, bot._decode([job])[0])
+
+
 def test_a_long_transcript_is_split_and_every_part_replies_to_the_recording():
     words = ("کلمه " * 1500).strip()
-    calls = _bot(transcribe=_said(words)).answer(_job(), status=99)
+    calls = _answer(_bot(transcribe=_said(words)), _job(), status=99)
     assert [call["method"] for call in calls] == ["editMessageText", "sendMessage"]
     assert calls[1]["reply_parameters"]["message_id"] == 7
     assert " ".join(call["text"] for call in calls).split() == words.split()
 
 
 def test_a_minute_of_audio_also_gets_srt_subtitles():
-    calls = _bot(transcribe=_said("سلام", "خداحافظ", seconds=61)).answer(_job(61))
+    calls = _answer(_bot(transcribe=_said("سلام", "خداحافظ", seconds=61)), _job(61))
     subtitles = calls[-1]
     assert subtitles["method"] == "sendDocument"
     assert subtitles["caption"] == telegram_bot.SUBTITLES
@@ -265,7 +273,7 @@ def test_a_minute_of_audio_also_gets_srt_subtitles():
 def test_the_length_of_a_file_without_one_comes_from_its_segments():
     bot = _bot(transcribe=_said("سلام", seconds=75))
     without_length = telegram_bot.Job(42, 7, telegram_bot.Media("d", None, None))
-    assert bot.answer(without_length)[-1]["method"] == "sendDocument"
+    assert _answer(bot, without_length)[-1]["method"] == "sendDocument"
 
 
 @pytest.mark.parametrize(
@@ -273,7 +281,7 @@ def test_the_length_of_a_file_without_one_comes_from_its_segments():
     [(_said("سلام", seconds=59), 59), (lambda path: [], 120)],
 )
 def test_short_or_empty_transcripts_get_no_subtitles(transcribe, seconds):
-    calls = _bot(transcribe=transcribe).answer(_job(seconds))
+    calls = _answer(_bot(transcribe=transcribe), _job(seconds))
     assert [call["method"] for call in calls] == ["sendMessage"]
 
 
@@ -293,7 +301,7 @@ def _refuse(text):
     ],
 )
 def test_every_outcome_gets_an_answer(transcribe, api, expected):
-    calls = _bot(transcribe=transcribe, api=api).answer(_job(), status=99)
+    calls = _answer(_bot(transcribe=transcribe, api=api), _job(), status=99)
     assert calls == [telegram_bot.edit(42, 99, expected)]
 
 
@@ -305,7 +313,7 @@ def test_the_downloaded_file_is_gone_after_the_answer():
         assert path.read_bytes() == b"audio"
         return []
 
-    _bot(transcribe=transcribe).answer(_job())
+    _answer(_bot(transcribe=transcribe), _job())
     assert seen and not seen[0].exists()
 
 
@@ -487,3 +495,152 @@ def test_a_download_cut_off_midway_starts_over(tmp_path):
     _api(handler).download("v", tmp_path / "audio")
     assert len(downloads) == 2
     assert (tmp_path / "audio").read_bytes() == b"OggS"
+
+
+def test_two_waiting_short_recordings_share_one_call_in_fifo_order():
+    api = _Api()
+    seen = []
+
+    def pair(first, second):
+        seen.extend([first, second])
+        assert first.read_bytes() == second.read_bytes() == b"audio"
+        return [[Segment(0, 1, "الف")], [Segment(0, 1, "ب")]]
+
+    bot = telegram_bot.Bot(api, lambda path: pytest.fail("extra call"), 300, pair=pair)
+    bot.handle(_message(chat_id=11, voice=VOICE))
+    bot.handle(_message(chat_id=12, voice=VOICE))
+    bot.handle(_message(chat_id=13, voice={"duration": 61, "file_id": "long"}))
+    bot.handle(_message(chat_id=14, voice=VOICE))
+    jobs = bot._take()
+    assert [job.chat_id for job in jobs] == [11, 12]
+    bot._answer(*jobs)
+    assert [(call["chat_id"], call["text"]) for call in api.sent[2:]] == [(11, "الف"), (12, "ب")]
+    assert len(seen) == 2 and not any(path.exists() for path in seen)
+    assert [job.chat_id for job in bot._take()] == [13]
+    assert [job.chat_id for job in bot._take()] == [14]
+
+
+def test_both_results_must_match_before_either_is_sent(tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.write_bytes(b"A")
+    second.write_bytes(b"B")
+    results = [
+        {"sha256": hashlib.sha256(data).hexdigest(), "segments": [index]}
+        for index, data in enumerate((b"A", b"B"))
+    ]
+    assert telegram_bot.checked_pair(first, second, results) == [[0], [1]]
+    for broken in (results[:1], results[::-1], results * 2, [results[0], results[0]]):
+        with pytest.raises(ValueError):
+            telegram_bot.checked_pair(first, second, broken)
+
+
+def test_one_broken_download_does_not_lose_the_other_recording():
+    class Api(_Api):
+        def download(self, file_id, target):
+            if file_id == "bad":
+                raise telegram_bot.BotApiError("unavailable")
+            super().download(file_id, target)
+
+    api = Api()
+    bot = telegram_bot.Bot(api, _said("سالم"), 300, pair=lambda *paths: pytest.fail("bad pair"))
+    bot._answer(_job(), telegram_bot.Job(50, 7, telegram_bot.Media("bad", 9, None)))
+    assert [call["text"] for call in api.sent[2:]] == ["سالم", telegram_bot.FAILED]
+
+
+def test_pair_refusal_links_the_browser_without_another_decode():
+    def refused(*paths):
+        raise telegram_bot.QuotaRefused(telegram_bot.QUOTA)
+
+    bot = telegram_bot.Bot(_Api(), lambda path: pytest.fail("extra call"), 300, pair=refused)
+    bot._answer(_job(), telegram_bot.Job(45, 5, telegram_bot.Media("b", 4, None)))
+    for call in bot.api.sent[2:]:
+        button = call["reply_markup"]["inline_keyboard"][0][0]
+        assert button["url"] == "https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo"
+        assert "callback_data" not in button
+
+
+def _callback(button, chat=42, user=42):
+    return {
+        "callback_query": {
+            "id": "q",
+            "data": button["callback_data"],
+            "message": {"chat": {"id": chat}},
+            "from": {"id": user},
+        }
+    }
+
+
+def test_downloads_use_only_the_saved_segments_and_acknowledge_the_callback():
+    bot = _bot(transcribe=_said("سلام", "دنیا"))
+    bot._answer(_job())
+    buttons, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    assert [b["text"] for b in buttons] == ["TXT", "SRT", "WebVTT"]
+    for button, suffix, start in zip(
+        buttons, ("txt", "srt", "vtt"), ("سلام\nدنیا", "1\n00:00:00,000", "WEBVTT\n"), strict=True
+    ):
+        assert len(button["callback_data"].encode()) <= 64
+        answer = bot.handle(_callback(button))
+        assert answer["method"] == "answerCallbackQuery" and answer["callback_query_id"] == "q"
+        bot.exports.send_next(bot.api)
+        call = bot.api.sent[-1]
+        filename, body = call["document"]
+        assert filename == f"sokhan.{suffix}" and body.decode().startswith(start)
+        assert call["chat_id"] == 42 and call["reply_parameters"]["message_id"] == 7
+    assert bot.handle(_callback(forget[0]))["text"] == telegram_bot.REMOVED
+    assert bot.handle(_callback(buttons[0]))["text"] == telegram_bot.EXPIRED
+
+
+def test_only_requester_in_original_group_can_export_or_forget():
+    bot = _bot()
+    update = _message(
+        chat_type="group",
+        chat_id=-55,
+        text="/text",
+        reply_to_message={"message_id": 3, "voice": VOICE},
+    )
+    update["message"]["from"] = {"id": 33}
+    bot.handle(update)
+    bot._answer(*bot._take())
+    buttons, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    for button in (buttons[0], forget[0]):
+        assert bot.handle(_callback(button, -55, 34))["text"] == telegram_bot.NOT_OWNER
+        assert bot.handle(_callback(button, -56, 33))["text"] == telegram_bot.EXPIRED
+    assert bot.exports._outbox.empty()
+    bot.handle(_callback(buttons[0], -55, 33))
+    bot.handle(_callback(forget[0], -55, 33))
+    bot.exports.send_next(bot.api)
+    assert len(bot.api.sent) == 2
+
+
+def test_exports_expire_without_another_message(monkeypatch):
+    monkeypatch.setattr(telegram_bot, "EXPORT_TTL", 0.05)
+    bot = _bot()
+    bot._answer(_job())
+    button = bot.api.sent[-1]["reply_markup"]["inline_keyboard"][0][0]
+    deadline = time.monotonic() + 3
+    while bot.exports._items and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not bot.exports._items
+    assert bot.handle(_callback(button))["text"] == telegram_bot.EXPIRED
+
+
+def test_pending_exports_are_bounded_and_eviction_invalidates_buttons(monkeypatch):
+    monkeypatch.setattr(telegram_bot, "MAX_EXPORTS", 1)
+    bot = _bot()
+    old = _answer(bot, _job())[0]["reply_markup"]["inline_keyboard"][0][0]
+    bot.handle(_callback(old))
+    bot.handle(_callback(old))
+    assert bot.exports._outbox.qsize() == 1
+    _answer(bot, _job())
+    assert bot.handle(_callback(old))["text"] == telegram_bot.EXPIRED
+    bot.exports.send_next(bot.api)
+    assert not bot.api.sent
+
+
+def test_a_pair_that_cannot_fit_is_tried_one_recording_at_a_time():
+    def single(path):
+        return [Segment(0, 1, path.name)]
+
+    bot = telegram_bot.Bot(_Api(), single, 300, pair=lambda first, second: None)
+    bot._answer(_job(), telegram_bot.Job(45, 5, telegram_bot.Media("b", 4, None)))
+    assert [call["text"] for call in bot.api.sent[2:]] == ["audio-0", "audio-1"]

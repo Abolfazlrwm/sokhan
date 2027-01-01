@@ -63,6 +63,22 @@ def segments(
     return finish(decode(windows, language), starts, duration)
 
 
+def pair(first: Path, second: Path, decode: Decode, max_seconds: float) -> list[list[Segment]]:
+    """Share one allocation, never a window, VAD pass or timestamp origin."""
+    recordings = [cut_windows(path, max_seconds) for path in (first, second)]
+    windows = [window for chunks, _, _ in recordings for window in chunks]
+    decoded = decode(windows, "fa") if windows else []
+    if len(decoded) != len(windows):
+        raise ValueError("incomplete paired decode")
+    results = []
+    offset = 0
+    for chunks, starts, duration in recordings:
+        end = offset + len(chunks)
+        results.append(finish(decoded[offset:end], starts, duration) if chunks else [])
+        offset = end
+    return results
+
+
 def finish(
     decoded: Sequence[Sequence[Segment]], starts: list[float], duration: float
 ) -> list[Segment]:
