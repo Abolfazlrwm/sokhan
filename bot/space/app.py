@@ -8,11 +8,12 @@ windows, merging and post-processing run on the Space's CPU as in the API
 - POST /telegram, Telegram's webhook (telegram_bot.py);
 - the queued endpoint /transcribe, the transcript as one text;
 - the queued endpoint /segments, the same transcript as a JSON list of
-  timed segments. The bot calls it through the Space's public address with
+  timed segments. The bot calls the Space through its public address with
   the owner's token, so ZeroGPU counts the bot's GPU time against that
   account like any other signed-in caller's;
+- /lines, the bot view with raw text and review flags;
 - /pair, two short recordings in one allocation, with separate results;
-- /fixture, a single GPU allocation for the fixed public benchmark clips.
+- /fixture and /voice_test, fixed public recordings only.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
 The bot benchmark compares this GPU path with CPU int8 on the same recordings.
@@ -27,6 +28,7 @@ import logging
 import os
 import threading
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 import gradio as gr
@@ -39,12 +41,12 @@ from sokhan.core.transcribe import (
     DEFAULT_ENGINE,
     PINNED_MODEL_REVISIONS,
     FasterWhisperTranscriber,
-    Segment,
 )
 
 import bot_fixture
 import telegram_bot
 import transcription
+from reading import Line
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # httpx logs every request URL at INFO, and a Bot API URL carries the token.
@@ -106,7 +108,7 @@ def _path(audio: FileData) -> Path:
     return Path(audio["path"] if isinstance(audio, dict) else audio.path)
 
 
-def _segments(audio: FileData) -> list[Segment]:
+def _segments(audio: FileData) -> list[Line]:
     try:
         return transcription.segments(_path(audio), decode, MAX_SECONDS)
     except transcription.TooLong as error:
@@ -119,7 +121,7 @@ def transcribe(audio: FileData) -> str:
     return " ".join(segment.text for segment in _segments(audio)).strip()
 
 
-def _timed(found: list[Segment]) -> list[dict]:
+def _timed(found: list[Line]) -> list[dict]:
     return [
         {"start": round(segment.start, 3), "end": round(segment.end, 3), "text": segment.text}
         for segment in found
@@ -132,6 +134,12 @@ def segments(audio: FileData) -> str:
     return json.dumps(_timed(_segments(audio)), ensure_ascii=False)
 
 
+@app.api(name="lines")
+def lines(audio: FileData) -> str:
+    """Timed text before and after polish, with the engine score and review flag."""
+    return json.dumps([asdict(line) for line in _segments(audio)], ensure_ascii=False)
+
+
 @app.api(name="pair")
 def pair(first: FileData, second: FileData) -> str:
     """Two recordings of up to one minute each, timed independently."""
@@ -142,21 +150,36 @@ def pair(first: FileData, second: FileData) -> str:
         raise gr.Error("A paired recording exceeds the short-file limit.") from error
     return json.dumps(
         [
-            {"sha256": telegram_bot.audio_digest(path), "segments": _timed(found)}
+            {
+                "sha256": telegram_bot.audio_digest(path),
+                "segments": [asdict(line) for line in found],
+            }
             for path, found in zip(paths, results, strict=True)
         ],
         ensure_ascii=False,
     )
 
 
-@app.api(name="fixture")
-def fixture(fingerprint: str) -> str:
-    """Decode only the bundled Common Voice recordings, never caller-supplied audio."""
+def _fixture(fingerprint: str, *, voice: bool) -> str:
     root = Path(__file__).parent
-    result = bot_fixture.measure(root / "clips", fingerprint, decode_fixture, GPU_COMPUTE)
+    result = bot_fixture.measure(
+        root / "clips", fingerprint, decode_fixture, GPU_COMPUTE, voice=voice
+    )
     result["source"] = (root / "source.txt").read_text(encoding="ascii")
     result["requested_gpu_seconds"] = FIXTURE_GPU_SECONDS
     return json.dumps(result, ensure_ascii=False)
+
+
+@app.api(name="fixture")
+def fixture(fingerprint: str) -> str:
+    """Decode only the bundled Common Voice recordings, never caller-supplied audio."""
+    return _fixture(fingerprint, voice=False)
+
+
+@app.api(name="voice_test")
+def voice_test(fingerprint: str) -> str:
+    """Compare the public clips with three controlled Ogg Opus variants."""
+    return _fixture(fingerprint, voice=True)
 
 
 _client = None
@@ -186,8 +209,8 @@ def _predict(endpoint: str, *paths: Path):
         raise
 
 
-def transcribe_for_bot(path: Path) -> list[Segment]:
-    return [Segment(**item) for item in _predict("/segments", path)]
+def transcribe_for_bot(path: Path) -> list[Line]:
+    return [Line(**item) for item in _predict("/lines", path)]
 
 
 def transcribe_pair(first: Path, second: Path):
@@ -195,7 +218,7 @@ def transcribe_pair(first: Path, second: Path):
     if results is None:
         return None
     ordered = telegram_bot.checked_pair(first, second, results)
-    return [[Segment(**item) for item in found] for found in ordered]
+    return [[Line(**item) for item in found] for found in ordered]
 
 
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")

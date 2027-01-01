@@ -288,7 +288,7 @@ Space's `/telegram` route, which answers quick replies in the webhook
 response and queues a file for one worker thread. In groups only `/text`
 in reply to a recording queues work. If the first two pending recordings
 are both short, `/pair` shares one GPU allocation. Otherwise the worker
-calls `/segments` for the first file immediately. Both use the Space's
+calls `/lines` for the first file immediately. Both use the Space's
 public address with the owner's token, so ZeroGPU charges that account.
 
 The CPU cuts windows independently. `FasterWhisperTranscriber` decodes each
@@ -296,7 +296,9 @@ window separately on the GPU. Each recording gets its own merge, timestamps
 and polish. The worker validates both returned file hashes before delivery
 and edits the status messages into transcripts. Downloads are temporary.
 
-A separate worker sends exports from a bounded ten-minute RAM cache. Only
+A separate worker sends views and files from a bounded ten-minute RAM cache.
+It keeps the merged text before and after polish, timing and line scores.
+The review view selects segments, not individual words. Only
 the original requester in the same chat can use a callback key. The key
 alone never grants access. Deletion invalidates outstanding requests that
 have not started sending. A quota refusal offers the browser demo as a

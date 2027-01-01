@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
+from reading import Line
 from sokhan.config import get_settings
 from sokhan.core.audio import iter_mono_16k_blocks
 from sokhan.core.chunking import DEFAULT_OVERLAP_SECONDS, iter_chunks
@@ -55,7 +56,7 @@ def cut_windows(
 
 def segments(
     path: str | Path, decode: Decode, max_seconds: float, language: str = "fa"
-) -> list[Segment]:
+) -> list[Line]:
     """The post-processed, timed segments of a file; ``decode`` turns windows into segments."""
     windows, starts, duration = cut_windows(path, max_seconds)
     if not windows:
@@ -63,7 +64,7 @@ def segments(
     return finish(decode(windows, language), starts, duration)
 
 
-def pair(first: Path, second: Path, decode: Decode, max_seconds: float) -> list[list[Segment]]:
+def pair(first: Path, second: Path, decode: Decode, max_seconds: float) -> list[list[Line]]:
     """Share one allocation, never a window, VAD pass or timestamp origin."""
     recordings = [cut_windows(path, max_seconds) for path in (first, second)]
     windows = [window for chunks, _, _ in recordings for window in chunks]
@@ -81,11 +82,25 @@ def pair(first: Path, second: Path, decode: Decode, max_seconds: float) -> list[
 
 def finish(
     decoded: Sequence[Sequence[Segment]], starts: list[float], duration: float
-) -> list[Segment]:
+) -> list[Line]:
     if len(decoded) != len(starts):
         raise ValueError("missing or extra decoded window")
     merged = merge_chunks([list(row) for row in decoded], starts, DEFAULT_OVERLAP_SECONDS, duration)
-    return postprocess_segments(merged, get_settings())
+    settings = get_settings()
+    polished = postprocess_segments(merged, settings)
+    return [
+        Line(
+            start=part.start,
+            end=part.end,
+            text=part.text,
+            raw_text=source.text,
+            confidence=part.confidence,
+            review=part.confidence is not None
+            and part.confidence < settings.low_confidence_threshold,
+            speaker=part.speaker,
+        )
+        for source, part in zip(merged, polished, strict=True)
+    ]
 
 
 # The GPU time asked of ZeroGPU: loading the model plus a margin per audio second.

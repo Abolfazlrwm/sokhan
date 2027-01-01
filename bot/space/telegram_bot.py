@@ -20,16 +20,14 @@ from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import httpx
+import reading
+from reading import Line
 from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan_bot.split import split_message
 from sokhan_bot.texts import fa_digits
-
-if TYPE_CHECKING:
-    # The deploy job imports this module without numpy and the engine's settings.
-    from sokhan.core.transcribe import Segment
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +55,9 @@ WELCOME = (
     "سلام! پیام صوتی، فایل صوتی یا ویدیوی تا {minutes} دقیقه بفرست تا متن فارسی‌اش را "
     "بنویسم. برای صدای یک دقیقه یا بلندتر، زیرنویس SRT با زمان‌بندی هم می‌فرستم.\n\n"
     "در گروه، در پاسخ به پیام صوتی /text بفرست. متن و فایل برای همهٔ اعضا قابل مشاهده‌اند.\n\n"
-    "برای دریافت TXT، SRT یا WebVTT از دکمه‌های زیر متن استفاده کن. متن زمان‌دار تا ۱۰ دقیقه "
+    "زیر متن، نسخهٔ خام، مطالعه یا زمان‌دار را انتخاب کن یا TXT، SRT و WebVTT بگیر. "
+    "اگر بخشی نیاز به بررسی داشته باشد، دکمهٔ بازشنوی زمانش را نشان می‌دهد.\n\n"
+    "متن خام و مرتب‌شده با زمان‌بندی تا ۱۰ دقیقه "
     "در حافظهٔ ربات می‌ماند؛ می‌توانی زودتر هم پاکش کنی.\n\n"
     "این ربات مدل Whisper فارسی سخن را روی سهمیهٔ رایگان "
     "GPU در Hugging Face اجرا می‌کند؛ اگر سهمیه تمام شود، خبر می‌دهد.\n\n"
@@ -318,6 +318,12 @@ class BotApi:
 
 
 FORMATS = {"txt": ("TXT", to_txt), "srt": ("SRT", to_srt), "vtt": ("WebVTT", to_vtt)}
+VIEWS = {
+    "raw": ("متن خام", reading.raw),
+    "read": ("مطالعه", reading.paragraphs),
+    "timed": ("زمان‌دار", reading.timed),
+    "review": ("بازشنوی", reading.review),
+}
 EXPIRED = "نسخهٔ موقت در دسترس نیست. برای دریافت فایل دوباره درخواست تبدیل بده."
 REMOVED = "نسخهٔ موقت از حافظهٔ ربات پاک شد. پیام‌های تلگرام تغییری نکردند."
 NOT_OWNER = "فقط درخواست‌کننده می‌تواند از این دکمه‌ها استفاده کند."
@@ -328,7 +334,7 @@ class Export:
     chat: int
     requester: int
     source: int
-    segments: tuple[Segment, ...]
+    segments: tuple[Line, ...]
     expires: float
     timer: threading.Timer
     pending: bool = False
@@ -351,7 +357,7 @@ class Exports:
         with self._lock:
             self._discard(key)
 
-    def keyboard(self, job: Job, segments: Sequence[Segment]) -> dict:
+    def keyboard(self, job: Job, segments: Sequence[Line]) -> dict:
         key = secrets.token_urlsafe(16)
         timer = threading.Timer(EXPORT_TTL, self.forget, args=(key,))
         timer.daemon = True
@@ -368,12 +374,24 @@ class Exports:
                 self._discard(next(iter(self._items)))
             self._items[key] = item
         timer.start()
+        count = sum(line.review for line in segments)
+        views = [
+            [
+                {"text": VIEWS[name][0], "callback_data": f"{name}:{key}"}
+                for name in ("raw", "read", "timed")
+            ]
+        ]
+        if count:
+            views.append(
+                [{"text": f"بازشنوی {fa_digits(count)} بخش", "callback_data": f"review:{key}"}]
+            )
         return {
             "inline_keyboard": [
                 [
                     {"text": label, "callback_data": f"{ext}:{key}"}
                     for ext, (label, _) in FORMATS.items()
                 ],
+                *views,
                 [{"text": "حذف نسخهٔ موقت · حداکثر ۱۰ دقیقه", "callback_data": f"forget:{key}"}],
             ]
         }
@@ -390,16 +408,18 @@ class Exports:
             if action == "forget":
                 self._discard(key)
                 return REMOVED
-            if action not in FORMATS:
+            if action == "review" and not any(line.review for line in item.segments):
+                return "بخشی برای بازشنوی پیشنهاد نشده است."
+            if action not in FORMATS and action not in VIEWS:
                 return EXPIRED
             if item.pending:
-                return "ارسال فایل قبلی هنوز تمام نشده است."
+                return "ارسال قبلی هنوز تمام نشده است."
             try:
                 self._outbox.put_nowait((key, action))
             except queue.Full:
                 return "صف ارسال پر است؛ کمی بعد دوباره بزن."
             item.pending = True
-            return "فایل را به همین گفت‌وگو می‌فرستم."
+            return "نتیجه را به همین گفت‌وگو می‌فرستم."
 
     def send_next(self, api: BotApi) -> None:
         key, ext = self._outbox.get()
@@ -408,13 +428,18 @@ class Exports:
             if not item or item.expires <= time.monotonic():
                 return
         try:
+            if ext in VIEWS:
+                label, view = VIEWS[ext]
+                for part in split_message(f"{label}\n\n{view(item.segments)}"):
+                    api.send(reply(item.chat, part, item.source))
+                return
             label, render = FORMATS[ext]
             data = render(item.segments).encode("utf-8")
             api.send(document(item.chat, f"sokhan.{ext}", data, label, item.source))
         except Exception:
             logger.warning("export delivery failed")
             try:
-                api.send(reply(item.chat, "فایل ارسال نشد؛ دوباره دکمه را بزن.", item.source))
+                api.send(reply(item.chat, "ارسال انجام نشد؛ دوباره دکمه را بزن.", item.source))
             except Exception:
                 logger.warning("could not send the export error")
         finally:
@@ -432,11 +457,11 @@ class Bot:
     def __init__(
         self,
         api: BotApi,
-        transcribe: Callable[[Path], Sequence[Segment]],
+        transcribe: Callable[[Path], Sequence[Line]],
         max_seconds: int,
         queue_size: int = 20,
         username: str = "",
-        pair: Callable[[Path, Path], Sequence[Sequence[Segment]] | None] | None = None,
+        pair: Callable[[Path, Path], Sequence[Sequence[Line]] | None] | None = None,
     ) -> None:
         self.api = api
         self.max_seconds = max_seconds
@@ -568,7 +593,7 @@ class Bot:
                 fresh["reply_markup"] = call["reply_markup"]
             self.api.send(fresh)
 
-    def _decode(self, jobs: Sequence[Job]) -> list[Sequence[Segment] | Refused]:
+    def _decode(self, jobs: Sequence[Job]) -> list[Sequence[Line] | Refused]:
         with tempfile.TemporaryDirectory() as directory:
             paths = []
             for index, job in enumerate(jobs):
@@ -589,7 +614,7 @@ class Bot:
                     logger.warning("pair unavailable; trying recordings independently")
             return [self._single(path) for path in paths]
 
-    def _single(self, path: Path | None) -> Sequence[Segment] | Refused:
+    def _single(self, path: Path | None) -> Sequence[Line] | Refused:
         if path is None:
             return Refused(FAILED)
         try:
@@ -609,9 +634,7 @@ class Bot:
             logger.warning("could not post the status message")
             return None
 
-    def _calls(
-        self, job: Job, status: int | None, outcome: Sequence[Segment] | Refused
-    ) -> list[dict]:
+    def _calls(self, job: Job, status: int | None, outcome: Sequence[Line] | Refused) -> list[dict]:
         if isinstance(outcome, Refused):
             text = outcome.text
             if isinstance(outcome, QuotaRefused):

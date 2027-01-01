@@ -398,6 +398,32 @@ GPU minus CPU. To verify the downloaded artifact without a model or token:
 
     python benchmarks/bot_accuracy.py verify bot-37.json
 
+### Simulated voice notes
+
+Choose `voice` in [Bot accuracy](../.github/workflows/benchmark-bot.yml).
+The Space processes all 37 public recordings in one allocation, interleaved
+by source. The same 14 outside the train and validation matches are scored.
+The other 23 stay in the artifact for inspection. No Telegram account,
+recording from a user or physical microphone participates in this test.
+
+- **WAV**: the bot's mono 16 kHz samples from the original recording.
+- **Opus**: encode those samples in Ogg with libopus, mono, VoIP mode, VBR
+  targeting 24 kbit/s, then decode through the bot. The bitrate is a test
+  choice, not a claim about Telegram clients.
+- **Hiss**: before the same encode, add white Gaussian noise at 10 dB SNR
+  over the full clip. NumPy PCG64 uses the first 64 bits of the WAV SHA-256.
+- **Band**: instead of adding noise, keep only the 300–3400 Hz FFT bins
+  before encoding. This isolates loss of bandwidth, not room acoustics.
+
+Signals exceeding full scale are attenuated as a whole. The comparisons
+pair Opus with WAV, then hiss and band separately with Opus. WER and CER
+use the same normalization and paired intervals as above. The Opus views
+use the same decode: compare raw and reading text with the first reply.
+The scorer counts a clip as flagged if any segment falls below the existing
+threshold. This does not test word localization or calibrate probabilities.
+
+    python benchmarks/bot_voice.py verify voice.json
+
 ## Browser demo accuracy
 
 Measured on 2027-01-01 by the

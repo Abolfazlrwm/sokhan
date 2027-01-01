@@ -108,7 +108,16 @@ def _gradio_client_answering(monkeypatch, answer):
                 [
                     {
                         "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
-                        "segments": [{"start": 0, "end": 1, "text": text}],
+                        "segments": [
+                            {
+                                "start": 0,
+                                "end": 1,
+                                "text": text,
+                                "raw_text": text,
+                                "confidence": 0.8,
+                                "review": True,
+                            }
+                        ],
                     }
                     for path, text in zip((first, second), answer, strict=True)
                 ]

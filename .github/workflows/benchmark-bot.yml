@@ -3,6 +3,12 @@ name: Bot accuracy
 # Manual only: this shares the live bot's ZeroGPU quota.
 on:
   workflow_dispatch:
+    inputs:
+      protocol:
+        description: Paired comparison
+        type: choice
+        default: devices
+        options: [devices, voice]
 
 permissions:
   contents: read
@@ -13,7 +19,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.protocol == 'devices'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,5 +57,29 @@ jobs:
         with:
           name: bot-accuracy
           path: bot-37.json
+          if-no-files-found: error
+          retention-days: 90
+
+  voice:
+    if: github.ref == 'refs/heads/main' && inputs.protocol == 'voice'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r deploy/requirements-sync.txt
+      - name: Compare the same recordings in one GPU allocation
+        env:
+          HF_TOKEN: ${{ secrets.BOT_SPACE_HF_TOKEN || secrets.HF_TOKEN }}
+        run: python benchmarks/bot_voice.py record voice.json
+      - run: python benchmarks/bot_voice.py verify voice.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bot-voice
+          path: voice.json
           if-no-files-found: error
           retention-days: 90

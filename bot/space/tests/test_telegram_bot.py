@@ -14,8 +14,9 @@ for path in (SPACE_DIR, SPACE_DIR.parent):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
+import reading  # noqa: E402
 import telegram_bot  # noqa: E402
-from sokhan.core.transcribe import Segment  # noqa: E402
+from reading import Line  # noqa: E402
 
 VOICE = {"file_id": "v", "duration": 5}
 
@@ -33,7 +34,7 @@ def _said(*texts, seconds=5.0):
     """A transcribe stand-in: one segment per text, spread over ``seconds``."""
     step = seconds / len(texts)
     found = [
-        Segment(start=index * step, end=(index + 1) * step, text=text)
+        Line(start=index * step, end=(index + 1) * step, text=text, raw_text=text)
         for index, text in enumerate(texts)
     ]
     return lambda path: found
@@ -504,7 +505,7 @@ def test_two_waiting_short_recordings_share_one_call_in_fifo_order():
     def pair(first, second):
         seen.extend([first, second])
         assert first.read_bytes() == second.read_bytes() == b"audio"
-        return [[Segment(0, 1, "الف")], [Segment(0, 1, "ب")]]
+        return [[Line(0, 1, "الف", "الف")], [Line(0, 1, "ب", "ب")]]
 
     bot = telegram_bot.Bot(api, lambda path: pytest.fail("extra call"), 300, pair=pair)
     bot.handle(_message(chat_id=11, voice=VOICE))
@@ -573,7 +574,7 @@ def _callback(button, chat=42, user=42):
 def test_downloads_use_only_the_saved_segments_and_acknowledge_the_callback():
     bot = _bot(transcribe=_said("سلام", "دنیا"))
     bot._answer(_job())
-    buttons, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    buttons, _, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
     assert [b["text"] for b in buttons] == ["TXT", "SRT", "WebVTT"]
     for button, suffix, start in zip(
         buttons, ("txt", "srt", "vtt"), ("سلام\nدنیا", "1\n00:00:00,000", "WEBVTT\n"), strict=True
@@ -601,7 +602,7 @@ def test_only_requester_in_original_group_can_export_or_forget():
     update["message"]["from"] = {"id": 33}
     bot.handle(update)
     bot._answer(*bot._take())
-    buttons, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    buttons, _, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
     for button in (buttons[0], forget[0]):
         assert bot.handle(_callback(button, -55, 34))["text"] == telegram_bot.NOT_OWNER
         assert bot.handle(_callback(button, -56, 33))["text"] == telegram_bot.EXPIRED
@@ -639,8 +640,72 @@ def test_pending_exports_are_bounded_and_eviction_invalidates_buttons(monkeypatc
 
 def test_a_pair_that_cannot_fit_is_tried_one_recording_at_a_time():
     def single(path):
-        return [Segment(0, 1, path.name)]
+        return [Line(0, 1, path.name, path.name)]
 
     bot = telegram_bot.Bot(_Api(), single, 300, pair=lambda first, second: None)
     bot._answer(_job(), telegram_bot.Job(45, 5, telegram_bot.Media("b", 4, None)))
     assert [call["text"] for call in bot.api.sent[2:]] == ["audio-0", "audio-1"]
+
+
+def test_views_reuse_the_same_decode_and_expire_together():
+    calls = []
+
+    def transcribe(path):
+        calls.append(path)
+        return [
+            Line(0, 1, "ساعت ۱۲: ۳۰.", "ساعت 12:30", 0.95),
+            Line(65, 66, "می‌روم.", "میروم", 0.75, True),
+        ]
+
+    bot = _bot(transcribe=transcribe)
+    bot._answer(_job())
+    first = bot.api.sent[-1]
+    assert first["text"] == "ساعت ۱۲: ۳۰. می‌روم."
+    _, views, review, forget = first["reply_markup"]["inline_keyboard"]
+    assert review[0]["text"] == "بازشنوی ۱ بخش"
+    for button, expected in zip(
+        views + review,
+        (
+            "ساعت 12:30 میروم",
+            "ساعت ۱۲:۳۰.\n\nمی‌روم.",
+            "[۰۰:۰۰] ساعت ۱۲: ۳۰.\n[۰۱:۰۵] می‌روم.",
+            "[۰۱:۰۵] می‌روم.",
+        ),
+        strict=True,
+    ):
+        assert bot.handle(_callback(button, user=99))["text"] == telegram_bot.NOT_OWNER
+        answer = bot.handle(_callback(button))
+        assert answer["method"] == "answerCallbackQuery"
+        bot.exports.send_next(bot.api)
+        message = bot.api.sent[-1]
+        assert message["method"] == "sendMessage" and expected in message["text"]
+    assert "ساعت" not in message["text"]
+    assert len(calls) == 1
+    bot.handle(_callback(forget[0]))
+    assert bot.handle(_callback(review[0]))["text"] == telegram_bot.EXPIRED
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("۱۴۰۳ / ۱ / ۹ ساعت ۸: ۰۵: ۱۰", "۱۴۰۳/۱/۹ ساعت ۸:۰۵:۱۰"),
+        ("۱۲,۰۰۰ و ۲.۵ %", "۱۲٬۰۰۰ و ۲٫۵٪"),
+        ("نسخهٔ ۱.۲.۳ و ۱۰.۰.۰.۱", "نسخهٔ ۱.۲.۳ و ۱۰.۰.۰.۱"),
+        ("۲۵: ۶۱ یا ۰۲ / ۰۳ / ۰۴", "۲۵: ۶۱ یا ۰۲ / ۰۳ / ۰۴"),
+        ("ده و نیم", "ده و نیم"),
+    ],
+)
+def test_reading_keeps_digits_and_does_not_guess_dates(source, expected):
+    assert reading.for_reading(source) == expected
+    assert reading.for_reading(expected) == expected
+
+
+def test_paragraphs_and_long_views_preserve_every_word():
+    lines = [Line(i, i + 1, "واژه " * 200, "واژه " * 200) for i in range(6)]
+    assert len(reading.paragraphs(lines).split("\n\n")) == 2
+    bot = _bot(transcribe=lambda path: lines)
+    keyboard = _answer(bot, _job())[0]["reply_markup"]["inline_keyboard"]
+    bot.handle(_callback(keyboard[1][0]))
+    bot.exports.send_next(bot.api)
+    assert all(len(call["text"]) <= 4096 for call in bot.api.sent)
+    assert sum(call["text"].count("واژه") for call in bot.api.sent) == 1200
