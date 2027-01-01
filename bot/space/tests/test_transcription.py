@@ -81,3 +81,26 @@ def test_what_is_left_is_turned_into_seconds_of_audio():
     # Not even the model load fits.
     assert transcription.audio_seconds_within(16) == 0
     assert transcription.audio_seconds_within(9) == 0
+
+
+def test_fixture_keeps_recordings_separate_in_one_call():
+    import bot_fixture
+
+    directory = SPACE_DIR.parents[1] / "benchmarks" / "data" / "clips"
+    fingerprint = bot_fixture.fingerprint(bot_fixture.recordings(directory))
+    calls = []
+
+    def decode(windows, language):
+        calls.append((len(windows), language))
+        return [[Segment(0, 0.5, "سلام")], [], [Segment(0, 0.5, "سلام")]] + [[]] * 34, "stub"
+
+    with pytest.raises(ValueError, match="fixture differs"):
+        bot_fixture.measure(directory, "stale", decode, "stub")
+    assert not calls
+    result = bot_fixture.measure(directory, fingerprint, decode, "stub")
+    assert calls == [(37, "fa")]
+    transcripts = [clip["raw_hypothesis"] for clip in result["per_clip"]]
+    assert len(transcripts) == 37 and transcripts[0] == transcripts[2] != ""
+    assert transcripts[1] == ""
+    with pytest.raises(ValueError, match="shorter"):
+        bot_fixture.measure(directory, fingerprint, lambda windows, language: ([], "stub"), "stub")

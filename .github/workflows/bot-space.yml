@@ -2,7 +2,7 @@ name: Bot Space
 
 # Publishes the Telegram bot Space (bot/space/, deploy/sync_bot_space.py):
 # uploads it with the engine code, waits until it runs, checks that its
-# /transcribe endpoint returns Persian text for a fixture clip and, when the
+# /segments endpoint returns Persian text for a fixture clip and, when the
 # TELEGRAM_BOT_TOKEN secret exists, registers the webhook and checks that the
 # Space reaches the Bot API. Runs when the Space or the engine code it
 # bundles changes on main, and on demand.
@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - bot/space/**
+      - benchmarks/data/clips/**
       - bot/sokhan_bot/split.py
       - bot/sokhan_bot/texts.py
       - backend/sokhan/config.py

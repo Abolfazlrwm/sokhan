@@ -3,14 +3,15 @@
 The product's engine (the pinned default weights, beam 5, VAD and the
 language-drift retry) decodes on a ZeroGPU slot; cutting the file into
 windows, merging and post-processing run on the Space's CPU as in the API
-(transcription.py). Three ways in:
+(transcription.py). Public routes:
 
 - POST /telegram, Telegram's webhook (telegram_bot.py);
 - the queued endpoint /transcribe, the transcript as one text;
 - the queued endpoint /segments, the same transcript as a JSON list of
   timed segments. The bot calls it through the Space's public address with
   the owner's token, so ZeroGPU counts the bot's GPU time against that
-  account like any other signed-in caller's.
+  account like any other signed-in caller's;
+- /fixture, a single GPU allocation for the fixed public benchmark clips.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
 The published accuracy was measured on CPU with int8 weights; here the same
@@ -18,7 +19,7 @@ int8 weights run with float16 compute, which has not been measured.
 """
 
 import spaces  # noqa: F401, I001  (before anything that touches CUDA)
-import torch  # noqa: F401  (loads the CUDA 12 cuBLAS that CTranslate2 uses on the GPU)
+import torch  # loads the CUDA 12 cuBLAS that CTranslate2 uses on the GPU
 
 import hmac
 import json
@@ -41,6 +42,7 @@ from sokhan.core.transcribe import (
     Segment,
 )
 
+import bot_fixture
 import telegram_bot
 import transcription
 
@@ -53,6 +55,7 @@ SPACE_ID = os.environ.get("SPACE_ID", "Abol0pati/sokhan-bot")
 MAX_SECONDS = 300
 TOO_LONG_MESSAGE = f"The audio is longer than the limit of {MAX_SECONDS} seconds."
 
+GPU_COMPUTE = "int8_float16"
 MODEL_PATH = download_model(DEFAULT_ENGINE, revision=PINNED_MODEL_REVISIONS[DEFAULT_ENGINE])
 _engine = None
 
@@ -61,19 +64,13 @@ def _requested_seconds(windows, language):
     return transcription.gpu_seconds(windows)
 
 
-@spaces.GPU(duration=_requested_seconds)
-def decode(windows, language):
-    """Every window on the GPU; each GPU worker builds the engine once.
-
-    The log line compares the time taken with the time requested, which is
-    what the request estimate in transcription.py is tuned from.
-    """
+def _decode(windows, language, requested):
     global _engine
     started = time.monotonic()
     loading = _engine is None
     if loading:
         _engine = FasterWhisperTranscriber(
-            model_size=MODEL_PATH, device="cuda", compute_type="int8_float16"
+            model_size=MODEL_PATH, device="cuda", compute_type=GPU_COMPUTE
         )
     decoded = [
         _engine.transcribe(window, transcription.SAMPLE_RATE, language) for window in windows
@@ -83,9 +80,23 @@ def decode(windows, language):
         sum(len(window) for window in windows) / transcription.SAMPLE_RATE,
         time.monotonic() - started,
         " including the engine load" if loading else "",
-        transcription.gpu_seconds(windows),
+        requested,
     )
     return decoded
+
+
+@spaces.GPU(duration=_requested_seconds)
+def decode(windows, language):
+    return _decode(windows, language, transcription.gpu_seconds(windows))
+
+
+# The normal estimate is for one recording, not 37 separate VAD and decoder starts.
+FIXTURE_GPU_SECONDS = 90
+
+
+@spaces.GPU(duration=FIXTURE_GPU_SECONDS)
+def decode_fixture(windows, language):
+    return _decode(windows, language, FIXTURE_GPU_SECONDS), torch.cuda.get_device_name()
 
 
 app = Server()
@@ -113,6 +124,16 @@ def segments(audio: FileData) -> str:
         for segment in _segments(audio)
     ]
     return json.dumps(found, ensure_ascii=False)
+
+
+@app.api(name="fixture")
+def fixture(fingerprint: str) -> str:
+    """Decode only the bundled Common Voice recordings, never caller-supplied audio."""
+    root = Path(__file__).parent
+    result = bot_fixture.measure(root / "clips", fingerprint, decode_fixture, GPU_COMPUTE)
+    result["source"] = (root / "source.txt").read_text(encoding="ascii")
+    result["requested_gpu_seconds"] = FIXTURE_GPU_SECONDS
+    return json.dumps(result, ensure_ascii=False)
 
 
 _client = None

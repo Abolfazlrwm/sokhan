@@ -348,6 +348,29 @@ of the workflow on #189
 ([run 53035366521](https://github.com/Abolfazlrwm/sokhan/actions/runs/53035366521)):
 10.27% (5.79–15.16) on the 37 clips.
 
+## Telegram bot accuracy
+
+Run [Bot accuracy](../.github/workflows/benchmark-bot.yml) manually on main
+once [Bot Space](../.github/workflows/bot-space.yml) has deployed. The CPU
+job runs first. The live Space then requests one 90-second ZeroGPU slot for
+all 37 recordings. That is a reservation, not a measured time. The endpoint
+accepts only the fingerprint of the bundled CC0 fixture, not uploads. Each
+recording goes through its own window, VAD, Whisper decode, merge and text
+polish. No reference text goes to the decoder. This measures the text path,
+not Telegram compression, message delivery or subtitle timing.
+
+The CPU control uses the same pinned Whisper weights, word timestamps and
+post-processing as the bot, **not** the weekly gate's raw transcripts.
+[bot_accuracy.py](bot_accuracy.py) checks the WAV and decoded sample hashes,
+engine versions and settings before pairing by filename. Silence counts as
+deletions. The primary result excludes the train and validation matches in
+[the overlap scan](results/overlap/aliyzd95-common_voice_26_0_fa.json).
+The full fixture includes 23 matching sentences and is only a diagnostic.
+Both WER and CER use the scoring rules above, including paired intervals for
+GPU minus CPU. To verify the downloaded artifact without a model or token:
+
+    python benchmarks/bot_accuracy.py verify bot-37.json
+
 ## Browser demo accuracy
 
 Measured on 2027-01-01 by the

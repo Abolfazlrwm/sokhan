@@ -69,6 +69,13 @@ database, no copy of the audio or the text.
   with int8 weights. Here the same weights run on a GPU with float16
   compute, which has not been measured separately.
 
+## Accuracy check
+
+`/fixture` runs the [37 fixed Common Voice recordings](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks/data)
+(Mozilla Common Voice 26.0, Persian, CC0) in one GPU allocation. It accepts
+only the fingerprint of these recordings. It does not fetch Telegram files
+or receive reference transcripts. See the [protocol and overlap limits](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks#telegram-bot-accuracy).
+
 ## Source and deployment
 
 The code is in [`bot/space/`](https://github.com/Abolfazlrwm/sokhan/tree/main/bot/space).
