@@ -1,15 +1,16 @@
-"""Sokhan's Telegram bot and transcription endpoint on a Hugging Face ZeroGPU Space.
+"""Sokhan's Telegram bot and transcription endpoints on a Hugging Face ZeroGPU Space.
 
 The product's engine (the pinned default weights, beam 5, VAD and the
 language-drift retry) decodes on a ZeroGPU slot; cutting the file into
 windows, merging and post-processing run on the Space's CPU as in the API
-(transcription.py). Two ways in:
+(transcription.py). Three ways in:
 
 - POST /telegram, Telegram's webhook (telegram_bot.py);
-- the queued endpoint /transcribe, for gradio_client and for the bot. The
-  bot calls it through the Space's public address with the owner's token,
-  so ZeroGPU counts the bot's GPU time against that account like any other
-  signed-in caller's.
+- the queued endpoint /transcribe, the transcript as one text;
+- the queued endpoint /segments, the same transcript as a JSON list of
+  timed segments. The bot calls it through the Space's public address with
+  the owner's token, so ZeroGPU counts the bot's GPU time against that
+  account like any other signed-in caller's.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
 The published accuracy was measured on CPU with int8 weights; here the same
@@ -20,6 +21,7 @@ import spaces  # noqa: F401, I001  (before anything that touches CUDA)
 import torch  # noqa: F401  (loads the CUDA 12 cuBLAS that CTranslate2 uses on the GPU)
 
 import hmac
+import json
 import logging
 import os
 import threading
@@ -32,7 +34,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from faster_whisper.utils import download_model
 from gradio import Server
 from gradio.data_classes import FileData
-from sokhan.core.transcribe import DEFAULT_ENGINE, PINNED_MODEL_REVISIONS, FasterWhisperTranscriber
+from sokhan.core.transcribe import (
+    DEFAULT_ENGINE,
+    PINNED_MODEL_REVISIONS,
+    FasterWhisperTranscriber,
+    Segment,
+)
 
 import telegram_bot
 import transcription
@@ -56,32 +63,62 @@ def _requested_seconds(windows, language):
 
 @spaces.GPU(duration=_requested_seconds)
 def decode(windows, language):
-    """Every window on the GPU; each GPU worker builds the engine once."""
+    """Every window on the GPU; each GPU worker builds the engine once.
+
+    The log line compares the time taken with the time requested, which is
+    what the request estimate in transcription.py is tuned from.
+    """
     global _engine
-    if _engine is None:
+    started = time.monotonic()
+    loading = _engine is None
+    if loading:
         _engine = FasterWhisperTranscriber(
             model_size=MODEL_PATH, device="cuda", compute_type="int8_float16"
         )
-    return [_engine.transcribe(window, transcription.SAMPLE_RATE, language) for window in windows]
+    decoded = [
+        _engine.transcribe(window, transcription.SAMPLE_RATE, language) for window in windows
+    ]
+    logger.info(
+        "decoded %.1f s of audio in %.1f s%s; %d GPU seconds were requested",
+        sum(len(window) for window in windows) / transcription.SAMPLE_RATE,
+        time.monotonic() - started,
+        " including the engine load" if loading else "",
+        transcription.gpu_seconds(windows),
+    )
+    return decoded
 
 
 app = Server()
 
 
+def _segments(audio: FileData) -> list[Segment]:
+    path = audio["path"] if isinstance(audio, dict) else audio.path
+    try:
+        return transcription.segments(path, decode, MAX_SECONDS)
+    except transcription.TooLong as error:
+        raise gr.Error(TOO_LONG_MESSAGE) from error
+
+
 @app.api(name="transcribe")
 def transcribe(audio: FileData) -> str:
     """The Persian transcript of an audio or video file of up to five minutes."""
-    path = audio["path"] if isinstance(audio, dict) else audio.path
-    try:
-        return transcription.transcribe(path, decode, MAX_SECONDS)
-    except transcription.TooLong as error:
-        raise gr.Error(TOO_LONG_MESSAGE) from error
+    return " ".join(segment.text for segment in _segments(audio)).strip()
+
+
+@app.api(name="segments")
+def segments(audio: FileData) -> str:
+    """The same transcript as a JSON list of {"start", "end", "text"}, times in seconds."""
+    found = [
+        {"start": round(segment.start, 3), "end": round(segment.end, 3), "text": segment.text}
+        for segment in _segments(audio)
+    ]
+    return json.dumps(found, ensure_ascii=False)
 
 
 _client = None
 
 
-def transcribe_for_bot(path: Path) -> str:
+def transcribe_for_bot(path: Path) -> list[Segment]:
     from gradio_client import Client, handle_file
     from gradio_client.exceptions import AppError
 
@@ -89,30 +126,33 @@ def transcribe_for_bot(path: Path) -> str:
     if _client is None:
         _client = Client(SPACE_ID, token=os.environ.get("HF_TOKEN"), verbose=False)
     try:
-        return _client.predict(handle_file(str(path)), api_name="/transcribe")
+        found = json.loads(_client.predict(handle_file(str(path)), api_name="/segments"))
     except AppError as error:
-        if "quota" in str(error).lower():
-            raise telegram_bot.Refused(telegram_bot.QUOTA) from error
-        if TOO_LONG_MESSAGE in str(error):
+        message = str(error)
+        if "quota" in message.lower():
+            left = telegram_bot.quota_left(message)
+            fits = transcription.audio_seconds_within(left) if left is not None else 0
+            raise telegram_bot.Refused(telegram_bot.quota_message(fits)) from error
+        if TOO_LONG_MESSAGE in message:
             raise telegram_bot.Refused(telegram_bot.too_long(MAX_SECONDS)) from error
         raise
+    return [Segment(start=item["start"], end=item["end"], text=item["text"]) for item in found]
 
 
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 bot = None
-bot_username = ""
 
 
-def find_bot_username(api: telegram_bot.BotApi) -> None:
-    """Learn the bot's name for the page, asking every minute until Telegram answers.
+def find_bot_username(bot: telegram_bot.Bot) -> None:
+    """Learn the bot's name, asking every minute until Telegram answers.
 
-    The link on the page also shows that the Space reaches the Bot API; the
-    deploy job checks for it.
+    The bot needs it for commands addressed to it in groups (/text@name).
+    The page links it, which also shows that the Space reaches the Bot API;
+    the deploy job checks for the link.
     """
-    global bot_username
     while True:
         try:
-            bot_username = api.call("getMe")["username"]
+            bot.username = bot.api.call("getMe")["username"]
             return
         except telegram_bot.BotApiError as error:
             logger.error("Telegram refused getMe (%s); the page shows no bot link", error)
@@ -123,10 +163,9 @@ def find_bot_username(api: telegram_bot.BotApi) -> None:
 
 
 if BOT_TOKEN:
-    bot_api = telegram_bot.BotApi(BOT_TOKEN)
-    bot = telegram_bot.Bot(bot_api, transcribe_for_bot, MAX_SECONDS)
+    bot = telegram_bot.Bot(telegram_bot.BotApi(BOT_TOKEN), transcribe_for_bot, MAX_SECONDS)
     bot.start()
-    threading.Thread(target=find_bot_username, args=(bot_api,), daemon=True).start()
+    threading.Thread(target=find_bot_username, args=(bot,), daemon=True).start()
 SECRET = telegram_bot.webhook_secret(BOT_TOKEN) if BOT_TOKEN else ""
 
 
@@ -145,9 +184,10 @@ PAGE = (Path(__file__).with_name("index.html")).read_text(encoding="utf-8")
 
 @app.get("/", response_class=HTMLResponse)
 def home() -> str:
+    username = bot.username if bot else ""
     link = (
-        f'<a href="https://t.me/{bot_username}">@{bot_username}</a>'
-        if bot_username
+        f'<a href="https://t.me/{username}">@{username}</a>'
+        if username
         else "ربات هنوز وصل نشده است."
     )
     return PAGE.replace("{bot_link}", link)

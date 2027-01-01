@@ -15,18 +15,24 @@
 </head>
 <body>
 <h1>ربات تلگرام سخن</h1>
-<p>پیام صوتی یا فایل صوتی تا ۵ دقیقه را به {bot_link} بفرستید تا متن فارسی‌اش را برگرداند.</p>
-<p>این Space همان موتور پیش‌فرض سرور سخن را روی سهمیهٔ رایگان ZeroGPU در Hugging Face اجرا
-می‌کند. صدا و متن ذخیره نمی‌شوند. اگر سهمیهٔ روزانه تمام شود، ربات این را می‌گوید؛ اگر Space
-مدتی بی‌استفاده بماند می‌خوابد و اولین پیام بعدی تا بیدار شدنش منتظر می‌ماند.</p>
+<p>پیام صوتی، فایل صوتی یا ویدیوی تا ۵ دقیقه را به {bot_link} بفرستید تا متن فارسی‌اش را
+برگرداند؛ برای صدای یک دقیقه یا بلندتر، زیرنویس SRT با زمان‌بندی هم می‌فرستد. در گروه، ربات را
+اضافه کنید، روی پیام صوتی ریپلای کنید و <code>/text</code> بفرستید.</p>
+<p>این Space موتور Whisper فارسی سرور سخن (<code>ENGINE=whisper</code>) را روی سهمیهٔ رایگان
+ZeroGPU در Hugging Face اجرا می‌کند. صدا و متن ذخیره نمی‌شوند. اگر سهمیهٔ روزانه برای
+فایلی کافی نباشد، ربات این را می‌گوید و اگر هنوز برای صدای کوتاه‌تری جا باشد، حداکثر طولش را
+هم می‌گوید؛ اگر Space مدتی بی‌استفاده بماند می‌خوابد و اولین پیام بعدی تا بیدار شدنش منتظر
+می‌ماند.</p>
 <p>دقت سنجیده‌شدهٔ این موتور و روش سنجش در
 <a href="https://github.com/Abolfazlrwm/sokhan#accuracy">README پروژه</a> آمده است؛ آن عددها
 روی CPU با وزن‌های int8 اندازه گرفته شده‌اند و اجرای این Space روی GPU جداگانه سنجیده نشده است.</p>
-<p>از Python هم می‌شود صدا داد:</p>
+<p>از Python هم می‌شود صدا داد؛ <code>/transcribe</code> متن را برمی‌گرداند و
+<code>/segments</code> همان متن را در بخش‌های زمان‌دار، به‌صورت JSON:</p>
 <pre>from gradio_client import Client, handle_file
 
 client = Client("Abol0pati/sokhan-bot")
-print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))</pre>
+print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))
+print(client.predict(handle_file("voice.ogg"), api_name="/segments"))</pre>
 <p><a href="https://github.com/Abolfazlrwm/sokhan">کد و مستندات</a> ·
 <a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo">دموی مرورگری</a> ·
 مدل: <a href="https://huggingface.co/givia/whisper-large-v3-turbo-persian">givia/whisper-large-v3-turbo-persian</a>

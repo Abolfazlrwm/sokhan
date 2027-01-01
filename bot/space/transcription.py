@@ -3,7 +3,7 @@
 On ZeroGPU every decode call asks the scheduler for a GPU, so the file is
 cut into the product's pause-cut windows first and the windows are decoded
 together; merging and post-processing then run as in
-POST /v1/audio/transcriptions.
+POST /v1/audio/transcriptions. The result is the timed segments.
 """
 
 from __future__ import annotations
@@ -53,22 +53,39 @@ def cut_windows(
     return windows, starts, end
 
 
-def transcribe(path: str | Path, decode: Decode, max_seconds: float, language: str = "fa") -> str:
-    """The post-processed transcript of a file; ``decode`` turns windows into segments."""
+def segments(
+    path: str | Path, decode: Decode, max_seconds: float, language: str = "fa"
+) -> list[Segment]:
+    """The post-processed, timed segments of a file; ``decode`` turns windows into segments."""
     windows, starts, duration = cut_windows(path, max_seconds)
     if not windows:
-        return ""
-    decoded = [list(segments) for segments in decode(windows, language)]
+        return []
+    decoded = [list(found) for found in decode(windows, language)]
     merged = merge_chunks(decoded, starts, DEFAULT_OVERLAP_SECONDS, duration)
-    segments = postprocess_segments(merged, get_settings())
-    return " ".join(segment.text for segment in segments).strip()
+    return postprocess_segments(merged, get_settings())
+
+
+# The GPU time asked of ZeroGPU: loading the model plus a margin per audio second.
+GPU_LOAD_SECONDS = 15
+GPU_SECONDS_PER_AUDIO_SECOND = 0.08
 
 
 def gpu_seconds(windows: Sequence[np.ndarray]) -> int:
-    """The GPU time to ask ZeroGPU for: loading the model plus a margin per audio second.
+    """What a decode call requests from ZeroGPU.
 
-    The scheduler refuses a call whose request exceeds the caller's
-    remaining quota, so the estimate stays close to the real cost.
+    The scheduler refuses a request larger than the caller's remaining
+    quota, whatever the call would really take, so the estimate stays close
+    to the real cost.
     """
     audio_seconds = sum(len(window) for window in windows) / SAMPLE_RATE
-    return int(15 + 0.08 * audio_seconds)
+    return int(GPU_LOAD_SECONDS + GPU_SECONDS_PER_AUDIO_SECOND * audio_seconds)
+
+
+def audio_seconds_within(gpu_seconds_left: int) -> int:
+    """The longest recording whose request still fits in ``gpu_seconds_left``.
+
+    One GPU second is held back for the overlap of windows cut without a
+    pause, which is decoded twice, and for rounding.
+    """
+    spare = gpu_seconds_left - GPU_LOAD_SECONDS - 1
+    return max(0, int(spare / GPU_SECONDS_PER_AUDIO_SECOND))

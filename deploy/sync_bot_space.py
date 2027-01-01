@@ -9,10 +9,12 @@ modules next to the app. In order:
 2. store the Space's HF token and, when set, TELEGRAM_BOT_TOKEN as secrets;
 3. upload the bundle (a new commit rebuilds the Space);
 4. wait until the Space runs and transcribe a fixture clip through
-   /transcribe, failing if nothing Persian comes back;
-5. with a bot token, register the Space's /telegram route as the webhook
-   and wait until the Space's page links the bot, which it does once the
-   Space has reached the Bot API.
+   /segments, the endpoint the bot calls, failing if nothing Persian comes
+   back;
+5. with a bot token, register the Space's /telegram route as the webhook,
+   set the bot's command menus and descriptions, and wait until the
+   Space's page links the bot, which it does once the Space has reached
+   the Bot API.
 
     HF_TOKEN=... [TELEGRAM_BOT_TOKEN=...] python deploy/sync_bot_space.py
 
@@ -38,9 +40,15 @@ from typing import Any
 from huggingface_hub import HfApi
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "bot"), str(ROOT / "bot" / "space")]
+sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "bot"), str(ROOT / "bot" / "space")]
 
-from telegram_bot import webhook_secret  # noqa: E402
+from telegram_bot import (  # noqa: E402
+    DESCRIPTION,
+    GROUP_COMMANDS,
+    PRIVATE_COMMANDS,
+    SHORT_DESCRIPTION,
+    webhook_secret,
+)
 
 SPACE_ID = "Abol0pati/sokhan-bot"
 SPACE_HOST = "https://abol0pati-sokhan-bot.hf.space"
@@ -97,7 +105,7 @@ def wait_until_running(api: HfApi, timeout_seconds: int = 1800) -> None:
 
 
 def check_transcription(token: str, attempts: int = 8) -> None:
-    """Transcribe a fixture clip through /transcribe the way the bot calls it."""
+    """Transcribe a fixture clip through /segments the way the bot calls it."""
     from gradio_client import Client, handle_file
 
     audio_file, _, reference = (
@@ -106,8 +114,8 @@ def check_transcription(token: str, attempts: int = 8) -> None:
     clip = FIXTURE_MANIFEST.parent / audio_file
     for attempt in range(1, attempts + 1):
         try:
-            text = Client(SPACE_ID, token=token, verbose=False).predict(
-                handle_file(str(clip)), api_name="/transcribe"
+            answer = Client(SPACE_ID, token=token, verbose=False).predict(
+                handle_file(str(clip)), api_name="/segments"
             )
             break
         except Exception as error:  # the Space may still be restarting
@@ -115,7 +123,12 @@ def check_transcription(token: str, attempts: int = 8) -> None:
             if attempt == attempts:
                 raise
             time.sleep(45)
-    annotate("notice", f"endpoint check: reference «{reference}», transcript «{text}»")
+    segments = json.loads(answer)
+    text = " ".join(segment["text"] for segment in segments).strip()
+    annotate(
+        "notice",
+        f"endpoint check: reference «{reference}», transcript «{text}» in {len(segments)} segments",
+    )
     if not any("\u0600" <= char <= "\u06ff" for char in text):
         raise SystemExit("the endpoint returned no Persian text")
 
@@ -158,7 +171,16 @@ def register_webhook(bot_token: str) -> None:
         allowed_updates=["message"],
         max_connections=4,
     )
-    telegram(bot_token, "setMyCommands", commands=[{"command": "start", "description": "راهنما"}])
+    telegram(bot_token, "setMyCommands", commands=PRIVATE_COMMANDS)
+    telegram(bot_token, "setMyCommands", commands=GROUP_COMMANDS, scope={"type": "all_group_chats"})
+    telegram(bot_token, "setMyDescription", description=DESCRIPTION)
+    telegram(bot_token, "setMyShortDescription", short_description=SHORT_DESCRIPTION)
+    if not telegram(bot_token, "getMe").get("can_join_groups"):
+        annotate(
+            "warning",
+            "the bot cannot be added to groups, where it answers /text; allow it in BotFather "
+            "(/mybots, Bot Settings, Allow Groups?)",
+        )
     info = telegram(bot_token, "getWebhookInfo")
     annotate(
         "notice",

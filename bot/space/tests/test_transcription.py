@@ -31,7 +31,7 @@ def _write_speech_with_pauses(path: Path, seconds: float) -> None:
         handle.writeframes((tone * 32767).astype("<i2").tobytes())
 
 
-def test_all_windows_go_to_one_decode_call_and_come_back_merged(tmp_path):
+def test_all_windows_go_to_one_decode_call_and_come_back_merged_and_timed(tmp_path):
     path = tmp_path / "talk.wav"
     _write_speech_with_pauses(path, 70.0)
     calls = []
@@ -40,12 +40,15 @@ def test_all_windows_go_to_one_decode_call_and_come_back_merged(tmp_path):
         calls.append((len(windows), language))
         return [[Segment(start=0.5, end=1.5, text=f"بخش {index}")] for index in range(len(windows))]
 
-    text = transcription.transcribe(path, decode, max_seconds=300)
+    found = transcription.segments(path, decode, max_seconds=300)
 
     assert len(calls) == 1
     windows, language = calls[0]
     assert windows >= 3 and language == "fa"
-    assert text.count("بخش") == windows
+    assert len(found) == windows
+    # Window-local times become file times, in order.
+    starts = [segment.start for segment in found]
+    assert starts == sorted(starts) and starts[0] == 0.5 and found[-1].end <= 70.0
 
 
 def test_a_file_over_the_limit_is_refused_without_decoding(tmp_path):
@@ -56,10 +59,25 @@ def test_a_file_over_the_limit_is_refused_without_decoding(tmp_path):
         raise AssertionError("an overlong file must not reach the GPU")
 
     with pytest.raises(transcription.TooLong):
-        transcription.transcribe(path, decode, max_seconds=60)
+        transcription.segments(path, decode, max_seconds=60)
 
 
 def test_the_gpu_request_grows_with_the_audio():
     minute = [np.zeros(60 * RATE, dtype=np.float32)]
     assert transcription.gpu_seconds(minute) == 19
     assert transcription.gpu_seconds(minute * 5) == 39
+
+
+@pytest.mark.parametrize("left", [20, 39, 60, 299])
+def test_the_recording_offered_from_what_is_left_fits_in_it(left):
+    seconds = transcription.audio_seconds_within(left)
+    assert seconds > 0
+    # One GPU second stays spare for overlapping windows and rounding.
+    assert transcription.gpu_seconds([np.zeros(seconds * RATE)]) <= left - 1
+
+
+def test_what_is_left_is_turned_into_seconds_of_audio():
+    assert transcription.audio_seconds_within(39) == 287
+    # Not even the model load fits.
+    assert transcription.audio_seconds_within(16) == 0
+    assert transcription.audio_seconds_within(9) == 0

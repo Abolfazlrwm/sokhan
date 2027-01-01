@@ -1,9 +1,12 @@
 import io
 import json
+import runpy
+import sys
 
 import pytest
 from docx import Document
 from docx.oxml.ns import qn
+from sokhan.core import formats
 from sokhan.core.formats import (
     format_srt_timestamp,
     is_right_to_left,
@@ -29,6 +32,16 @@ def test_srt_blocks_are_numbered_and_ordered():
 
     assert srt.startswith("1\n00:00:00,000 --> 00:00:01,500\nسلام")
     assert "2\n00:00:02,000 --> 00:00:04,000\nخداحافظ" in srt
+
+
+def test_subtitles_do_not_need_python_docx(monkeypatch):
+    """The bot Space bundles this module for SRT without installing python-docx."""
+    for name in ("docx", "docx.oxml", "docx.oxml.ns", "docx.shared"):
+        monkeypatch.setitem(sys.modules, name, None)
+
+    fresh = runpy.run_path(formats.__file__)
+
+    assert fresh["to_srt"]([Segment(start=0, end=1, text="سلام")]).startswith("1\n")
 
 
 def test_srt_marks_speaker_when_present():
