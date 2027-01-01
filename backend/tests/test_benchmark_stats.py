@@ -79,3 +79,22 @@ def test_cli_prints_intervals(capsys):
     path = os.path.join(BENCHMARKS_DIR, "results", "results.json")
     assert stats.main([path]) == 0
     assert "95% CI" in capsys.readouterr().out
+
+
+def test_cli_reproduces_the_browser_figures(capsys):
+    """benchmarks/README.md quotes these from the browser session of 2027-01-01."""
+    results = os.path.join(BENCHMARKS_DIR, "results")
+    session = os.path.join(results, "browser-37-2027-01-01.json")
+    overlap = os.path.join(results, "overlap", "aliyzd95-common_voice_26_0_fa.json")
+
+    assert stats.main([session]) == 0
+    assert "WER  12.8%  95% CI [7.4, 18.9]  (37 clips)" in capsys.readouterr().out
+
+    held_out = ["--overlap", overlap, "--trained-on", "train", "validation"]
+    persian, tinyasr = "armantee/whisper-base-persian-onnx", "tinyasr-fa"
+    compare = ["--compare", session, "--model-a", persian, "--model-b", tinyasr]
+    assert stats.main([session, *held_out, *compare]) == 0
+    printed = capsys.readouterr().out
+    assert "held-out subset: 14 of 37 clips" in printed
+    assert "WER  22.8%  95% CI [12.0, 34.8]  (14 clips)" in printed
+    assert "-5.0 points, 95% CI [-13.0, +2.1] -> inconclusive" in printed

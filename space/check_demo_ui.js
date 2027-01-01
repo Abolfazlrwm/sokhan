@@ -55,9 +55,9 @@ const staticChecks = [
   [/id="sample-run"/, "sample run button id"],
   [/demo\.js\?v=\d+/, "demo.js cache-busted"],
   [/<option value="Xenova\/whisper-small"/, "multilingual small remains available"],
-  [/<option value="armantee\/whisper-base-persian-onnx" selected/, "Persian-tuned CPU default"],
+  [/<option value="tinyasr-fa" selected/, "TinyASR is the default"],
   [/<option value="onnx-community\/whisper-large-v3-turbo"/, "turbo option present"],
-  [/<option value="tinyasr-fa"/, "TinyASR option present"],
+  [/<option value="armantee\/whisper-base-persian-onnx"/, "Persian-tuned base remains available"],
 ];
 for (const [re, label] of staticChecks) {
   if (!re.test(indexHtml)) {
@@ -137,13 +137,14 @@ assert.strictEqual(lines[1], "00:00:00,000 --> 00:00:02,500", "timecodes");
 assert.ok(lines[2].includes("معلومه"), "polished text included");
 assert.ok(srt.trimEnd().includes("2\\n00:00:02,500 --> 00:00:04,000"), "second block");
 
-// The displayed preview must match the checked-in live CPU run for both models.
+// The displayed preview must match the checked-in CPU run for all three models.
 assert.equal(worker, null, "browsing recorded examples does not start a worker");
 for (const [i, sample] of SAMPLES.entries()) {
   sampleSel.value = String(i);
   sampleSel._handlers.change();
   assert.equal($("preview-ref").textContent, sample.ref);
-  for (const [model, field] of [["Xenova/whisper-small", "preview-small"],
+  for (const [model, field] of [["tinyasr-fa", "preview-tinyasr"],
+                                ["Xenova/whisper-small", "preview-small"],
                                 ["armantee/whisper-base-persian-onnx", "preview-fa"]]) {
     const run = SAVED_BENCHMARK.results.find(item => item.model === model && item.device === "wasm");
     const clip = run.per_clip.find(row => row.audio === "clips/" + sample.id + ".wav");
@@ -171,6 +172,8 @@ assert.throws(() => serializeCaptions(cues, "other"), RangeError);
 
 // ---- 4. model auto-pick (incl. fine-tuned injection) ----
 const FINETUNED = "Abol0pati/whisper-small-fa-sokhan-web";
+const TINYASR = "tinyasr-fa";
+const TURBO = "onnx-community/whisper-large-v3-turbo";
 function hubReply(body) {
   return { ok: true, json: async () => body };
 }
@@ -184,9 +187,10 @@ async function pick(storedPick, hasGpu, hubHasFinetuned) {
   // The module captured modelSel/modelHint at load time, so mutate THOSE
   // elements instead of replacing them.
   const el = globalThis.__els["model"];
-  el.value = "armantee/whisper-base-persian-onnx";
+  el.value = TINYASR;
   el.options = [
-    { value: "onnx-community/whisper-large-v3-turbo" },
+    { value: TINYASR },
+    { value: TURBO },
     { value: "armantee/whisper-base-persian-onnx" },
     { value: "Xenova/whisper-small" },
     { value: "Xenova/whisper-base" },
@@ -196,50 +200,46 @@ async function pick(storedPick, hasGpu, hubHasFinetuned) {
   return { value: el.value, hint: globalThis.__els["model-hint"].textContent, el };
 }
 
-// No Hub repo, no WebGPU -> the measured Persian CPU model
+// No Hub repo, no WebGPU -> TinyASR, the server's default engine
 let r = await pick(null, false, false);
-assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "CPU -> Persian-tuned base");
-assert.strictEqual(r.el.options.length, 4, "no option injected when probe fails");
+assert.strictEqual(r.value, TINYASR, "CPU -> TinyASR");
+assert.strictEqual(r.el.options.length, 5, "no option injected when probe fails");
 
-// Hub repo present, no WebGPU -> optional model is added but no silent switch
+// Hub repo present -> optional model is added but no silent switch
 r = await pick(null, false, true);
-assert.strictEqual(r.el.options.length, 5, "fine-tuned option injected");
-assert.strictEqual(r.el.options[1].value, "Abol0pati/whisper-small-fa-sokhan-web",
-  "injected at the second slot (after turbo)");
-assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "optional model does not change CPU default");
+assert.strictEqual(r.el.options.length, 6, "fine-tuned option injected");
+assert.strictEqual(r.el.options[1].value, FINETUNED, "injected at the second slot (after the default)");
+assert.strictEqual(r.value, TINYASR, "optional model does not change the default");
 
-// Hub repo present, WebGPU -> turbo still wins (31.6% WER on 37 clips)
+// WebGPU no longer switches to turbo: on the same fixture TinyASR scored far lower
 r = await pick(null, true, true);
-assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
-  "gpu + published fine-tune -> turbo default");
-assert.ok(r.hint.includes("WebGPU"), "hint explains the auto-pick");
-
-// no Hub repo, WebGPU -> turbo, no injected option
+assert.strictEqual(r.value, TINYASR, "gpu + published fine-tune -> TinyASR");
 r = await pick(null, true, false);
-assert.strictEqual(r.value, "onnx-community/whisper-large-v3-turbo",
-  "gpu + no fine-tune -> turbo default");
-assert.strictEqual(r.el.options.length, 4, "nothing injected when probe fails");
+assert.strictEqual(r.value, TINYASR, "gpu -> TinyASR");
+assert.strictEqual(r.el.options.length, 5, "nothing injected when probe fails");
+assert.ok(r.hint.includes("TinyASR"), "hint names the default");
 
-// stored non-turbo pick restores anywhere
+// stored picks restore where the browser can run them
 r = await pick("Xenova/whisper-base", false, false);
 assert.strictEqual(r.value, "Xenova/whisper-base", "stored pick restores");
 assert.ok(r.hint.length > 0, "restore hint shown");
+r = await pick(TURBO, true, false);
+assert.strictEqual(r.value, TURBO, "stored turbo pick restores with WebGPU");
 
 // stored fine-tuned pick restores once the option exists
 r = await pick("Abol0pati/whisper-small-fa-sokhan-web", false, true);
 assert.strictEqual(r.value, "Abol0pati/whisper-small-fa-sokhan-web",
   "stored fine-tuned pick restores");
 
-// stale turbo pick on a WebGPU-less browser falls back to the CPU default
-r = await pick("onnx-community/whisper-large-v3-turbo", false, false);
-assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx",
-  "stale turbo pick falls back to Persian CPU model");
+// stale turbo pick on a WebGPU-less browser falls back to the default
+r = await pick(TURBO, false, false);
+assert.strictEqual(r.value, TINYASR, "stale turbo pick falls back to TinyASR");
 assert.ok(r.hint.includes("WebGPU"), "fallback hint explains itself");
 
 // probe failure must never throw or leak options
 globalThis.__fetchReply = { ok: false };
 r = await pick(null, false, false);
-assert.strictEqual(r.value, "armantee/whisper-base-persian-onnx", "probe failure keeps CPU default");
+assert.strictEqual(r.value, TINYASR, "probe failure keeps the default");
 
 // the probe asks the Hub's model index (always 200), never /resolve/ on a
 // repo that may not exist (401 -> a red console error for every visitor)
@@ -384,7 +384,7 @@ function makeEl(value) {
 const harness = `
 import { srtTime } from "./captions.mjs";
 const SAVED_BENCHMARK = ${fs.readFileSync(
-  path.join(__dirname, "..", "benchmarks", "results", "browser-live-37.json"), "utf8"
+  path.join(__dirname, "..", "benchmarks", "results", "browser-37-2027-01-01.json"), "utf8"
 )};
 // the space files are read here, in the CommonJS host, and injected as
 // string literals — the assembled temp module must stay dependency-free

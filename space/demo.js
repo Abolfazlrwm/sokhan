@@ -34,20 +34,18 @@ const SAMPLES = [
   },
 ];
 
-// Auto-selected on WebGPU browsers: on the server's 37-clip fixture it scored
-// 31.6% WER against 65.0% for small (benchmarks/HISTORY.md); it has not been
-// measured against the Persian base in the browser. The Persian-tuned base is
-// the CPU default. The user's manual pick is remembered, but only restored
-// when the browser can still run it.
+// WebGPU only, offered for comparison: on the server's 37-clip fixture it
+// scored 31.6% WER (benchmarks/HISTORY.md).
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
-// TinyASR's Persian pack, the server's default engine, in its WebAssembly
-// build (tinyasr-worker.js). Not a Hub repository id: no transformers.js
-// pipeline loads it.
+// The default on every device: TinyASR's Persian pack, the server's default
+// engine, in its WebAssembly build (tinyasr-worker.js). Not a Hub repository
+// id: no transformers.js pipeline loads it. The user's manual pick is
+// remembered, but only restored when the browser can still run it.
 const TINYASR_MODEL = "tinyasr-fa";
 // The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
 // is NOT listed statically: the option is injected only when the Hub actually
 // serves the repo, so an unpublished export can never break the picker. Once
-// available it is offered alongside the measured Persian CPU default.
+// available it is offered next to the default.
 const FINETUNED_MODEL = "Abol0pati/whisper-small-fa-sokhan-web";
 // Ask the Hub's model index, not the repo itself: a missing repo answers
 // /resolve/... with 401, which every visitor's console shows as a red error,
@@ -84,18 +82,22 @@ const dlSrtBtn = $("dl-srt");
 const dlVttBtn = $("dl-vtt");
 const stageEls = [...document.querySelectorAll("#stages span")];
 
-// Subset of benchmarks/results/browser-live-37.json. Never treat a recorded
-// hypothesis as a transcription, a fresh measurement or an exportable result.
+// Subset of benchmarks/results/browser-37-2027-01-01.json. Never treat a
+// recorded hypothesis as a transcription, a fresh measurement or an
+// exportable result.
 const SAVED_EXAMPLES = {
   "cv_fa_00001501_39aee6016733": {
+    "tinyasr-fa": "مردم حسابی قاطی کردی.",
     "Xenova/whisper-small": "محضوم هصابی قاتی کرده.",
     "armantee/whisper-base-persian-onnx": "معلومه حسابی قاطی کردی."
   },
   "cv_fa_00007121_a8da49db59cb": {
+    "tinyasr-fa": "بسیار خوب، این عالیه.",
     "Xenova/whisper-small": "و سیار خوبین آلیر.",
     "armantee/whisper-base-persian-onnx": "بسیار خوب این عالیه."
   },
   "cv_fa_00013597_38f0a9579a81": {
+    "tinyasr-fa": "شما نگران زن و بچه این نباش.",
     "Xenova/whisper-small": "شوانه گرانه زنوه وچه این نا باشه.",
     "armantee/whisper-base-persian-onnx": "شما نگران زن و بچه این نباش."
   }
@@ -109,6 +111,7 @@ function renderExample() {
   const sample = selectedSample();
   const rows = SAVED_EXAMPLES[sample.id];
   $("preview-ref").textContent = sample.ref;
+  $("preview-tinyasr").textContent = rows[TINYASR_MODEL];
   $("preview-fa").textContent = rows["armantee/whisper-base-persian-onnx"];
   $("preview-small").textContent = rows["Xenova/whisper-small"];
 }
@@ -395,7 +398,7 @@ async function ensureFinetunedOption() {
   opt.value = FINETUNED_MODEL;
   opt.textContent =
     "فاین‌تیون‌شدهٔ سخن (small-fa) — آموزش‌دیده روی فارسی، دانلود ~۲۵۰ مگابایت";
-  // second slot: after the WebGPU-only turbo, before the plain models
+  // second slot: after the default, before the others
   modelSel.insertBefore(opt, modelSel.options[1] || null);
   return true;
 }
@@ -412,7 +415,7 @@ async function applyDefaultModel() {
     // A browser can disallow storage for embedded Spaces. The picker still works.
   }
   const valid = [...modelSel.options].some((o) => o.value === stored);
-  const gpu = await gpuAvailable();
+  const gpu = stored === TURBO_MODEL && (await gpuAvailable());
   if (revision !== modelChoiceRevision || busy || modelSel.disabled) return;
   if (stored && valid && (stored !== TURBO_MODEL || gpu)) {
     modelSel.value = stored;
@@ -424,17 +427,12 @@ async function applyDefaultModel() {
           : "انتخاب قبلی شما بازیابی شد.";
     return;
   }
-  if (gpu) {
-    modelSel.value = TURBO_MODEL;
-    modelHint.textContent = hasFinetuned
-      ? "WebGPU شناسایی شد و large-v3-turbo انتخاب شد؛ نسخهٔ ریزتنظیم‌شدهٔ سخن و بقیهٔ مدل‌ها در فهرست هستند."
-      : "WebGPU شناسایی شد و large-v3-turbo انتخاب شد؛ مدل‌های سبک‌تر در فهرست هستند.";
-  } else {
-    modelSel.value = "armantee/whisper-base-persian-onnx";
-    modelHint.textContent = stored === TURBO_MODEL
-      ? "large-v3-turbo به WebGPU نیاز دارد؛ مدل «گفتار فارسی» روی CPU انتخاب شد."
-      : "مدل «گفتار فارسی» روی CPU اجرا می‌شود؛ مدل‌های دیگر هم برای مقایسه در فهرست‌اند.";
-  }
+  modelSel.value = TINYASR_MODEL;
+  modelHint.textContent = stored === TURBO_MODEL
+    ? "large-v3-turbo به WebGPU نیاز دارد؛ TinyASR انتخاب شد."
+    : hasFinetuned
+      ? "TinyASR، موتور پیش‌فرض سرور، روی CPU اجرا می‌شود؛ نسخهٔ ریزتنظیم‌شدهٔ سخن و مدل‌های دیگر برای مقایسه در فهرست‌اند."
+      : "TinyASR، موتور پیش‌فرض سرور، روی CPU اجرا می‌شود؛ مدل‌های دیگر برای مقایسه در فهرست‌اند.";
 }
 
 modelSel.addEventListener("change", () => {

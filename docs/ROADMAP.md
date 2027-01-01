@@ -47,12 +47,12 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 
 ## Product
 
-- [ ] **The bot and the browser demo on TinyASR.** The default engine
-  decodes a minute of audio in 2.66 seconds on a 4-vCPU runner, so the
-  bot's Space could run on CPU, without ZeroGPU's daily quota. TinyASR also
-  builds to WebAssembly, which could replace the browser demo's Whisper
-  base export. Each is measured before it ships: the Bot Space check for
-  the bot, the browser benchmark for the demo.
+- [ ] **The bot on TinyASR.** The bot's Space runs the Whisper engine on
+  ZeroGPU: Hugging Face hosts CPU Spaces only on paid plans, and decoding
+  on the CPU of a ZeroGPU Space is the workaround ADR 0010 rejects.
+  TinyASR's measured peak of 308.3 MB fits under the 512 MB of the free
+  instances ADR 0010 found too small for Whisper; which host, and whether
+  it needs a card, is open.
 - [ ] **The Telegram bot on a server.** The compose profile `telegram` runs
   the full bot, with accounts and plans. Until there is a server, a reduced
   bot runs on the ZeroGPU Space `Abol0pati/sokhan-bot`: files of up to five

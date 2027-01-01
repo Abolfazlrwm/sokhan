@@ -350,34 +350,57 @@ of the workflow on #189
 
 ## Browser demo accuracy
 
-Measured on 2026-12-08 by the
-[Browser ASR benchmark](../.github/workflows/browser-asr.yml) workflow
-against the live Space.
+Measured on 2027-01-01 by the
+[Browser ASR benchmark](../.github/workflows/browser-asr.yml) workflow on
+#190, against the checkout served the way it is published
+([run 53084205390](https://github.com/Abolfazlrwm/sokhan/actions/runs/53084205390)).
+The three models ran one after the other in headless Chromium 161 on
+CPU/WASM, with the same 37 short recordings (169.39 seconds, 265 reference
+words) and the browser scoring rules; the runner captured the displayed
+transcript after each real worker reply. Decoding time leaves out
+downloading and loading the model.
 
-Both models ran on the public demo in headless Chromium 159 on CPU/WASM,
-with the same 37 short recordings, 265 reference words and browser scoring rules.
-The runner captured the displayed transcript after each real worker reply.
+| Browser model | Word edits | Corpus WER (95% bootstrap CI) | Clips with no word edits | Decoding time, 37 clips |
+| --- | ---: | ---: | ---: | ---: |
+| TinyASR `fa` (default) | 34 | 12.83% (7.41–18.85) | 21/37 | 20.54 s |
+| Persian-tuned Whisper base | 52 | 19.62% (13.67–25.68) | 13/37 | 112.19 s |
+| Multilingual small | 197 | 74.34% (66.29–83.20) | 0/37 | 416.05 s |
 
-| Browser checkpoint | Word edits | Corpus WER (95% bootstrap CI) | Clips with no word edits |
-| --- | ---: | ---: | ---: |
-| Multilingual small | 197 | 74.3% (66.3–83.2) | 0/37 |
-| Persian-tuned base (CPU default) | 52 | 19.6% (13.8–25.9) | 13/37 |
+Paired on the same clips, TinyASR scored 6.79 points below the Persian base
+(95% interval -12.15 to -1.84), with fewer edits on 13 clips and more on 4.
+No model returned an empty transcript. Neither TinyASR's nor the Persian
+checkpoint's training data is fully published, so the
+[overlap check](#the-37-clip-fixture-and-the-weekly-gate) cannot rule out
+that they saw fixture sentences. On the 14 clips held out from the public
+Common Voice training splits, TinyASR scored **22.77%** (12.04–34.78), the
+Persian base **27.72%** (17.31–39.73) and multilingual small 81.19%
+(66.02–101.12); the paired difference between the first two, -4.95 points
+(-13.04 to 2.08), is not settled by 14 clips. On the other 23 clips: 6.71%
+against 14.63%. Quote the held-out figures.
 
-The Persian default made fewer edits on 36 clips and more on one.
-Neither model returned an empty transcript. These are normalized **word**
-errors, not punctuation scores or a measure of accuracy on noisy meetings.
-The Persian checkpoint's training data is not published, so the
-[overlap check](#the-37-clip-fixture-and-the-weekly-gate) cannot rule out that it
-saw fixture sentences. On the 14 clips held out from the public Common
-Voice training splits it scores **27.7%** (95% CI 17.3–39.7) against 81.2%
-(66.0–101.1) for multilingual small, a paired −53.5 points (−71.0 to
-−35.6); on the other 23 clips, 14.6% against 70.1%. Quote the held-out
-figure. The server table uses a different decoder and its own text
-normalization; this is not a head-to-head comparison with it.
+The WebAssembly build's transcripts had the same letters as the server
+library's fixture run ([results/results.json](results/results.json)) on 34
+of the 37 clips; the three others differ in one word each. The page
+resamples every recording through the Web Audio API, so the two did not
+necessarily decode the same samples. These are normalized **word** errors,
+not punctuation scores or a measure of accuracy on noisy meetings, and the
+server tables use their own text normalization.
 
-[All references and both model outputs](results/browser-live-37.json) ·
-[Listen and compare each clip](https://abolfazlrwm.github.io/sokhan/listen/) ·
-[GitHub Actions run](https://github.com/Abolfazlrwm/sokhan/actions/runs/48157323078).
+In the live run of 2026-12-08 (Chromium 159,
+[run 48157323078](https://github.com/Abolfazlrwm/sokhan/actions/runs/48157323078))
+the Persian base also made 52 edits in total and small 197; that run is in
+[results/browser-live-37.json](results/browser-live-37.json) and feeds the
+listening page.
+
+    python benchmarks/stats.py benchmarks/results/browser-37-2027-01-01.json
+    python benchmarks/stats.py benchmarks/results/browser-37-2027-01-01.json \
+        --overlap benchmarks/results/overlap/aliyzd95-common_voice_26_0_fa.json \
+        --trained-on train validation \
+        --compare benchmarks/results/browser-37-2027-01-01.json \
+        --model-a armantee/whisper-base-persian-onnx --model-b tinyasr-fa
+
+[All references and the three model outputs](results/browser-37-2027-01-01.json) ·
+[Listen and compare each clip (2026-12-08 run)](https://abolfazlrwm.github.io/sokhan/listen/).
 
 For an offline presentation, run `python benchmarks/listening_report.py benchmarks/listen.html`
 from the checkout and open the generated page. It uses the WAVs under `benchmarks/data/`;
