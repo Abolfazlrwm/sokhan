@@ -66,13 +66,13 @@ def paragraphs(lines: Sequence[Line]) -> str:
     return "\n\n".join(paragraphs)
 
 
+def timestamp(line: Line) -> str:
+    minutes, seconds = divmod(int(line.start), 60)
+    return fa_digits(f"{minutes:02d}:{seconds:02d}")
+
+
 def timed(lines: Sequence[Line]) -> str:
-    rows = []
-    for line in lines:
-        minutes, seconds = divmod(int(line.start), 60)
-        stamp = fa_digits(f"{minutes:02d}:{seconds:02d}")
-        rows.append(f"[{stamp}] {line.text}")
-    return "\n".join(rows)
+    return "\n".join(f"[{timestamp(line)}] {line.text}" for line in lines)
 
 
 def review(lines: Sequence[Line]) -> str:

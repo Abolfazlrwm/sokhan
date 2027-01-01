@@ -574,7 +574,7 @@ def _callback(button, chat=42, user=42):
 def test_downloads_use_only_the_saved_segments_and_acknowledge_the_callback():
     bot = _bot(transcribe=_said("سلام", "دنیا"))
     bot._answer(_job())
-    buttons, _, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    buttons, _, _, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
     assert [b["text"] for b in buttons] == ["TXT", "SRT", "WebVTT"]
     for button, suffix, start in zip(
         buttons, ("txt", "srt", "vtt"), ("سلام\nدنیا", "1\n00:00:00,000", "WEBVTT\n"), strict=True
@@ -661,7 +661,7 @@ def test_views_reuse_the_same_decode_and_expire_together():
     bot._answer(_job())
     first = bot.api.sent[-1]
     assert first["text"] == "ساعت ۱۲: ۳۰. می‌روم."
-    _, views, review, forget = first["reply_markup"]["inline_keyboard"]
+    _, views, review, _, forget = first["reply_markup"]["inline_keyboard"]
     assert review[0]["text"] == "بازشنوی ۱ بخش"
     for button, expected in zip(
         views + review,
@@ -709,3 +709,110 @@ def test_paragraphs_and_long_views_preserve_every_word():
     bot.exports.send_next(bot.api)
     assert all(len(call["text"]) <= 4096 for call in bot.api.sent)
     assert sum(call["text"].count("واژه") for call in bot.api.sent) == 1200
+
+
+def test_cancel_frees_the_slot_and_old_buttons_do_not_cancel_a_new_request():
+    bot = _bot(queue_size=3)
+    bot.handle(_message(chat_id=1, voice=VOICE))
+    queued = bot.handle(_message(chat_id=2, voice=VOICE))
+    place, cancel = queued["reply_markup"]["inline_keyboard"][0]
+    third = bot.handle(_message(chat_id=3, voice=VOICE))
+    status = third["reply_markup"]["inline_keyboard"][0][0]
+    assert "۲" in bot.handle(_callback(status, 3, 3))["text"]
+    assert bot.handle(_callback(cancel, 2, 4))["text"] == telegram_bot.NOT_OWNER
+    assert "۱" in bot.handle(_callback(place, 2, 2))["text"]
+    assert "لغو شد" in bot.handle(_callback(cancel, 2, 2))["text"]
+    assert "۱" in bot.handle(_callback(status, 3, 3))["text"]
+    bot.handle(_message(chat_id=2, voice=VOICE))
+    assert "دیگر در صف نیست" in bot.handle(_callback(cancel, 2, 2))["text"]
+    assert [job.chat_id for job in bot._queue] == [1, 3, 2]
+
+
+def test_group_cancellation_is_bound_to_the_requester_and_stops_at_pair_claim():
+    bot = telegram_bot.Bot(_Api(), _said("سلام"), 300, pair=lambda a, b: None)
+    bot.handle(_message(chat_id=1, voice=VOICE))
+    group = _message(
+        chat_type="group",
+        chat_id=-5,
+        text="/text",
+        reply_to_message={"message_id": 3, "voice": VOICE},
+    )
+    group["message"]["from"] = {"id": 42}
+    cancel = bot.handle(group)["reply_markup"]["inline_keyboard"][0][1]
+    assert bot.handle(_callback(cancel, -5, 45))["text"] == telegram_bot.NOT_OWNER
+    assert len(bot._take()) == 2
+    assert "شروع شده" in bot.handle(_callback(cancel, -5, 42))["text"]
+    assert -5 in bot._pending
+
+
+def _press(bot, button):
+    bot.handle(_callback(button))
+    bot.exports.send_next(bot.api)
+    return bot.api.sent[-1]
+
+
+def _correct(bot, text, prompt=99, user=42):
+    update = _message(text=text, reply_to_message={"message_id": prompt})
+    update["message"]["from"] = {"id": user}
+    return bot.handle(update)
+
+
+def test_private_corrections_update_exports_without_changing_raw_text_or_timing():
+    lines = [Line(0, 1, "اول", "اول"), Line(2, 4, "غلط", "خام", 0.3, True)]
+    bot = _bot(transcribe=lambda path: lines)
+    bot._answer(_job())
+    formats, views, review, editor, forget = bot.api.sent[-1]["reply_markup"]["inline_keyboard"]
+    menu = _press(bot, editor[0])["reply_markup"]["inline_keyboard"]
+    assert "۰۰:۰۲" in menu[1][0]["text"]
+    prompt = _press(bot, menu[1][0])
+    assert prompt["reply_markup"]["force_reply"] and "غلط" in prompt["text"]
+    assert _correct(bot, "اشتباه", user=88)["text"] == telegram_bot.NOT_OWNER
+    assert "آخرین پیام" in _correct(bot, "اشتباه", prompt=10)["text"]
+    assert "۱۰۰۰" in _correct(bot, "ت" * 1001)["text"]
+    assert "۱۰۰۰" in _correct(bot, "  ")["text"]
+    item = next(iter(bot.exports._items.values()))
+    expires = item.expires
+    response = _correct(bot, "  متن\nدرست  ")
+    undo = response["reply_markup"]["inline_keyboard"][0][0]
+    assert item.expires == expires and item.segments[1].confidence is None
+    assert "آخرین پیام" in _correct(bot, "تکرار")["text"]
+    assert "پیشنهاد نشده" in bot.handle(_callback(review[0]))["text"]
+    assert "اول خام" in _press(bot, views[0])["text"]
+    for button in formats:
+        name, data = _press(bot, button)["document"]
+        result = data.decode()
+        assert "متن درست" in result and "غلط" not in result and "اول" in result
+        if name != "sokhan.txt":
+            assert "00:00:02" in result and "00:00:04" in result
+    assert "برگردانده شد" in bot.handle(_callback(undo))["text"]
+    assert item.segments == tuple(lines)
+    assert "غلط" in _press(bot, review[0])["text"]
+    bot.handle(_callback(forget[0]))
+    assert bot.handle(_callback(undo))["text"] == telegram_bot.EXPIRED
+
+
+def test_edit_pages_and_stale_undo_cannot_overwrite_a_newer_change():
+    bot = _bot(transcribe=_said(*(str(i) for i in range(7))))
+    bot._answer(_job())
+    editor = bot.api.sent[-1]["reply_markup"]["inline_keyboard"][-2][0]
+    menu = _press(bot, editor)["reply_markup"]["inline_keyboard"]
+    last = _press(bot, menu[-1][0])["reply_markup"]["inline_keyboard"]
+    assert last[-1][0]["text"] == "قبلی"
+    _press(bot, last[0][0])
+    undo = _correct(bot, "هفت")["reply_markup"]["inline_keyboard"][0][0]
+    _press(bot, menu[0][0])
+    _correct(bot, "یک")
+    assert "دیگر قابل" in bot.handle(_callback(undo))["text"]
+    item = next(iter(bot.exports._items.values()))
+    assert item.segments[0].text == "یک" and item.segments[-1].text == "هفت"
+
+
+def test_group_export_has_no_edit_action_even_with_a_private_button_prefix():
+    bot = _bot()
+    job = telegram_bot.Job(-8, 9, telegram_bot.Media("v", 3, None), 42)
+    keyboard = bot.exports.keyboard(job, _said("سلام")(None))["inline_keyboard"]
+    key = keyboard[0][0]["callback_data"].split(":")[1]
+    for action in ("page0", "line0", "undo1"):
+        button = {"callback_data": f"{action}:{key}"}
+        assert bot.handle(_callback(button, -8, 42))["text"] == telegram_bot.EXPIRED
+    assert bot.exports._outbox.empty()

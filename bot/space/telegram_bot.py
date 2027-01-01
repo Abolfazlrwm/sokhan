@@ -18,7 +18,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +45,7 @@ PAIR_SECONDS = 60
 DEMO_URL = "https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo"
 EXPORT_TTL = 600
 MAX_EXPORTS = 64
+PAGE_SIZE = 6
 # Telegram sends an update again when the Space answered it late; the ids of
 # the last ones handled are kept so that a file is not transcribed twice.
 SEEN_UPDATES = 500
@@ -57,6 +58,8 @@ WELCOME = (
     "در گروه، در پاسخ به پیام صوتی /text بفرست. متن و فایل برای همهٔ اعضا قابل مشاهده‌اند.\n\n"
     "زیر متن، نسخهٔ خام، مطالعه یا زمان‌دار را انتخاب کن یا TXT، SRT و WebVTT بگیر. "
     "اگر بخشی نیاز به بررسی داشته باشد، دکمهٔ بازشنوی زمانش را نشان می‌دهد.\n\n"
+    "در گفت‌وگوی خصوصی، «ویرایش بخش» را بزن و متن درست را در پاسخ به پیام ربات بفرست. "
+    "تا وقتی فایل در صف است، می‌توانی نوبتت را ببینی یا آن را لغو کنی.\n\n"
     "متن خام و مرتب‌شده با زمان‌بندی تا ۱۰ دقیقه "
     "در حافظهٔ ربات می‌ماند؛ می‌توانی زودتر هم پاکش کنی.\n\n"
     "این ربات مدل Whisper فارسی سخن را روی سهمیهٔ رایگان "
@@ -204,6 +207,7 @@ class Job:
     message_id: int  # the message that holds the audio; every answer replies to it
     media: Media
     requester: int | None = None
+    ticket: str = field(default_factory=lambda: secrets.token_urlsafe(12), compare=False)
 
     @property
     def short(self) -> bool:
@@ -338,6 +342,14 @@ class Export:
     expires: float
     timer: threading.Timer
     pending: bool = False
+    prompt: tuple[int, int] | None = None
+    undo: tuple[int, Line] | None = None
+    revision: int = 0
+
+    def replace_line(self, index: int, line: Line) -> None:
+        self.segments = (*self.segments[:index], line, *self.segments[index + 1 :])
+        self.prompt = None
+        self.revision += 1
 
 
 class Exports:
@@ -385,6 +397,8 @@ class Exports:
             views.append(
                 [{"text": f"بازشنوی {fa_digits(count)} بخش", "callback_data": f"review:{key}"}]
             )
+        if job.chat_id > 0:
+            views.append([{"text": "ویرایش بخش", "callback_data": f"page0:{key}"}])
         return {
             "inline_keyboard": [
                 [
@@ -410,16 +424,114 @@ class Exports:
                 return REMOVED
             if action == "review" and not any(line.review for line in item.segments):
                 return "بخشی برای بازشنوی پیشنهاد نشده است."
-            if action not in FORMATS and action not in VIEWS:
-                return EXPIRED
             if item.pending:
                 return "ارسال قبلی هنوز تمام نشده است."
+            if action not in FORMATS and action not in VIEWS:
+                match = re.fullmatch(r"(page|line|undo)([0-9]{1,6})", action)
+                if chat <= 0 or not match:
+                    return EXPIRED
+                number = int(match[2])
+                if match[1] == "undo":
+                    if not item.undo or number != item.revision:
+                        return "این ویرایش دیگر قابل بازگردانی نیست."
+                    item.replace_line(*item.undo)
+                    item.undo = None
+                    return "آخرین ویرایش برگردانده شد. فایل را دوباره بگیر."
+                if number >= len(item.segments):
+                    return EXPIRED
             try:
                 self._outbox.put_nowait((key, action))
             except queue.Full:
                 return "صف ارسال پر است؛ کمی بعد دوباره بزن."
             item.pending = True
             return "نتیجه را به همین گفت‌وگو می‌فرستم."
+
+    def correction(self, message: dict) -> dict | None:
+        chat = message["chat"]["id"]
+        target = message["reply_to_message"]["message_id"]
+        with self._lock:
+            for key, item in self._items.items():
+                if item.chat != chat or not item.prompt or item.prompt[0] != target:
+                    continue
+                if item.requester != message.get("from", {}).get("id"):
+                    return reply(chat, NOT_OWNER)
+                if item.expires <= time.monotonic():
+                    return reply(chat, EXPIRED)
+                if item.pending:
+                    return reply(chat, "پس از پایان ارسال، دوباره به همان پیام پاسخ بده.")
+                text = " ".join(message["text"].split())
+                if not text or len(text) > 1000:
+                    return reply(
+                        chat, "متن خالی یا بلند است. در پاسخ به همان پیام تا ۱۰۰۰ نویسه بفرست."
+                    )
+                index = item.prompt[1]
+                old = item.segments[index]
+                if text == old.text:
+                    return reply(chat, "متن تغییری نکرد. برای اصلاح، به همان پیام پاسخ بده.")
+                item.undo = (index, old)
+                item.replace_line(index, replace(old, text=text, review=False, confidence=None))
+                response = reply(
+                    chat,
+                    f"بخش {fa_digits(index + 1)} اصلاح شد. فایل‌ها را دوباره بگیر.\n\n{text}",
+                    item.source,
+                )
+                response["reply_markup"] = {
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": "برگرداندن ویرایش",
+                                "callback_data": f"undo{item.revision}:{key}",
+                            },
+                            {
+                                "text": "ویرایش بخش",
+                                "callback_data": f"page{index // PAGE_SIZE * PAGE_SIZE}:{key}",
+                            },
+                        ],
+                        [
+                            {"text": label, "callback_data": f"{ext}:{key}"}
+                            for ext, (label, _) in FORMATS.items()
+                        ],
+                    ]
+                }
+                return response
+        return None
+
+    def _editor(self, api: BotApi, item: Export, key: str, action: str) -> None:
+        start = int(action[4:])
+        if action.startswith("line"):
+            line = item.segments[start]
+            prompt = reply(
+                item.chat,
+                f"بخش {fa_digits(start + 1)} · متن درست را در پاسخ به همین پیام بفرست.\n\n"
+                f"{line.text[:1600]}",
+                item.source,
+            )
+            prompt["reply_markup"] = {
+                "force_reply": True,
+                "input_field_placeholder": "متن درست این بخش",
+            }
+            sent = api.send(prompt)
+            with self._lock:
+                item.prompt = (sent["message_id"], start)
+            return
+        rows = []
+        for index, line in enumerate(item.segments[start : start + PAGE_SIZE], start):
+            label = f"{fa_digits(index + 1)} · [{reading.timestamp(line)}] {line.text[:36]}"
+            rows.append([{"text": label, "callback_data": f"line{index}:{key}"}])
+        nav = []
+        if start >= PAGE_SIZE:
+            nav.append({"text": "قبلی", "callback_data": f"page{start - PAGE_SIZE}:{key}"})
+        if start + PAGE_SIZE < len(item.segments):
+            nav.append({"text": "بعدی", "callback_data": f"page{start + PAGE_SIZE}:{key}"})
+        if nav:
+            rows.append(nav)
+        menu = reply(
+            item.chat,
+            "بخش را انتخاب کن. فقط نسخهٔ موقت و دریافت‌های بعدی تغییر می‌کنند؛ متن خام ثابت می‌ماند.",
+            item.source,
+        )
+        menu["reply_markup"] = {"inline_keyboard": rows}
+        api.send(menu)
 
     def send_next(self, api: BotApi) -> None:
         key, ext = self._outbox.get()
@@ -428,6 +540,9 @@ class Exports:
             if not item or item.expires <= time.monotonic():
                 return
         try:
+            if ext.startswith(("page", "line")):
+                self._editor(api, item, key, ext)
+                return
             if ext in VIEWS:
                 label, view = VIEWS[ext]
                 for part in split_message(f"{label}\n\n{view(item.segments)}"):
@@ -471,7 +586,7 @@ class Bot:
         self._pair = pair
         self.exports = Exports()
         self._queue: deque[Job] = deque(maxlen=queue_size)
-        self._pending: set[int] = set()
+        self._pending: dict[int, Job] = {}
         self._seen: deque[int] = deque(maxlen=SEEN_UPDATES)
         self._lock = threading.Condition()
 
@@ -487,7 +602,9 @@ class Bot:
             return {
                 "method": "answerCallbackQuery",
                 "callback_query_id": query["id"],
-                "text": self.exports.request(query),
+                "text": self._queue_action(query)
+                if query.get("data", "").startswith(("place:", "cancel:"))
+                else self.exports.request(query),
             }
         message = update.get("message")
         if not message:
@@ -513,6 +630,10 @@ class Bot:
         command = command_of(message.get("text") or "", self.username)
         if command in ("start", "help"):
             return reply(chat_id, WELCOME.format(minutes=fa_digits(self.max_seconds // 60)))
+        if message.get("text") and message.get("reply_to_message") and not command:
+            return self.exports.correction(message) or reply(
+                chat_id, "برای ویرایش، «ویرایش بخش» را بزن و به آخرین پیام همان بخش پاسخ بده."
+            )
         source = message.get("reply_to_message") if command == "text" else message
         media = find_media(source or {})
         if source is None or media is None:
@@ -547,11 +668,41 @@ class Bot:
             if len(self._queue) == self._queue.maxlen:
                 return reply(job.chat_id, BUSY, request_id)
             self._queue.append(job)
-            self._pending.add(job.chat_id)
+            self._pending[job.chat_id] = job
             self._lock.notify()
-        if ahead:
-            return reply(job.chat_id, QUEUED.format(ahead=fa_digits(ahead)), job.message_id)
-        return None
+        if not ahead:
+            return None
+        response = reply(job.chat_id, QUEUED.format(ahead=fa_digits(ahead)), job.message_id)
+        if job.chat_id > 0 or job.requester is not None:
+            response["reply_markup"] = {
+                "inline_keyboard": [
+                    [
+                        {"text": "وضعیت صف", "callback_data": f"place:{job.ticket}"},
+                        {"text": "لغو درخواست", "callback_data": f"cancel:{job.ticket}"},
+                    ]
+                ]
+            }
+        return response
+
+    def _queue_action(self, query: dict) -> str:
+        action, _, ticket = query["data"].partition(":")
+        chat = query.get("message", {}).get("chat", {}).get("id")
+        with self._lock:
+            job = self._pending.get(chat)
+            if not job or job.ticket != ticket:
+                return "این درخواست دیگر در صف نیست."
+            if query["from"]["id"] != (job.requester or chat):
+                return NOT_OWNER
+            # The worker claims both jobs under this lock before downloading either.
+            if job not in self._queue:
+                return "پردازش شروع شده است و دیگر نمی‌توان آن را لغو کرد."
+            if action == "cancel":
+                self._queue.remove(job)
+                del self._pending[chat]
+                return "درخواست لغو شد. فایل را دریافت نکردم."
+            active = len(self._pending) - len(self._queue)
+            ahead = active + self._queue.index(job)
+            return QUEUED.format(ahead=fa_digits(ahead)) if ahead else "نوبت بعدی توست."
 
     def _take(self) -> list[Job]:
         with self._lock:
@@ -570,7 +721,8 @@ class Bot:
                 logger.error("could not answer queued recordings")
             finally:
                 with self._lock:
-                    self._pending.difference_update(job.chat_id for job in jobs)
+                    for job in jobs:
+                        del self._pending[job.chat_id]
                 del jobs
 
     def _answer(self, *jobs: Job) -> None:

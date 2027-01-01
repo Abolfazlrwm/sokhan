@@ -69,6 +69,9 @@ Changed. No database migration.
   expire with the files and leave the first reply and subtitles alone.
   The manual bot benchmark adds [simulated voice notes](benchmarks/README.md#simulated-voice-notes)
   without using Telegram messages or changing the weekly gate.
+- The Telegram bot shows the current queue position and accepts cancellation
+  until the worker claims a recording. In private chats, correct one timed
+  segment or undo the last change before downloading the transcript again.
 - Two short recordings already queued in separate chats can share a
   ZeroGPU allocation. The bot offers TXT, SRT and WebVTT downloads from
   timed text kept in RAM for up to ten minutes. The requester can clear

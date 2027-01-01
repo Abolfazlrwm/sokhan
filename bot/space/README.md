@@ -74,6 +74,19 @@ also gives the requester four ways to read it:
 `/lines` and the segment lists in `/pair` include `raw_text`, `confidence`
 and `review`. `/segments` still returns only start, end and text.
 
+## Queue and corrections
+
+The queue buttons count files ahead, including those being processed, not
+minutes. Only the requester in the original chat can cancel a waiting file.
+Once the worker claims a file or pair, neither can be cancelled.
+
+In a private chat, choose **ویرایش بخش**, pick a timestamp and reply to the
+prompt with up to 1,000 characters. Only the latest prompt per recording
+accepts a change. Future downloads and formatted views use the correction,
+without the model score for that line. Raw text and existing messages stay
+unchanged. Undo restores the last replacement and its previous score.
+Corrections and undo history expire with the original transcript.
+
 ## Privacy
 
 The bot removes its temporary download after decoding. For each nonempty
