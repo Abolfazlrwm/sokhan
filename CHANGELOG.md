@@ -68,7 +68,8 @@ Changed. No database migration.
   and a list of low-confidence segments. Views reuse the original decode,
   expire with the files and leave the first reply and subtitles alone.
   The manual bot benchmark adds [simulated voice notes](benchmarks/README.md#simulated-voice-notes)
-  without using Telegram messages or changing the weekly gate.
+  without using Telegram messages or changing the weekly gate. The
+  `voice-cpu` control runs on Actions without spending the bot's quota.
 - Two short recordings already queued in separate chats can share a
   ZeroGPU allocation. The bot offers TXT, SRT and WebVTT downloads from
   timed text kept in RAM for up to ten minutes. The requester can clear

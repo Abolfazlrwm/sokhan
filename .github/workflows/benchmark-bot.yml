@@ -1,6 +1,6 @@
 name: Bot accuracy
 
-# Manual only: this shares the live bot's ZeroGPU quota.
+# Only the CPU control runs without the live bot's ZeroGPU quota.
 on:
   workflow_dispatch:
     inputs:
@@ -8,13 +8,13 @@ on:
         description: Paired comparison
         type: choice
         default: devices
-        options: [devices, voice]
+        options: [devices, voice, voice-cpu]
 
 permissions:
   contents: read
 
 concurrency:
-  group: bot-space
+  group: ${{ inputs.protocol == 'voice-cpu' && 'bot-voice-cpu' || 'bot-space' }}
   cancel-in-progress: false
 
 jobs:
@@ -61,9 +61,9 @@ jobs:
           retention-days: 90
 
   voice:
-    if: github.ref == 'refs/heads/main' && inputs.protocol == 'voice'
+    if: inputs.protocol == 'voice-cpu' || (github.ref == 'refs/heads/main' && inputs.protocol == 'voice')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,8 +71,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --require-hashes -r deploy/requirements-sync.txt
+      - name: Run the same conditions on CPU without a Space token
+        if: inputs.protocol == 'voice-cpu'
+        env:
+          CT2_USE_MKL: "0"
+          CT2_FORCE_CPU_ISA: AVX2
+          ONEDNN_MAX_CPU_ISA: AVX2
+          OMP_NUM_THREADS: "4"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          python -m pip install --require-hashes -r backend/requirements.txt
+          python benchmarks/bot_voice.py cpu voice.json
+      - if: inputs.protocol == 'voice'
+        run: python -m pip install --require-hashes -r deploy/requirements-sync.txt
       - name: Compare the same recordings in one GPU allocation
+        if: inputs.protocol == 'voice'
+        timeout-minutes: 12
         env:
           HF_TOKEN: ${{ secrets.BOT_SPACE_HF_TOKEN || secrets.HF_TOKEN }}
         run: python benchmarks/bot_voice.py record voice.json

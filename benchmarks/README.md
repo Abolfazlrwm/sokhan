@@ -402,7 +402,10 @@ GPU minus CPU. To verify the downloaded artifact without a model or token:
 
 Choose `voice` in [Bot accuracy](../.github/workflows/benchmark-bot.yml).
 The Space processes all 37 public recordings in one allocation, interleaved
-by source. The same 14 outside the train and validation matches are scored.
+by source. `voice-cpu` runs the same protocol on the Actions runner with
+CPU int8, without a Space token. It is a separate control, **not** a GPU
+measurement. Both modes record their device, weights and library versions.
+The same 14 outside the train and validation matches are scored.
 The other 23 stay in the artifact for inspection. No Telegram account,
 recording from a user or physical microphone participates in this test.
 

@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 
 import bot_accuracy  # noqa: E402
+import bot_voice  # noqa: E402
 
 
 def test_fixture_matches_the_overlap_scan():
@@ -53,3 +54,42 @@ def test_published_bot_results_and_every_held_out_disagreement():
         assert cpu["audio"] in page
         assert cpu["raw_hypothesis"] in page and gpu["raw_hypothesis"] in page
     assert len(differences) == page.count("<article>") == 3
+
+
+def test_voice_conditions_reject_missing_or_repeated_inputs_and_count_silence():
+    rows = [("clips/a.wav", "سلام")]
+    files = {"a.wav": "input"}
+    items = [
+        {
+            "variant": variant,
+            "audio": "clips/a.wav",
+            "sha256": "input",
+            "pcm_sha256": variant,
+            "raw_hypothesis": "",
+            "lines": [],
+        }
+        for variant in ("wav", "opus", "hiss", "band")
+    ]
+    run = {"voice": {"review_below": 0.9}, "per_clip": items}
+    grouped = bot_voice.grouped(run, rows, files)
+    assert grouped["opus"][0]["errors"] == 1
+    assert bot_voice.review_counts(grouped["opus"])["empty_transcripts"] == 1
+    for broken in (items[:-1], items + [items[0]]):
+        with pytest.raises(ValueError, match="missing or duplicate"):
+            bot_voice.grouped({**run, "per_clip": broken}, rows, files)
+    items[1]["pcm_sha256"] = items[0]["pcm_sha256"]
+    with pytest.raises(ValueError, match="identical samples"):
+        bot_voice.grouped(run, rows, files)
+
+
+def test_cpu_recording_needs_no_gpu_or_token(monkeypatch, tmp_path):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setenv("GITHUB_SHA", "testing")
+    monkeypatch.setenv("GITHUB_RUN_ID", "testing")
+    output = tmp_path / "voice.json"
+    monkeypatch.setattr(sys, "argv", ["bot_voice", "cpu", str(output)])
+    monkeypatch.setattr(bot_accuracy, "cpu_run", lambda fingerprint, voice: {"voice": voice})
+    monkeypatch.setattr(bot_voice, "score", lambda run: {"comparisons": {}})
+    bot_voice.main()
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["space"] is None and report["run"]["voice"] is True

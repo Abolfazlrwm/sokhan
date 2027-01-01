@@ -46,7 +46,7 @@ def fixture():
     return rows, files, keep
 
 
-def cpu_run(fingerprint):
+def cpu_run(fingerprint, *, voice=False):
     from benchmark_wer import cpu_description
     from sokhan.core.transcribe import (
         DEFAULT_ENGINE,
@@ -67,7 +67,7 @@ def cpu_run(fingerprint):
 
         return [engine.transcribe(window, SAMPLE_RATE, language) for window in windows], description
 
-    result = bot_fixture.measure(CLIPS, fingerprint, decode, "int8")
+    result = bot_fixture.measure(CLIPS, fingerprint, decode, "int8", voice=voice)
     result["source"] = os.environ["GITHUB_SHA"]
     result["kernels"] = {
         key: os.getenv(key) for key in ("CT2_USE_MKL", "CT2_FORCE_CPU_ISA", "ONEDNN_MAX_CPU_ISA")

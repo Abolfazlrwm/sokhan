@@ -91,18 +91,22 @@ def verify(path: Path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("record", "verify"))
+    parser.add_argument("action", choices=("record", "cpu", "verify"))
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     if args.action == "verify":
         verify(args.path)
         return
     _, files, _ = bot_accuracy.fixture()
-    run = bot_accuracy.gpu_run(bot_fixture.fingerprint(files), endpoint="/voice_test")
+    fingerprint = bot_fixture.fingerprint(files)
+    if args.action == "cpu":
+        run = bot_accuracy.cpu_run(fingerprint, voice=True)
+    else:
+        run = bot_accuracy.gpu_run(fingerprint, endpoint="/voice_test")
     document = {
         "run_id": os.environ["GITHUB_RUN_ID"],
         "scorer_source": os.environ["GITHUB_SHA"],
-        "space": bot_accuracy.SPACE,
+        "space": None if args.action == "cpu" else bot_accuracy.SPACE,
         "run": run,
         "held_out": score(run),
     }
