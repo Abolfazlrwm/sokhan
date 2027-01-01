@@ -3,40 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ربات تلگرام سخن</title>
+<title>سخن | تبدیل گفتار فارسی به متن در تلگرام</title>
 <style>
-  body { font-family: Vazirmatn, Tahoma, sans-serif; line-height: 1.9; max-width: 42rem;
-         margin: 2rem auto; padding: 0 1rem; color: #1f2933; background: #fbfbfc; }
-  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
-  code, pre { direction: ltr; text-align: left; font-family: ui-monospace, monospace; }
-  pre { background: #eef1f5; padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
-  a { color: #1d4ed8; }
+  :root { color-scheme: light dark; --bg: #f7f9fc; --paper: #fff; --ink: #142a3a;
+          --muted: #445970; --line: #ccd7e0; --link: #005f71; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #101921; --paper: #182530; --ink: #edf5fa; --muted: #bbcfdd;
+            --line: #405363; --link: #79e1dc; }
+  }
+  body { margin: 0 auto; max-width: 44rem; padding: 2rem 1rem; background: var(--bg);
+         font: 1rem/1.95 Vazirmatn, Tahoma, sans-serif; color: var(--ink); overflow-wrap: anywhere; }
+  h1, h2, p { margin: 0 0 .75rem; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.2rem; }
+  section, details { background: var(--paper); border: 1px solid var(--line);
+                     border-radius: .8rem; padding: 1rem; margin-block: 1rem; }
+  article, details[open] > p:first-of-type { border-top: 1px solid var(--line); padding-top: .75rem; }
+  summary { cursor: pointer; font-weight: bold; color: var(--link); }
+  summary, a { text-underline-offset: .22em; }
+  a { color: var(--link); }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+  .launch a { display: inline-block; background: var(--link); color: var(--paper);
+              padding: .4rem 1rem; border-radius: .5rem; text-decoration: none; direction: ltr; }
+  .launch a:hover { text-decoration: underline; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; margin-top: .5rem; }
+  dt, footer, .note { color: var(--muted); font-size: .93rem; }
+  dd { margin: 0; }
+  code, pre { direction: ltr; unicode-bidi: isolate; text-align: left; font-family: monospace; }
+  pre { background: var(--bg); padding: .75rem; overflow-x: auto; overflow-wrap: normal; }
+  details[open] > p:first-of-type { margin-top: .75rem; }
 </style>
 </head>
 <body>
-<h1>ربات تلگرام سخن</h1>
-<p>پیام صوتی، فایل صوتی یا ویدیوی تا ۵ دقیقه را به {bot_link} بفرستید تا متن فارسی‌اش را
-برگرداند؛ برای صدای یک دقیقه یا بلندتر، زیرنویس SRT با زمان‌بندی هم می‌فرستد. در گروه، ربات را
-اضافه کنید، روی پیام صوتی ریپلای کنید و <code>/text</code> بفرستید.</p>
-<p>این Space موتور Whisper فارسی سرور سخن (<code>ENGINE=whisper</code>) را روی سهمیهٔ رایگان
-ZeroGPU در Hugging Face اجرا می‌کند. صدا و متن ذخیره نمی‌شوند. اگر سهمیهٔ روزانه برای
-فایلی کافی نباشد، ربات این را می‌گوید و اگر هنوز برای صدای کوتاه‌تری جا باشد، حداکثر طولش را
-هم می‌گوید؛ اگر Space مدتی بی‌استفاده بماند می‌خوابد و اولین پیام بعدی تا بیدار شدنش منتظر
-می‌ماند.</p>
-<p>دقت سنجیده‌شدهٔ این موتور و روش سنجش در
-<a href="https://github.com/Abolfazlrwm/sokhan#accuracy">README پروژه</a> آمده است؛ آن عددها
-روی CPU با وزن‌های int8 اندازه گرفته شده‌اند و اجرای این Space روی GPU جداگانه سنجیده نشده است.</p>
-<p>از Python هم می‌شود صدا داد؛ <code>/transcribe</code> متن را برمی‌گرداند و
-<code>/segments</code> همان متن را در بخش‌های زمان‌دار، به‌صورت JSON:</p>
-<pre>from gradio_client import Client, handle_file
+<main>
+  <h1>ربات تلگرام سخن</h1>
+  <p>پیام صوتی، فایل صوتی یا ویدیو بفرستید تا متن فارسی آن را بگیرید.
+  برای فایل‌های ۱ دقیقه‌ای و بلندتر، زیرنویس زمان‌دار SRT هم می‌فرستیم.</p>
+  <p class="launch">گفت‌وگو در تلگرام: {bot_link}</p>
+  <p><strong>در گروه:</strong> ربات را اضافه کنید و در پاسخ به پیام صوتی،
+  <code>/text</code> بفرستید. متن در همان گروه منتشر می‌شود.</p>
+  <p class="note">حداکثر ۵ دقیقه و ۲۰ مگابایت برای هر فایل. ربات تاریخچهٔ رونویسی نگه نمی‌دارد.
+  اگر سهمیهٔ روزانهٔ ZeroGPU کافی نباشد، ربات خبر می‌دهد.
+  اولین پیام پس از مدتی بی‌استفاده ماندن ربات ممکن است دیرتر پاسخ بگیرد.</p>
+
+  <section aria-labelledby="accuracy">
+    <h2 id="accuracy">ربات کجا اشتباه کرد؟</h2>
+    <p>در آزمون ۱ ژانویهٔ ۲۰۲۷ روی ۱۴ خوانش کوتاه فارسی از Common Voice، ربات با Whisper روی GPU
+    <strong>۲۲ خطا در ۱۰۰ کلمه</strong> داشت. بازهٔ اطمینان ۹۵٪ برای این نرخ
+    از <bdi dir="ltr">۱۳٫۱۸۶۸…٪</bdi> تا <bdi dir="ltr">۳۱٫۲۵٪</bdi> است.</p>
+    <p>از ۳۷ نمونه، ۲۳ نمونه را به‌دلیل هم‌پوشانی متن با داده‌های آموزش یا اعتبارسنجی کنار گذاشتیم.
+    این آزمون روی صدای خوانده‌شده بود، نه پیام تلگرامی یا جلسهٔ شلوغ.</p>
+    <a href="https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks#telegram-bot-accuracy">روش سنجش و نتیجهٔ کامل</a>
+  </section>
+  <details>
+    <summary>مقایسهٔ ربات و CPU؛ هر ۳ نمونهٔ متفاوت</summary>
+    <p>بعد از یکسان‌سازی نگارش، متن ۱۱ نمونه یکسان بود. در ۳ نمونهٔ دیگر،
+    ربات یک بار خطای کلمهٔ بیشتر، یک بار کمتر و یک بار به همان تعداد داشت.
+    متن‌های زیر خروجی اصلی‌اند. برای شنیدن هر نمونه، پیوند آن را باز کنید.</p>
+    <article>
+      <a href="https://raw.githubusercontent.com/Abolfazlrwm/sokhan/180839b36b66b6ecfb97a38a7a651b01804503d9/benchmarks/data/clips/cv_fa_00003825_86d2cc17a454.wav" referrerpolicy="no-referrer">شنیدن نمونهٔ اول (WAV)</a>
+      <dl>
+        <dt>مرجع</dt><dd>بابام برام یک پیراهن آورد میگه بپوش ببین اندازت هست</dd>
+        <dt>ربات</dt><dd>بابام برام یه پیراهن آورد می‌گه بپوش ببین اندازه ت هست؟</dd>
+        <dt>CPU</dt><dd>بابام برام یه پیراهن آورد می‌گه بپوش ببین اندازت هست؟</dd>
+      </dl>
+    </article>
+    <article>
+      <a href="https://raw.githubusercontent.com/Abolfazlrwm/sokhan/180839b36b66b6ecfb97a38a7a651b01804503d9/benchmarks/data/clips/cv_fa_00007356_1d4e57125c6c.wav" referrerpolicy="no-referrer">شنیدن نمونهٔ دوم (WAV)</a>
+      <dl>
+        <dt>مرجع</dt><dd>در هر حال اینکارو کردی</dd>
+        <dt>ربات</dt><dd>در هر حال اینکارو کردی.</dd>
+        <dt>CPU</dt><dd>در هر حال این کار رو کردی.</dd>
+      </dl>
+    </article>
+    <article>
+      <a href="https://raw.githubusercontent.com/Abolfazlrwm/sokhan/180839b36b66b6ecfb97a38a7a651b01804503d9/benchmarks/data/clips/cv_fa_00011690_2f37cb3fc74b.wav" referrerpolicy="no-referrer">شنیدن نمونهٔ سوم (WAV)</a>
+      <dl>
+        <dt>مرجع</dt><dd>او همیشه طرفدار پر وپا قرص فرانسه بوده است.</dd>
+        <dt>ربات</dt><dd>او همیشه طرفدار پروپاپرس فرانسه بوده است.</dd>
+        <dt>CPU</dt><dd>او همیشه طرفدار پروپاپورس فرانسه بوده است.</dd>
+      </dl>
+    </article>
+  </details>
+  <details>
+    <summary>استفاده از Python</summary>
+    <p>برای متن ساده <code>/transcribe</code> و برای بخش‌های زمان‌دار در قالب JSON
+    به‌جای آن <code>/segments</code> را انتخاب کنید. هر فراخوانی سهمیه مصرف می‌کند.</p>
+    <pre tabindex="0">from gradio_client import Client, handle_file
 
 client = Client("Abol0pati/sokhan-bot")
-print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))
-print(client.predict(handle_file("voice.ogg"), api_name="/segments"))</pre>
+print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))</pre>
+  </details>
+</main>
+<footer>
 <p><a href="https://github.com/Abolfazlrwm/sokhan">کد و مستندات</a> ·
 <a href="https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo">دموی مرورگری</a> ·
 مدل: <a href="https://huggingface.co/givia/whisper-large-v3-turbo-persian">givia/whisper-large-v3-turbo-persian</a>
 (CC-BY-4.0)، تبدیل‌شده به CTranslate2 در
 <a href="https://huggingface.co/Abol0pati/whisper-large-v3-turbo-persian-ct2">Abol0pati/whisper-large-v3-turbo-persian-ct2</a></p>
+</footer>
 </body>
 </html>

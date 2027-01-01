@@ -57,8 +57,9 @@
 
 ## Consequences
 
-- The published accuracy is a CPU int8 measurement; the Space's float16
-  compute has not been measured, and its page says so.
+- The CPU int8 result does not describe the Space's float16 compute.
+  A [paired measurement](../../benchmarks/README.md#telegram-bot-accuracy)
+  was added on 2027-01-01 for short read speech.
 - The free account's daily ZeroGPU quota limits how much the bot can
   transcribe; the bot tells users when it runs out. A Space without visits
   sleeps, and the next update waits while it starts.

@@ -14,8 +14,7 @@ windows, merging and post-processing run on the Space's CPU as in the API
 - /fixture, a single GPU allocation for the fixed public benchmark clips.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
-The published accuracy was measured on CPU with int8 weights; here the same
-int8 weights run with float16 compute, which has not been measured.
+The bot benchmark compares this GPU path with CPU int8 on the same recordings.
 """
 
 import spaces  # noqa: F401, I001  (before anything that touches CUDA)

@@ -350,6 +350,33 @@ of the workflow on #189
 
 ## Telegram bot accuracy
 
+[Run 53207367275](https://github.com/Abolfazlrwm/sokhan/actions/runs/53207367275),
+2027-01-01 · [transcripts, settings and counts](results/bot-37-2027-01-01.json).
+The live bot made **22 word edits in 100 words** on 14 short Persian
+recordings, one fewer than the CPU control. The paired intervals include
+zero. This sample does not establish a winner or show equivalence.
+The other 23 recordings match train or validation sentences and do not
+enter the table. These are read sentences, not Telegram voice messages.
+
+| On the 14 held-out clips | WER (95% interval) | CER (95% interval) |
+| --- | --- | --- |
+| ZeroGPU, `int8_float16` | 22/100 (12/91 to 5/16) | 27/474 (15/436 to 19/235) |
+| CPU, `int8` | 23/100 (7/51 to 1/3) | 28/474 (18/517 to 45/523) |
+| GPU minus CPU, paired | −1/100 (−9/95 to 6/107) | −1/474 (−3/148 to 1/86) |
+
+Rates and bootstrap endpoints are fractions, not percentages. The text
+matched after normalization on 11 of the 14 clips. In the other three,
+GPU added two word edits on «اندازت», saved three on «اینکارو» versus
+«این کار رو», and tied on the sentence about France. A different word
+boundary can move this score without changing the meaning.
+
+Both runs used source `180839b`, weights `88ba02d3` and identical decoded
+samples. The devices were an NVIDIA RTX PRO 6000 Blackwell MIG partition
+and an Intel Xeon Platinum 8573C. Python and NumPy versions differed;
+this compares deployments, not an isolated change of arithmetic precision.
+
+    python benchmarks/bot_accuracy.py verify benchmarks/results/bot-37-2027-01-01.json
+
 Run [Bot accuracy](../.github/workflows/benchmark-bot.yml) manually on main
 once [Bot Space](../.github/workflows/bot-space.yml) has deployed. The CPU
 job runs first. The live Space then requests one 90-second ZeroGPU slot for

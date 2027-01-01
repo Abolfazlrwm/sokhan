@@ -1,5 +1,6 @@
 """The bot benchmark must compare the same recordings and count silence as deletions."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -35,3 +36,20 @@ def test_character_intervals_use_character_counts_and_keep_blank_outputs():
     assert result["cer"]["gpu"]["errors"] == 4
     assert result["wer"]["gpu_minus_cpu"]["ci95"] == [0, 0]
     assert result["cer"]["gpu_minus_cpu"]["ci95"] == [0.5, 0.5]
+
+
+def test_published_bot_results_and_every_held_out_disagreement():
+    root = bot_accuracy.ROOT
+    path = root / "benchmarks/results/bot-37-2027-01-01.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    replay = bot_accuracy.session(saved["cpu"], saved["gpu"])
+    assert {**replay, "run_id": saved["run_id"]} == saved
+    page = (root / "bot/space/index.html").read_text(encoding="utf-8")
+    differences = []
+    for cpu, gpu in zip(replay["cpu"]["per_clip"], replay["gpu"]["per_clip"], strict=True):
+        if cpu["audio"] not in replay["held_out_audio"] or cpu["hypothesis"] == gpu["hypothesis"]:
+            continue
+        differences.append(cpu["audio"])
+        assert cpu["audio"] in page
+        assert cpu["raw_hypothesis"] in page and gpu["raw_hypothesis"] in page
+    assert len(differences) == page.count("<article>") == 3
