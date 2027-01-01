@@ -8,9 +8,7 @@ modules next to the app. In order:
 1. create the Space on ZeroGPU hardware if it does not exist;
 2. store the Space's HF token and, when set, TELEGRAM_BOT_TOKEN as secrets;
 3. upload the bundle (a new commit rebuilds the Space);
-4. wait until the Space runs and transcribe a fixture clip through
-   /segments, the endpoint the bot calls, failing if nothing Persian comes
-   back;
+4. check two public recordings through /pair in a single allocation;
 5. with a bot token, register the Space's /telegram route as the webhook,
    set the bot's command menus and descriptions, and wait until the
    Space's page links the bot, which it does once the Space has reached
@@ -47,6 +45,7 @@ from telegram_bot import (  # noqa: E402
     GROUP_COMMANDS,
     PRIVATE_COMMANDS,
     SHORT_DESCRIPTION,
+    checked_pair,
     webhook_secret,
 )
 
@@ -112,17 +111,15 @@ def wait_until_running(api: HfApi, timeout_seconds: int = 1800) -> None:
 
 
 def check_transcription(token: str, attempts: int = 8) -> None:
-    """Transcribe a fixture clip through /segments the way the bot calls it."""
+    """Check that two distinct voices come back in input order."""
     from gradio_client import Client, handle_file
 
-    audio_file, _, reference = (
-        FIXTURE_MANIFEST.read_text(encoding="utf-8").splitlines()[1].partition("|")
-    )
-    clip = FIXTURE_MANIFEST.parent / audio_file
+    rows = FIXTURE_MANIFEST.read_text(encoding="utf-8").splitlines()[1:3]
+    clips = [FIXTURE_MANIFEST.parent / row.partition("|")[0] for row in rows]
     for attempt in range(1, attempts + 1):
         try:
             answer = Client(SPACE_ID, token=token, verbose=False).predict(
-                handle_file(str(clip)), api_name="/segments"
+                *(handle_file(str(clip)) for clip in clips), api_name="/pair"
             )
             break
         except Exception as error:  # the Space may still be restarting
@@ -130,14 +127,15 @@ def check_transcription(token: str, attempts: int = 8) -> None:
             if attempt == attempts:
                 raise
             time.sleep(45)
-    segments = json.loads(answer)
-    text = " ".join(segment["text"] for segment in segments).strip()
-    annotate(
-        "notice",
-        f"endpoint check: reference «{reference}», transcript «{text}» in {len(segments)} segments",
-    )
-    if not any("\u0600" <= char <= "\u06ff" for char in text):
-        raise SystemExit("the endpoint returned no Persian text")
+    outputs = checked_pair(*clips, json.loads(answer))
+    for row, segments in zip(rows, outputs, strict=True):
+        reference = row.partition("|")[2]
+        text = " ".join(segment["text"] for segment in segments).strip()
+        if not any("\u0600" <= char <= "\u06ff" for char in text):
+            raise SystemExit("the endpoint returned no Persian text")
+        if reference.split()[0] not in text:
+            raise SystemExit("paired transcript does not match its recording")
+        annotate("notice", f"pair check: reference «{reference}», transcript «{text}»")
 
 
 def telegram(token: str, method: str, retry_delay_seconds: float = 15, **params: object) -> Any:
@@ -175,7 +173,7 @@ def register_webhook(bot_token: str) -> None:
         "setWebhook",
         url=f"{SPACE_HOST}/telegram",
         secret_token=webhook_secret(bot_token),
-        allowed_updates=["message"],
+        allowed_updates=["message", "callback_query"],
         max_connections=4,
     )
     telegram(bot_token, "setMyCommands", commands=PRIVATE_COMMANDS)

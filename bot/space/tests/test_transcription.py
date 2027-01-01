@@ -104,3 +104,24 @@ def test_fixture_keeps_recordings_separate_in_one_call():
     assert transcripts[1] == ""
     with pytest.raises(ValueError, match="shorter"):
         bot_fixture.measure(directory, fingerprint, lambda windows, language: ([], "stub"), "stub")
+
+
+def test_pair_preserves_timestamps_across_a_multichunk_boundary(tmp_path):
+    first, second = tmp_path / "a.wav", tmp_path / "b.wav"
+    _write_speech_with_pauses(first, 41)
+    _write_speech_with_pauses(second, 5)
+    calls = []
+
+    def decode(windows, language):
+        calls.append(len(windows))
+        return [[Segment(0.25, 1.5, str(i))] for i in range(len(windows))]
+
+    left, right = transcription.pair(first, second, decode, 60)
+    assert calls == [len(left) + 1]
+    assert len(left) >= 2 and left[-1].start > 1.5
+    assert len(right) == 1 and right[0].start == 0.25
+    with pytest.raises(transcription.TooLong):
+        transcription.pair(first, second, decode, 10)
+    assert len(calls) == 1
+    with pytest.raises(ValueError, match="incomplete"):
+        transcription.pair(first, second, lambda windows, language: [[]], 60)

@@ -11,6 +11,7 @@ windows, merging and post-processing run on the Space's CPU as in the API
   timed segments. The bot calls it through the Space's public address with
   the owner's token, so ZeroGPU counts the bot's GPU time against that
   account like any other signed-in caller's;
+- /pair, two short recordings in one allocation, with separate results;
 - /fixture, a single GPU allocation for the fixed public benchmark clips.
 
 Secrets: TELEGRAM_BOT_TOKEN (without it /telegram answers 404) and HF_TOKEN.
@@ -101,10 +102,13 @@ def decode_fixture(windows, language):
 app = Server()
 
 
+def _path(audio: FileData) -> Path:
+    return Path(audio["path"] if isinstance(audio, dict) else audio.path)
+
+
 def _segments(audio: FileData) -> list[Segment]:
-    path = audio["path"] if isinstance(audio, dict) else audio.path
     try:
-        return transcription.segments(path, decode, MAX_SECONDS)
+        return transcription.segments(_path(audio), decode, MAX_SECONDS)
     except transcription.TooLong as error:
         raise gr.Error(TOO_LONG_MESSAGE) from error
 
@@ -115,14 +119,34 @@ def transcribe(audio: FileData) -> str:
     return " ".join(segment.text for segment in _segments(audio)).strip()
 
 
+def _timed(found: list[Segment]) -> list[dict]:
+    return [
+        {"start": round(segment.start, 3), "end": round(segment.end, 3), "text": segment.text}
+        for segment in found
+    ]
+
+
 @app.api(name="segments")
 def segments(audio: FileData) -> str:
     """The same transcript as a JSON list of {"start", "end", "text"}, times in seconds."""
-    found = [
-        {"start": round(segment.start, 3), "end": round(segment.end, 3), "text": segment.text}
-        for segment in _segments(audio)
-    ]
-    return json.dumps(found, ensure_ascii=False)
+    return json.dumps(_timed(_segments(audio)), ensure_ascii=False)
+
+
+@app.api(name="pair")
+def pair(first: FileData, second: FileData) -> str:
+    """Two recordings of up to one minute each, timed independently."""
+    paths = [_path(first), _path(second)]
+    try:
+        results = transcription.pair(*paths, decode, telegram_bot.PAIR_SECONDS)
+    except transcription.TooLong as error:
+        raise gr.Error("A paired recording exceeds the short-file limit.") from error
+    return json.dumps(
+        [
+            {"sha256": telegram_bot.audio_digest(path), "segments": _timed(found)}
+            for path, found in zip(paths, results, strict=True)
+        ],
+        ensure_ascii=False,
+    )
 
 
 @app.api(name="fixture")
@@ -138,7 +162,7 @@ def fixture(fingerprint: str) -> str:
 _client = None
 
 
-def transcribe_for_bot(path: Path) -> list[Segment]:
+def _predict(endpoint: str, *paths: Path):
     from gradio_client import Client, handle_file
     from gradio_client.exceptions import AppError
 
@@ -146,17 +170,32 @@ def transcribe_for_bot(path: Path) -> list[Segment]:
     if _client is None:
         _client = Client(SPACE_ID, token=os.environ.get("HF_TOKEN"), verbose=False)
     try:
-        found = json.loads(_client.predict(handle_file(str(path)), api_name="/segments"))
+        inputs = [handle_file(str(path)) for path in paths]
+        return json.loads(_client.predict(*inputs, api_name=endpoint))
     except AppError as error:
         message = str(error)
         if "quota" in message.lower():
             left = telegram_bot.quota_left(message)
+            if len(paths) == 2 and left is not None and left >= transcription.GPU_LOAD_SECONDS:
+                # Rejected before inference. A single request may still fit.
+                return None
             fits = transcription.audio_seconds_within(left) if left is not None else 0
-            raise telegram_bot.Refused(telegram_bot.quota_message(fits)) from error
+            raise telegram_bot.QuotaRefused(telegram_bot.quota_message(fits)) from error
         if TOO_LONG_MESSAGE in message:
             raise telegram_bot.Refused(telegram_bot.too_long(MAX_SECONDS)) from error
         raise
-    return [Segment(start=item["start"], end=item["end"], text=item["text"]) for item in found]
+
+
+def transcribe_for_bot(path: Path) -> list[Segment]:
+    return [Segment(**item) for item in _predict("/segments", path)]
+
+
+def transcribe_pair(first: Path, second: Path):
+    results = _predict("/pair", first, second)
+    if results is None:
+        return None
+    ordered = telegram_bot.checked_pair(first, second, results)
+    return [[Segment(**item) for item in found] for found in ordered]
 
 
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -183,7 +222,9 @@ def find_bot_username(bot: telegram_bot.Bot) -> None:
 
 
 if BOT_TOKEN:
-    bot = telegram_bot.Bot(telegram_bot.BotApi(BOT_TOKEN), transcribe_for_bot, MAX_SECONDS)
+    bot = telegram_bot.Bot(
+        telegram_bot.BotApi(BOT_TOKEN), transcribe_for_bot, MAX_SECONDS, pair=transcribe_pair
+    )
     bot.start()
     threading.Thread(target=find_bot_username, args=(bot,), daemon=True).start()
 SECRET = telegram_bot.webhook_secret(BOT_TOKEN) if BOT_TOKEN else ""

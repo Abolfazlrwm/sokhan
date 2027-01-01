@@ -1,13 +1,7 @@
-"""The Telegram side of the Space: webhook updates in, transcripts out.
+"""Webhook updates, a FIFO transcription worker and short-lived file exports.
 
-Telegram posts every update to the Space. Quick answers (the welcome text,
-refusals, a place in the queue) go back in the webhook response itself; a
-file is queued for one worker thread. The worker posts a status message,
-downloads the file to a temporary directory, transcribes it and edits the
-status into the transcript, with SRT subtitles for a recording of a minute
-or more; then the file is deleted. In a group the bot answers only /text
-sent in reply to a voice message, an audio file or a video. Nothing is
-kept: no database, no account, no copy of the audio or the text.
+One chat can have one recording pending. Two short recordings already in
+line can share a GPU allocation; each still gets its own status and replies.
 """
 
 from __future__ import annotations
@@ -18,6 +12,7 @@ import json
 import logging
 import queue
 import re
+import secrets
 import tempfile
 import threading
 import time
@@ -28,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from sokhan.core.formats import to_srt
+from sokhan.core.formats import to_srt, to_txt, to_vtt
 from sokhan_bot.split import split_message
 from sokhan_bot.texts import fa_digits
 
@@ -48,6 +43,10 @@ GATEWAY_ERRORS = frozenset({502, 503, 504})
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 # A recording at least this long also gets its transcript as SRT subtitles.
 SUBTITLE_SECONDS = 60
+PAIR_SECONDS = 60
+DEMO_URL = "https://huggingface.co/spaces/Abol0pati/sokhan-fa-demo"
+EXPORT_TTL = 600
+MAX_EXPORTS = 64
 # Telegram sends an update again when the Space answered it late; the ids of
 # the last ones handled are kept so that a file is not transcribed twice.
 SEEN_UPDATES = 500
@@ -57,8 +56,10 @@ MIN_SECONDS_THAT_FIT = 5
 WELCOME = (
     "سلام! پیام صوتی، فایل صوتی یا ویدیوی تا {minutes} دقیقه بفرست تا متن فارسی‌اش را "
     "بنویسم. برای صدای یک دقیقه یا بلندتر، زیرنویس SRT با زمان‌بندی هم می‌فرستم.\n\n"
-    "در گروه: ربات را به گروه اضافه کن، روی پیام صوتی ریپلای کن و /text بفرست.\n\n"
-    "صدا و متن جایی ذخیره نمی‌شوند. این ربات مدل Whisper فارسی سخن را روی سهمیهٔ رایگان "
+    "در گروه، در پاسخ به پیام صوتی /text بفرست. متن و فایل برای همهٔ اعضا قابل مشاهده‌اند.\n\n"
+    "برای دریافت TXT، SRT یا WebVTT از دکمه‌های زیر متن استفاده کن. متن زمان‌دار تا ۱۰ دقیقه "
+    "در حافظهٔ ربات می‌ماند؛ می‌توانی زودتر هم پاکش کنی.\n\n"
+    "این ربات مدل Whisper فارسی سخن را روی سهمیهٔ رایگان "
     "GPU در Hugging Face اجرا می‌کند؛ اگر سهمیه تمام شود، خبر می‌دهد.\n\n"
     "کد و نتایج سنجش: https://github.com/Abolfazlrwm/sokhan"
 )
@@ -67,7 +68,10 @@ WORKING = "در حال تبدیل {length}صدا به متن…"
 TOO_LONG = "این فایل بیشتر از {minutes} دقیقه است؛ فایل کوتاه‌تری بفرست."
 TOO_BIG = "حجم این فایل بیشتر از ۲۰ مگابایت است و تلگرام اجازهٔ دریافتش را به ربات نمی‌دهد."
 UNSUPPORTED = "فقط پیام صوتی، فایل صوتی یا ویدیو را می‌توانم به متن تبدیل کنم."
-GROUP_HOW = "روی یک پیام صوتی، فایل صوتی یا ویدیو ریپلای کن و /text بفرست."
+GROUP_HOW = (
+    "در پاسخ به پیام صوتی، فایل صوتی یا ویدیو /text بفرست. متن و فایل در گروه منتشر می‌شوند. "
+    "برای دریافت فایل، متن تا ۱۰ دقیقه در حافظهٔ ربات می‌ماند."
+)
 STILL_WORKING = "هنوز یک فایل از این گفت‌وگو در حال تبدیل است؛ وقتی متنش رسید، بعدی را بفرست."
 BUSY = "الان چند فایل در صف است؛ چند دقیقهٔ دیگر دوباره بفرست."
 EMPTY = "در این صدا گفتاری پیدا نشد."
@@ -86,9 +90,10 @@ DESCRIPTION = (
     "پیام صوتی، فایل صوتی یا ویدیوی فارسی بفرست تا متنش را بنویسم. برای صدای یک دقیقه یا "
     "بلندتر، زیرنویس SRT با زمان‌بندی هم می‌فرستم. در گروه، روی پیام صوتی ریپلای کن "
     "و /text بفرست.\n\n"
-    "صدا و متن جایی ذخیره نمی‌شوند. کد و نتایج سنجش: https://github.com/Abolfazlrwm/sokhan"
+    "برای دریافت فایل، متن تا ۱۰ دقیقه در حافظهٔ ربات می‌ماند. "
+    "کد و نتایج سنجش: https://github.com/Abolfazlrwm/sokhan"
 )
-SHORT_DESCRIPTION = "تبدیل گفتار فارسی به متن و زیرنویس SRT؛ متن‌باز و بدون ذخیرهٔ صدا"
+SHORT_DESCRIPTION = "تبدیل گفتار فارسی به متن و زیرنویس؛ دریافت TXT، SRT و WebVTT در تلگرام"
 PRIVATE_COMMANDS = ({"command": "start", "description": "راهنما"},)
 GROUP_COMMANDS = (
     {"command": "text", "description": "تبدیل پیام صوتی ریپلای‌شده به متن"},
@@ -162,6 +167,26 @@ class Refused(Exception):
         self.text = text
 
 
+class QuotaRefused(Refused):
+    pass
+
+
+def audio_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as audio:
+        while block := audio.read(65536):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def checked_pair(first: Path, second: Path, results: list[dict]) -> list[list[dict]]:
+    # Validate both identities before sending either transcript to Telegram.
+    for path, result in zip((first, second), results, strict=True):
+        if audio_digest(path) != result["sha256"]:
+            raise ValueError("paired result does not match its recording")
+    return [result["segments"] for result in results]
+
+
 class BotApiError(Exception):
     pass
 
@@ -178,6 +203,11 @@ class Job:
     chat_id: int
     message_id: int  # the message that holds the audio; every answer replies to it
     media: Media
+    requester: int | None = None
+
+    @property
+    def short(self) -> bool:
+        return self.media.seconds is not None and 0 < self.media.seconds <= PAIR_SECONDS
 
 
 def find_media(message: dict) -> Media | None:
@@ -287,8 +317,117 @@ class BotApi:
         target.write_bytes(response.content)
 
 
+FORMATS = {"txt": ("TXT", to_txt), "srt": ("SRT", to_srt), "vtt": ("WebVTT", to_vtt)}
+EXPIRED = "نسخهٔ موقت در دسترس نیست. برای دریافت فایل دوباره درخواست تبدیل بده."
+REMOVED = "نسخهٔ موقت از حافظهٔ ربات پاک شد. پیام‌های تلگرام تغییری نکردند."
+NOT_OWNER = "فقط درخواست‌کننده می‌تواند از این دکمه‌ها استفاده کند."
+
+
+@dataclass
+class Export:
+    chat: int
+    requester: int
+    source: int
+    segments: tuple[Segment, ...]
+    expires: float
+    timer: threading.Timer
+    pending: bool = False
+
+
+class Exports:
+    """Keep only timed text in RAM. The send queue holds keys, not copies of the text."""
+
+    def __init__(self) -> None:
+        self._items: dict[str, Export] = {}
+        self._lock = threading.Lock()
+        self._outbox: queue.Queue[tuple[str, str]] = queue.Queue(maxsize=16)
+
+    def _discard(self, key: str) -> None:
+        item = self._items.pop(key, None)
+        if item:
+            item.timer.cancel()
+
+    def forget(self, key: str) -> None:
+        with self._lock:
+            self._discard(key)
+
+    def keyboard(self, job: Job, segments: Sequence[Segment]) -> dict:
+        key = secrets.token_urlsafe(16)
+        timer = threading.Timer(EXPORT_TTL, self.forget, args=(key,))
+        timer.daemon = True
+        item = Export(
+            job.chat_id,
+            job.requester or job.chat_id,
+            job.message_id,
+            tuple(segments),
+            time.monotonic() + EXPORT_TTL,
+            timer,
+        )
+        with self._lock:
+            if len(self._items) >= MAX_EXPORTS:
+                self._discard(next(iter(self._items)))
+            self._items[key] = item
+        timer.start()
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": label, "callback_data": f"{ext}:{key}"}
+                    for ext, (label, _) in FORMATS.items()
+                ],
+                [{"text": "حذف نسخهٔ موقت · حداکثر ۱۰ دقیقه", "callback_data": f"forget:{key}"}],
+            ]
+        }
+
+    def request(self, query: dict) -> str:
+        action, _, key = query.get("data", "").partition(":")
+        chat = query.get("message", {}).get("chat", {}).get("id")
+        with self._lock:
+            item = self._items.get(key)
+            if not item or item.expires <= time.monotonic() or item.chat != chat:
+                return EXPIRED
+            if query["from"]["id"] != item.requester:
+                return NOT_OWNER
+            if action == "forget":
+                self._discard(key)
+                return REMOVED
+            if action not in FORMATS:
+                return EXPIRED
+            if item.pending:
+                return "ارسال فایل قبلی هنوز تمام نشده است."
+            try:
+                self._outbox.put_nowait((key, action))
+            except queue.Full:
+                return "صف ارسال پر است؛ کمی بعد دوباره بزن."
+            item.pending = True
+            return "فایل را به همین گفت‌وگو می‌فرستم."
+
+    def send_next(self, api: BotApi) -> None:
+        key, ext = self._outbox.get()
+        with self._lock:
+            item = self._items.get(key)
+            if not item or item.expires <= time.monotonic():
+                return
+        try:
+            label, render = FORMATS[ext]
+            data = render(item.segments).encode("utf-8")
+            api.send(document(item.chat, f"sokhan.{ext}", data, label, item.source))
+        except Exception:
+            logger.warning("export delivery failed")
+            try:
+                api.send(reply(item.chat, "فایل ارسال نشد؛ دوباره دکمه را بزن.", item.source))
+            except Exception:
+                logger.warning("could not send the export error")
+        finally:
+            with self._lock:
+                item.pending = False
+
+    def serve(self, api: BotApi) -> None:
+        while True:
+            self.send_next(api)
+
+
 class Bot:
-    """Decides on each update and transcribes queued files one at a time."""
+    """Handle updates immediately; leave transcription and delivery to workers."""
 
     def __init__(
         self,
@@ -297,25 +436,34 @@ class Bot:
         max_seconds: int,
         queue_size: int = 20,
         username: str = "",
+        pair: Callable[[Path, Path], Sequence[Sequence[Segment]] | None] | None = None,
     ) -> None:
         self.api = api
         self.max_seconds = max_seconds
         # The bot's own name, from getMe; until it is known, only unaddressed commands count.
         self.username = username
         self._transcribe = transcribe
-        self._queue: queue.Queue[Job] = queue.Queue(maxsize=queue_size)
+        self._pair = pair
+        self.exports = Exports()
+        self._queue: deque[Job] = deque(maxlen=queue_size)
         self._pending: set[int] = set()
-        self._busy = False
         self._seen: deque[int] = deque(maxlen=SEEN_UPDATES)
-        self._lock = threading.Lock()
+        self._lock = threading.Condition()
 
     def start(self) -> None:
+        threading.Thread(target=self.exports.serve, args=(self.api,), daemon=True).start()
         threading.Thread(target=self._work, name="transcriber", daemon=True).start()
 
     def handle(self, update: dict) -> dict | None:
         """The webhook answer to an update: a Bot API call, or None to stay silent."""
         if self._seen_before(update.get("update_id")):
             return None
+        if query := update.get("callback_query"):
+            return {
+                "method": "answerCallbackQuery",
+                "callback_query_id": query["id"],
+                "text": self.exports.request(query),
+            }
         message = update.get("message")
         if not message:
             return None
@@ -358,7 +506,10 @@ class Bot:
         media = find_media(source or {})
         if source is None or media is None:
             return reply(chat_id, GROUP_HOW, message["message_id"])
-        return self._accept(Job(chat_id, source["message_id"], media), message["message_id"])
+        requester = None if message.get("sender_chat") else message.get("from", {}).get("id")
+        return self._accept(
+            Job(chat_id, source["message_id"], media, requester), message["message_id"]
+        )
 
     def _accept(self, job: Job, request_id: int) -> dict | None:
         refusal = refusal_for(job.media, self.max_seconds)
@@ -367,41 +518,87 @@ class Bot:
         with self._lock:
             if job.chat_id in self._pending:
                 return reply(job.chat_id, STILL_WORKING, request_id)
-            ahead = self._queue.qsize() + (1 if self._busy else 0)
-            try:
-                self._queue.put_nowait(job)
-            except queue.Full:
+            ahead = len(self._pending)
+            if len(self._queue) == self._queue.maxlen:
                 return reply(job.chat_id, BUSY, request_id)
+            self._queue.append(job)
             self._pending.add(job.chat_id)
+            self._lock.notify()
         if ahead:
             return reply(job.chat_id, QUEUED.format(ahead=fa_digits(ahead)), job.message_id)
-        # The worker is free: its status message is the answer.
         return None
+
+    def _take(self) -> list[Job]:
+        with self._lock:
+            self._lock.wait_for(lambda: bool(self._queue))
+            first = self._queue.popleft()
+            if self._pair and first.short and self._queue and self._queue[0].short:
+                return [first, self._queue.popleft()]
+            return [first]
 
     def _work(self) -> None:
         while True:
-            job = self._queue.get()
-            with self._lock:
-                self._busy = True
+            jobs = self._take()
             try:
-                self._answer(job)
+                self._answer(*jobs)
             except Exception:
-                logger.exception("could not answer a queued file")
+                logger.error("could not answer queued recordings")
             finally:
                 with self._lock:
-                    self._busy = False
-                    self._pending.discard(job.chat_id)
+                    self._pending.difference_update(job.chat_id for job in jobs)
+                del jobs
 
-    def _answer(self, job: Job) -> None:
-        status = self._post_status(job)
-        for call in self.answer(job, status):
+    def _answer(self, *jobs: Job) -> None:
+        statuses = [self._post_status(job) for job in jobs]
+        for job, status, outcome in zip(jobs, statuses, self._decode(jobs), strict=True):
             try:
-                self.api.send(call)
-            except BotApiError:
-                if call["method"] != "editMessageText":
-                    raise
-                # The status message was deleted or cannot change: reply afresh.
-                self.api.send(reply(job.chat_id, call["text"], job.message_id))
+                for call in self._calls(job, status, outcome):
+                    self._deliver(job, call)
+            except Exception:
+                logger.warning("could not deliver one transcript")
+
+    def _deliver(self, job: Job, call: dict) -> None:
+        try:
+            self.api.send(call)
+        except BotApiError:
+            if call["method"] != "editMessageText":
+                raise
+            fresh = reply(job.chat_id, call["text"], job.message_id)
+            if "reply_markup" in call:
+                fresh["reply_markup"] = call["reply_markup"]
+            self.api.send(fresh)
+
+    def _decode(self, jobs: Sequence[Job]) -> list[Sequence[Segment] | Refused]:
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for index, job in enumerate(jobs):
+                path = Path(directory) / f"audio-{index}"
+                try:
+                    self.api.download(job.media.file_id, path)
+                    paths.append(path)
+                except Exception:
+                    paths.append(None)
+            if self._pair and len(paths) == 2 and all(paths):
+                try:
+                    pair = self._pair(*paths)
+                    if pair is not None and len(pair) == 2:
+                        return list(pair)
+                except QuotaRefused as refusal:
+                    return [refusal, refusal]
+                except Exception:
+                    logger.warning("pair unavailable; trying recordings independently")
+            return [self._single(path) for path in paths]
+
+    def _single(self, path: Path | None) -> Sequence[Segment] | Refused:
+        if path is None:
+            return Refused(FAILED)
+        try:
+            return self._transcribe(path)
+        except Refused as refused:
+            return refused
+        except Exception:
+            logger.warning("transcription failed")
+            return Refused(FAILED)
 
     def _post_status(self, job: Job) -> int | None:
         """The message that says the file is being transcribed and later becomes its text."""
@@ -409,24 +606,30 @@ class Bot:
         try:
             return self.api.send(call)["message_id"]
         except Exception:
-            logger.warning("could not post the status message", exc_info=True)
+            logger.warning("could not post the status message")
             return None
 
-    def answer(self, job: Job, status: int | None = None) -> list[dict]:
-        """The calls that answer one file: its transcript in parts with subtitles, or why not."""
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "audio"
-            try:
-                self.api.download(job.media.file_id, path)
-                segments = list(self._transcribe(path))
-            except Refused as refused:
-                return [self._first(job, status, refused.text)]
-            except Exception:
-                logger.exception("transcription failed")
-                return [self._first(job, status, FAILED)]
+    def _calls(
+        self, job: Job, status: int | None, outcome: Sequence[Segment] | Refused
+    ) -> list[dict]:
+        if isinstance(outcome, Refused):
+            text = outcome.text
+            if isinstance(outcome, QuotaRefused):
+                text += (
+                    "\n\nراه دیگر: صدا را ذخیره کن و در مرورگر انتخاب کن. ربات فایلی منتقل نمی‌کند."
+                )
+            call = self._first(job, status, text)
+            if isinstance(outcome, QuotaRefused):
+                call["reply_markup"] = {
+                    "inline_keyboard": [[{"text": "تبدیل روی دستگاه با TinyASR", "url": DEMO_URL}]]
+                }
+            return [call]
+        segments = outcome
         text = " ".join(segment.text for segment in segments).strip()
         parts = split_message(text) or [EMPTY]
         calls = [self._first(job, status, parts[0])]
+        if text and (job.chat_id > 0 or job.requester is not None):
+            calls[0]["reply_markup"] = self.exports.keyboard(job, segments)
         # Every part replies to the recording, so that in a busy group (or a
         # forum topic) the parts stay with the message they belong to.
         calls += [reply(job.chat_id, part, job.message_id) for part in parts[1:]]

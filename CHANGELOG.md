@@ -64,6 +64,11 @@ Changed. No database migration.
   The [first comparison](benchmarks/README.md#telegram-bot-accuracy) found
   no clear difference. The Space shows every held-out disagreement with
   both transcripts and a link to the recording.
+- Two short recordings already queued in separate chats can share a
+  ZeroGPU allocation. The bot offers TXT, SRT and WebVTT downloads from
+  timed text kept in RAM for up to ten minutes. The requester can clear
+  that copy early. A quota refusal links to the browser demo without
+  forwarding the recording.
 - The Telegram bot's Space works in groups: `/text` in reply to a voice
   message, an audio file or a video transcribes that message, and other
   group messages are left alone. A recording of a minute or more also gets

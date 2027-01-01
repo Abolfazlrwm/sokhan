@@ -1,6 +1,7 @@
 """The bot Space deploy: the endpoint check, retried Telegram calls, the bot's menus and the
 check that the Space reaches the Bot API."""
 
+import hashlib
 import io
 import json
 import sys
@@ -101,30 +102,33 @@ def _gradio_client_answering(monkeypatch, answer):
         def __init__(self, space_id, token, verbose):
             pass
 
-        def predict(self, audio, api_name):
-            assert api_name == "/segments"
-            return answer
+        def predict(self, first, second, api_name):
+            assert api_name == "/pair"
+            return json.dumps(
+                [
+                    {
+                        "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+                        "segments": [{"start": 0, "end": 1, "text": text}],
+                    }
+                    for path, text in zip((first, second), answer, strict=True)
+                ]
+            )
 
     module.Client = Client
     module.handle_file = str
     monkeypatch.setitem(sys.modules, "gradio_client", module)
 
 
-def test_the_endpoint_check_reads_the_segments_the_bot_reads(monkeypatch, capsys):
-    segments = [
-        {"start": 0.0, "end": 1.5, "text": "سلام"},
-        {"start": 1.5, "end": 3.0, "text": "دنیا"},
-    ]
-    _gradio_client_answering(monkeypatch, json.dumps(segments, ensure_ascii=False))
-
+def test_the_endpoint_check_reads_both_recordings(monkeypatch, capsys):
+    _gradio_client_answering(monkeypatch, ["بسیار خوب", "بابام برام"])
     sync_bot_space.check_transcription("hf_x", attempts=1)
-    assert "transcript «سلام دنیا» in 2 segments" in capsys.readouterr().out
+    assert capsys.readouterr().out.count("pair check:") == 2
 
 
-def test_an_endpoint_without_persian_fails_the_deploy(monkeypatch):
-    _gradio_client_answering(monkeypatch, json.dumps([{"start": 0, "end": 1, "text": "hello"}]))
-
-    with pytest.raises(SystemExit, match="no Persian text"):
+@pytest.mark.parametrize("outputs", [["بسیار خوب", "hello"], ["بابام برام", "بسیار خوب"]])
+def test_an_unrelated_or_swapped_transcript_fails_the_deploy(monkeypatch, outputs):
+    _gradio_client_answering(monkeypatch, outputs)
+    with pytest.raises(SystemExit, match="no Persian text|does not match"):
         sync_bot_space.check_transcription("hf_x", attempts=1)
 
 
@@ -155,6 +159,7 @@ def test_the_webhook_comes_with_menus_and_descriptions(monkeypatch, capsys):
         "getMe",
         "getWebhookInfo",
     ]
+    assert calls[0][1]["allowed_updates"] == ["message", "callback_query"]
     private_menu, group_menu = calls[1][1], calls[2][1]
     assert "scope" not in private_menu
     assert group_menu["scope"] == {"type": "all_group_chats"}

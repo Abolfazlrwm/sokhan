@@ -45,8 +45,11 @@ The Telegram bot [@sokhan_repo_bot](https://t.me/sokhan_repo_bot) runs the
 server's Whisper engine on a free Hugging Face ZeroGPU Space: send a voice
 message, an audio file or a video of up to five minutes and it replies with
 the transcript, and with SRT subtitles for a minute or more. In a group,
-reply to a voice message with `/text`. Nothing is stored, and a daily GPU
-quota limits how much it transcribes ([how it works](bot/space/README.md)).
+reply to a voice message with `/text`. The requester can download TXT, SRT
+or WebVTT without another decode. The bot keeps timed text in memory for
+up to ten minutes; the delete button clears that copy, not Telegram messages.
+When GPU quota runs short the bot links the browser demo without sending it
+any audio ([how it works](bot/space/README.md)).
 [Bot accuracy](benchmarks/README.md#telegram-bot-accuracy) compares GPU
 and CPU transcripts on short read speech, not Telegram voice messages.
 

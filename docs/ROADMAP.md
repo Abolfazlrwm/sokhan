@@ -56,7 +56,7 @@ hardware named ([benchmarks/README.md](../benchmarks/README.md)).
 - [ ] **The Telegram bot on a server.** The compose profile `telegram` runs
   the full bot, with accounts and plans. Until there is a server, a reduced
   bot runs on the ZeroGPU Space `Abol0pati/sokhan-bot`: files of up to five
-  minutes, a daily GPU quota, nothing stored.
+  minutes, a daily GPU quota and a ten-minute in-memory export window.
 - [ ] **Speaker identification** on top of diarization (ADR 0003 and 0004
   define the interface; pyannote is the neural engine today).
 - [ ] **ESLint 10**, blocked upstream: eslint-plugin-react, jsx-a11y and
