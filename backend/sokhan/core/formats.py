@@ -1,4 +1,8 @@
-"""Export formats: plain text, SRT/VTT subtitles, JSON and DOCX documents."""
+"""Export formats: plain text, SRT/VTT subtitles, JSON and DOCX documents.
+
+python-docx is imported by the Word export alone: the bot Space bundles
+this module for its SRT subtitles and does not install it.
+"""
 
 import io
 import json
@@ -6,11 +10,6 @@ import re
 from collections.abc import Sequence
 from html import escape
 from typing import Any, Protocol
-
-from docx import Document
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.shared import RGBColor
 
 
 class TranscriptLike(Protocol):
@@ -190,7 +189,7 @@ _AFTER_BIDI = (
     "w:sectPr",
     "w:pPrChange",
 )
-_TIMECODE_COLOR = RGBColor(0x6B, 0x72, 0x80)
+_TIMECODE_COLOR = "6B7280"
 
 
 def xml_safe(text: str) -> str:
@@ -205,6 +204,9 @@ def is_right_to_left(text: str) -> bool:
 
 def _set_right_to_left(paragraph: Any) -> None:
     """Make a paragraph right-to-left (``<w:bidi/>``): it starts on the right."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
     properties = paragraph._p.get_or_add_pPr()
     if properties.find(qn("w:bidi")) is None:
         properties.insert_element_before(OxmlElement("w:bidi"), *_AFTER_BIDI)
@@ -224,6 +226,9 @@ def to_docx(
     timecode stays a left-to-right run. ``right_to_left=None`` decides from
     the text itself (Persian, Arabic or Hebrew script outweighing Latin).
     """
+    from docx import Document
+    from docx.shared import RGBColor
+
     if right_to_left is None:
         right_to_left = is_right_to_left(" ".join(segment.text for segment in segments) or title)
     document = Document()
@@ -238,7 +243,7 @@ def to_docx(
         review = _review_prefix(_effective_confidence(segment), low_confidence_below)
         paragraph = document.add_paragraph()
         stamp = paragraph.add_run(f"{timecode}  ")
-        stamp.font.color.rgb = _TIMECODE_COLOR
+        stamp.font.color.rgb = RGBColor.from_string(_TIMECODE_COLOR)
         body = paragraph.add_run(xml_safe(f"{prefix}{review}{segment.text}"))
         if right_to_left:
             _set_right_to_left(paragraph)
