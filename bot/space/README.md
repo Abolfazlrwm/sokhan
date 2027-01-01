@@ -65,9 +65,9 @@ database, no copy of the audio or the text.
   how long it may be; the quota refills within a day.
 - A free Space sleeps after a period without visits. The first message
   after that waits until the Space has started again.
-- The Whisper engine's accuracy in Sokhan's README was measured on CPU
-  with int8 weights. Here the same weights run on a GPU with float16
-  compute, which has not been measured separately.
+- The [paired CPU and GPU run](https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks#telegram-bot-accuracy)
+  measures short read speech. It does not measure Telegram's compression,
+  noisy conversations or subtitle timing.
 
 ## Accuracy check
 

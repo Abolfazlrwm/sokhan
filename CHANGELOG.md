@@ -61,6 +61,9 @@ Changed. No database migration.
   CPU int8 on the same 37 recordings. One GPU allocation covers independent
   decodes. WER, CER and paired intervals use the 14 clips outside the
   public training splits; the full fixture is a separate diagnostic.
+  The [first comparison](benchmarks/README.md#telegram-bot-accuracy) found
+  no clear difference. The Space shows every held-out disagreement with
+  both transcripts and a link to the recording.
 - The Telegram bot's Space works in groups: `/text` in reply to a voice
   message, an audio file or a video transcribes that message, and other
   group messages are left alone. A recording of a minute or more also gets

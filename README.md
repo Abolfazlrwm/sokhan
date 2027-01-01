@@ -47,6 +47,8 @@ message, an audio file or a video of up to five minutes and it replies with
 the transcript, and with SRT subtitles for a minute or more. In a group,
 reply to a voice message with `/text`. Nothing is stored, and a daily GPU
 quota limits how much it transcribes ([how it works](bot/space/README.md)).
+[Bot accuracy](benchmarks/README.md#telegram-bot-accuracy) compares GPU
+and CPU transcripts on short read speech, not Telegram voice messages.
 
 ## Accuracy
 
