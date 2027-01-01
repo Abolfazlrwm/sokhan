@@ -1,0 +1,55 @@
+name: Bot accuracy
+
+# Manual only: this shares the live bot's ZeroGPU quota.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-space
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the CPU engine and the Space client separately
+        run: |
+          python -m venv "$RUNNER_TEMP/client"
+          "$RUNNER_TEMP/client/bin/python" -m pip install --require-hashes -r deploy/requirements-sync.txt
+          python -m pip install --require-hashes -r backend/requirements.txt
+
+      - name: Decode the fixture on CPU first
+        env:
+          CT2_USE_MKL: "0"
+          CT2_FORCE_CPU_ISA: AVX2
+          ONEDNN_MAX_CPU_ISA: AVX2
+        run: python benchmarks/bot_accuracy.py cpu cpu.json
+
+      - name: Request a single allocation on the live Space
+        env:
+          HF_TOKEN: ${{ secrets.BOT_SPACE_HF_TOKEN || secrets.HF_TOKEN }}
+        run: '"$RUNNER_TEMP/client/bin/python" benchmarks/bot_accuracy.py gpu gpu.json'
+
+      - name: Score and replay without the model
+        run: |
+          python benchmarks/bot_accuracy.py score bot-37.json
+          python benchmarks/bot_accuracy.py verify bot-37.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bot-accuracy
+          path: bot-37.json
+          if-no-files-found: error
+          retention-days: 90

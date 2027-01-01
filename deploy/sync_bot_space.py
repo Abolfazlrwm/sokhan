@@ -56,6 +56,7 @@ HARDWARE = "zero-a10g"
 APP_FILES = (
     "app.py",
     "transcription.py",
+    "bot_fixture.py",
     "telegram_bot.py",
     "index.html",
     "requirements.txt",
@@ -84,6 +85,12 @@ def build_bundle(target: Path) -> None:
         target / "sokhan",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
+    # Only the CC0 recordings go to the Space. References stay on the scoring runner.
+    clips = target / "clips"
+    clips.mkdir()
+    for path in (FIXTURE_MANIFEST.parent / "clips").glob("cv_fa_*.wav"):
+        shutil.copy2(path, clips / path.name)
+    (target / "source.txt").write_text(os.environ.get("GITHUB_SHA", "local"), encoding="ascii")
     (target / "sokhan_bot").mkdir()
     for name in BOT_MODULES:
         shutil.copy2(ROOT / "bot" / "sokhan_bot" / name, target / "sokhan_bot" / name)
@@ -238,7 +245,7 @@ def main() -> int:
             repo_id=SPACE_ID,
             repo_type="space",
             commit_message=f"sync from GitHub {sha}",
-            delete_patterns=["*.py", "*.html", "sokhan/**", "sokhan_bot/**"],
+            delete_patterns=["*.py", "*.html", "sokhan/**", "sokhan_bot/**", "clips/**"],
         )
     print(f"uploaded: {getattr(commit, 'commit_url', None) or 'no change'}")
 

@@ -60,8 +60,15 @@ def segments(
     windows, starts, duration = cut_windows(path, max_seconds)
     if not windows:
         return []
-    decoded = [list(found) for found in decode(windows, language)]
-    merged = merge_chunks(decoded, starts, DEFAULT_OVERLAP_SECONDS, duration)
+    return finish(decode(windows, language), starts, duration)
+
+
+def finish(
+    decoded: Sequence[Sequence[Segment]], starts: list[float], duration: float
+) -> list[Segment]:
+    if len(decoded) != len(starts):
+        raise ValueError("missing or extra decoded window")
+    merged = merge_chunks([list(row) for row in decoded], starts, DEFAULT_OVERLAP_SECONDS, duration)
     return postprocess_segments(merged, get_settings())
 
 

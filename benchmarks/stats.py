@@ -34,7 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 DEFAULT_ITERATIONS = 2000
@@ -86,14 +86,14 @@ def bootstrap_ci(
     iterations: int = DEFAULT_ITERATIONS,
     confidence: float = 0.95,
     seed: int = DEFAULT_SEED,
+    *,
+    metric: Callable[[Sequence[dict]], float] = corpus_wer,
 ) -> tuple[float, float]:
-    """Percentile bootstrap interval of the corpus WER over clips."""
+    """Percentile bootstrap interval over clips (corpus WER by default)."""
     if not clips:
         return 0.0, 0.0
     rng = random.Random(seed)
-    samples = [
-        corpus_wer([clips[rng.randrange(len(clips))] for _ in clips]) for _ in range(iterations)
-    ]
+    samples = [metric([clips[rng.randrange(len(clips))] for _ in clips]) for _ in range(iterations)]
     tail = (1.0 - confidence) / 2.0
     return _percentile(samples, tail), _percentile(samples, 1.0 - tail)
 
@@ -104,8 +104,10 @@ def paired_delta_ci(
     iterations: int = DEFAULT_ITERATIONS,
     confidence: float = 0.95,
     seed: int = DEFAULT_SEED,
+    *,
+    metric: Callable[[Sequence[dict]], float] = corpus_wer,
 ) -> tuple[float, float, float]:
-    """(delta, low, high) for WER(b) - WER(a) on the clips both runs share."""
+    """(delta, low, high) for metric(b) - metric(a) on the clips both runs share."""
     by_audio_b = {clip["audio"]: clip for clip in clips_b}
     pairs = [(clip, by_audio_b[clip["audio"]]) for clip in clips_a if clip["audio"] in by_audio_b]
     if not pairs:
@@ -114,8 +116,8 @@ def paired_delta_ci(
     deltas = []
     for _ in range(iterations):
         sample = [pairs[rng.randrange(len(pairs))] for _ in pairs]
-        deltas.append(corpus_wer([b for _, b in sample]) - corpus_wer([a for a, _ in sample]))
-    delta = corpus_wer([b for _, b in pairs]) - corpus_wer([a for a, _ in pairs])
+        deltas.append(metric([b for _, b in sample]) - metric([a for a, _ in sample]))
+    delta = metric([b for _, b in pairs]) - metric([a for a, _ in pairs])
     tail = (1.0 - confidence) / 2.0
     return delta, _percentile(deltas, tail), _percentile(deltas, 1.0 - tail)
 
