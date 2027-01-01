@@ -21,34 +21,48 @@ models:
 The Telegram bot of [Sokhan](https://github.com/Abolfazlrwm/sokhan) without
 the rest of the service: send [@sokhan_repo_bot](https://t.me/sokhan_repo_bot)
 a voice message or an audio or video file of up to five minutes and it
-answers with the Persian transcript. The same engine is available to
-scripts as the `/transcribe` endpoint:
+answers with the Persian transcript, and with SRT subtitles when the
+recording is a minute or longer. In a group, reply to a voice message with
+`/text`.
+
+The same engine is available to scripts: `/transcribe` returns the
+transcript, `/segments` the same transcript as a JSON list of
+`{"start", "end", "text"}` with times in seconds.
 
 ```python
 from gradio_client import Client, handle_file
 
 client = Client("Abol0pati/sokhan-bot")
 print(client.predict(handle_file("voice.ogg"), api_name="/transcribe"))
+print(client.predict(handle_file("voice.ogg"), api_name="/segments"))
 ```
 
 ## How it works
 
 Telegram posts each update to `/telegram`. The Space answers at once and
-queues the file for one worker, which downloads it to a temporary
-directory, transcribes it and replies. The file is cut into the product's
-pause-cut windows on the CPU, all windows are decoded in one ZeroGPU call
-with the product's Whisper engine (`ENGINE=whisper`: beam 5, VAD,
-language-drift retry), and the result is merged and post-processed as in
-the API. Nothing is stored: no account, no database, no copy of the audio
-or the text.
+queues the file for one worker; a file behind others is told its place in
+the queue. The worker replies to the recording with a status message
+("converting 42 seconds of audio"), downloads the file to a temporary
+directory, transcribes it through `/segments` and edits the status message
+into the transcript. A transcript longer than one Telegram message follows
+in further replies, and a recording of a minute or more also gets an SRT
+file. In groups the bot reads only commands: `/text` in reply to a voice
+message, an audio file or a video transcribes that message.
+
+The file is cut into the product's pause-cut windows on the CPU, all
+windows are decoded in one ZeroGPU call with the product's Whisper engine
+(`ENGINE=whisper`: beam 5, VAD, language-drift retry), and the result is
+merged and post-processed as in the API. Nothing is stored: no account, no
+database, no copy of the audio or the text.
 
 ## Limits
 
 - Five minutes per file, and 20 MB, the most the Bot API lets a bot
   download.
 - GPU time comes from the daily ZeroGPU quota of the account the bot calls
-  with. When it runs out, the bot says so; it is back once the quota
-  resets.
+  with, and ZeroGPU refuses a call that asks for more than is left. The
+  bot then says so and, when there is still room for a shorter recording,
+  how long it may be; the quota refills within a day.
 - A free Space sleeps after a period without visits. The first message
   after that waits until the Space has started again.
 - The Whisper engine's accuracy in Sokhan's README was measured on CPU
@@ -59,9 +73,10 @@ or the text.
 
 The code is in [`bot/space/`](https://github.com/Abolfazlrwm/sokhan/tree/main/bot/space).
 The [Bot Space workflow](https://github.com/Abolfazlrwm/sokhan/blob/main/.github/workflows/bot-space.yml)
-uploads it with the engine code from `backend/sokhan`, checks that the
-endpoint transcribes a test clip, registers the webhook with Telegram and
-checks that the Space reaches the Bot API.
+uploads it with the engine code from `backend/sokhan`, checks that
+`/segments` transcribes a test clip, registers the webhook, the command
+menus and the bot's descriptions with Telegram, and checks that the Space
+reaches the Bot API.
 
 ## Model and license
 

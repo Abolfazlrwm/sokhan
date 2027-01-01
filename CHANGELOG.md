@@ -57,6 +57,17 @@ Changed. No database migration.
   builds the WebAssembly in a job that holds no Space token.
 - `benchmarks/stats.py` reads the sessions `browser_asr.mjs` writes, so the
   browser figures can be recomputed from the committed results.
+- The Telegram bot's Space works in groups: `/text` in reply to a voice
+  message, an audio file or a video transcribes that message, and other
+  group messages are left alone. A recording of a minute or more also gets
+  its transcript as SRT subtitles. The bot replies to the recording with
+  one status message that becomes the transcript, tells a file behind
+  others its place in the queue, and no longer transcribes a file twice
+  when Telegram sends its update again. When the GPU quota is short it
+  says how long a recording may still be. The deploy sets the command menus and the bot's
+  descriptions, and the Space has a `/segments` endpoint: the transcript
+  as timed segments in JSON. `sokhan.core.formats` loads python-docx only
+  for the Word export, so the Space can bundle it without the library.
 
 ### Changed
 

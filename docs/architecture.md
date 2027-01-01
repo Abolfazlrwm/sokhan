@@ -285,13 +285,17 @@ new callbacks or call an LLM. They are **not** redactions.
 `bot/space/` runs a reduced bot on a Hugging Face ZeroGPU Space and does
 not use the API, the database or Celery. Telegram posts each update to the
 Space's `/telegram` route, which answers quick replies in the webhook
-response and queues a file for one worker thread. The worker downloads it
-to a temporary directory and calls the Space's queued `/transcribe`
-endpoint, which cuts the product's pause-cut windows on the CPU, decodes
-all of them in one `@spaces.GPU` call with `FasterWhisperTranscriber`, and
-merges and post-processes them as step 3 does. The bot calls `/transcribe`
-through the public address with the owner's token, so ZeroGPU counts the
-GPU time against that account. Nothing is stored. The *Bot Space* workflow
-uploads the app with `backend/sokhan`, checks the endpoint on a fixture
-clip, registers the webhook and waits until the Space has reached the Bot
-API, which the bot link on its page shows.
+response and queues a file for one worker thread; in groups it reads only
+`/text` in reply to a recording. The worker replies with a status message,
+downloads the file to a temporary directory and calls the Space's queued
+`/segments` endpoint, which cuts the product's pause-cut windows on the
+CPU, decodes all of them in one `@spaces.GPU` call with
+`FasterWhisperTranscriber`, and merges and post-processes them as step 3
+does. The status message is edited into the transcript, and a recording
+of a minute or more also gets `to_srt` subtitles. The bot calls
+`/segments` through the public address with the owner's token, so ZeroGPU
+counts the GPU time against that account. Nothing is stored. The *Bot
+Space* workflow uploads the app with `backend/sokhan`, checks `/segments`
+on a fixture clip, registers the webhook, command menus and descriptions,
+and waits until the Space has reached the Bot API, which the bot link on
+its page shows.
