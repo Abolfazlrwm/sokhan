@@ -16,10 +16,13 @@ on:
 permissions:
   contents: read
 
+env:
+  TARGET: ${{ inputs.target || 'checkout' }}
+
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -32,9 +35,11 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      # The live demo has it; a checkout is served as it would be published.
+      - name: Build TinyASR's WebAssembly into the checkout
+        if: env.TARGET == 'checkout'
+        run: sh space/build_tinyasr_wasm.sh space/tinyasr
       - name: Measure shipped checkpoints on the same CPU and fixture
-        env:
-          TARGET: ${{ inputs.target || 'checkout' }}
         run: |
           if [[ "$TARGET" == live ]]; then
             url='https://abol0pati-sokhan-fa-demo.static.hf.space/index.html'
@@ -46,6 +51,7 @@ jobs:
             curl --retry 8 --retry-all-errors --retry-delay 1 --fail --silent "$url" >/dev/null
           fi
           mkdir results
+          node benchmarks/browser_asr.mjs "$url" tinyasr-fa results/tinyasr.json
           node benchmarks/browser_asr.mjs "$url" Xenova/whisper-small results/small.json
           node benchmarks/browser_asr.mjs "$url" armantee/whisper-base-persian-onnx results/persian.json
       - name: Retain individual transcripts and scores

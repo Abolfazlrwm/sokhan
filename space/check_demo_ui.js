@@ -57,6 +57,7 @@ const staticChecks = [
   [/<option value="Xenova\/whisper-small"/, "multilingual small remains available"],
   [/<option value="armantee\/whisper-base-persian-onnx" selected/, "Persian-tuned CPU default"],
   [/<option value="onnx-community\/whisper-large-v3-turbo"/, "turbo option present"],
+  [/<option value="tinyasr-fa"/, "TinyASR option present"],
 ];
 for (const [re, label] of staticChecks) {
   if (!re.test(indexHtml)) {
@@ -476,3 +477,103 @@ vm.runInContext(`(async () => {
   if (modes.join() !== "false,true" || empty.length) throw Error("empty passes should stop after one retry");
 })()`, scope).then(() => console.log("check_demo_ui: OK"))
   .catch(error => { console.error(error); process.exitCode = 1; });
+// TinyASR's worker: the pins the server checks, and the messages demo.js
+// reads, with a stand-in for the WebAssembly exports. browser_asr.mjs runs
+// the real build.
+const tinyWorkerJs = fs.readFileSync(path.join(__dirname, "tinyasr-worker.js"), "utf8");
+const serverEngine = fs.readFileSync(
+  path.join(__dirname, "..", "backend", "sokhan", "core", "tinyasr.py"),
+  "utf8",
+);
+function failTiny(message) {
+  console.error("FAIL (tinyasr-worker.js):", message);
+  process.exit(1);
+}
+const posted = [];
+const tinyScope = vm.createContext({
+  self: {
+    postMessage: (message) => posted.push(message),
+    location: { origin: "https://demo.example", href: "https://demo.example/tinyasr-worker.js" },
+  },
+  console,
+  performance,
+  TextDecoder,
+  TextEncoder,
+});
+vm.runInContext(tinyWorkerJs, tinyScope);
+const pins = vm.runInContext("({ revision: TINYASR_REVISION, files: TINYASR_FILES, beam: BEAM })", tinyScope);
+if (pins.revision !== /^PINNED_REVISION = "([0-9a-f]{40})"/m.exec(serverEngine)[1]) {
+  failTiny("the Hub commit differs from the server's PINNED_REVISION");
+}
+for (const file of Object.values(pins.files)) {
+  const pinned = new RegExp(`"${file.name}": "([0-9a-f]{64})"`).exec(serverEngine);
+  if (!pinned || pinned[1] !== file.sha256) failTiny(`${file.name}: SHA-256 differs from the server's`);
+}
+if (pins.beam !== Number(/^BEAM = (\d+)/m.exec(serverEngine)[1])) failTiny("beam differs from the server's");
+
+const calls = vm.runInContext(`(() => {
+  const memory = { buffer: new ArrayBuffer(1 << 20) };
+  let top = 1024;
+  const queue = [];
+  const calls = { pushed: 0, freed: false, language: null, beam: null };
+  const allocate = (n) => {
+    const pointer = top;
+    top += Math.ceil(n / 16) * 16;
+    return pointer;
+  };
+  const writeString = (text) => {
+    const bytes = new TextEncoder().encode(text + "\\0");
+    const pointer = allocate(bytes.length);
+    new Uint8Array(memory.buffer).set(bytes, pointer);
+    return pointer;
+  };
+  tiny = {
+    memory,
+    tinyasr_alloc: allocate,
+    tinyasr_dealloc: () => {},
+    tinyasr_file_new: (_models, language, beam) => {
+      calls.language = readString(language);
+      calls.beam = beam;
+      return 7;
+    },
+    tinyasr_file_push: (_file, _pointer, n) => {
+      calls.pushed += n;
+      if (calls.pushed === 5 * 16000) {
+        queue.push([
+          { text: "سلام", start: 0.5, end: 0.9 },
+          { text: "،", start: 0.9, end: 0.9, join: true },
+          { text: "خوبی", start: 1, end: 1.4 },
+        ]);
+      }
+    },
+    tinyasr_file_next: () => (queue.length ? writeString(JSON.stringify(queue.shift())) : 0),
+    tinyasr_file_finish: () => queue.push([{ text: "بله", start: 6, end: 6.3 }]),
+    tinyasr_file_free: () => {
+      calls.freed = true;
+    },
+  };
+  models = 1;
+  transcribe(new Float32Array(7 * 16000));
+  return calls;
+})()`, tinyScope);
+if (calls.language !== "fa" || calls.beam !== 4) failTiny("decodes Persian with the server's beam");
+if (calls.pushed !== 7 * 16000 || !calls.freed) failTiny("pushes every sample and frees the file");
+const progress = posted.filter((message) => message.type === "chunk-progress");
+if (progress.length !== 2 || progress[1].payload.done !== 2 || progress[1].payload.total !== 2) {
+  failTiny("one progress message per 5-second block");
+}
+const reply = posted[posted.length - 1];
+if (
+  reply.type !== "result" ||
+  reply.payload.device !== "wasm" ||
+  reply.payload.windows !== 2 ||
+  reply.payload.text !== "سلام، خوبی بله" ||
+  JSON.stringify(reply.payload.segments) !==
+    JSON.stringify([
+      { start: 0.5, end: 1.4, text: "سلام، خوبی" },
+      { start: 6, end: 6.3, text: "بله" },
+    ])
+) {
+  failTiny("the result: one segment per piece, joined words, the page's device name");
+}
+console.log("check_demo_ui: TinyASR worker OK");

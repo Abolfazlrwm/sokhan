@@ -57,3 +57,6 @@ site/openapi.json
 # Built from the archived browser results (offline preview / Pages deploy).
 /benchmarks/listen.html
 /site/listen/
+
+# space/build_tinyasr_wasm.sh output, built by the workflows that publish or measure the demo
+/space/tinyasr/

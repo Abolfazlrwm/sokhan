@@ -1,8 +1,9 @@
 import { captionCues, serializeCaptions } from "./captions.js?v=1";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
-// resampling to 16 kHz mono, and talking to the transformers.js worker.
-// All inference happens client-side; see worker.js.
+// resampling to 16 kHz mono, and talking to the worker of the chosen model:
+// transformers.js in worker.js, TinyASR in tinyasr-worker.js. All inference
+// happens client-side.
 //
 // Reliability notes (this section is the fix for the "eternal processing"
 // bug): audio is decoded in an AudioContext at its own rate and then
@@ -39,6 +40,10 @@ const SAMPLES = [
 // the CPU default. The user's manual pick is remembered, but only restored
 // when the browser can still run it.
 const TURBO_MODEL = "onnx-community/whisper-large-v3-turbo";
+// TinyASR's Persian pack, the server's default engine, in its WebAssembly
+// build (tinyasr-worker.js). Not a Hub repository id: no transformers.js
+// pipeline loads it.
+const TINYASR_MODEL = "tinyasr-fa";
 // The Sokhan fine-tune for the browser (notebook cell 11 publishes it). It
 // is NOT listed statically: the option is injected only when the Hub actually
 // serves the repo, so an unpublished export can never break the picker. Once
@@ -523,6 +528,7 @@ function setStage(n) {
 // Worker plumbing
 
 let worker = null;
+let workerScript = null; // which of the two workers `worker` runs
 let busy = false;
 let sampleRequest = null;
 let runId = 0; // generation counter: any late async callback from a
@@ -595,8 +601,13 @@ function wireWorker() {
   };
 }
 
-function spawnWorker() {
-  worker = new Worker("worker.js?v=7", { type: "module" });
+function workerScriptFor(modelId) {
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=1" : "worker.js?v=7";
+}
+
+function spawnWorker(script = workerScriptFor(modelSel.value)) {
+  worker = new Worker(script, { type: "module" });
+  workerScript = script;
   wireWorker();
 }
 
@@ -878,7 +889,14 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref) {
     setStage(3); // worker will drop back to stage 2 if the model needs downloading
     setBaseStatus("در حال آماده‌سازی مدل روی این دستگاه …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
-    if (!worker) spawnWorker();
+    // A model of the other worker replaces the current one; the
+    // transformers.js models it held are reloaded from the browser's cache.
+    const script = workerScriptFor(modelSel.value);
+    if (worker && workerScript !== script) {
+      worker.terminate();
+      worker = null;
+    }
+    if (!worker) spawnWorker(script);
     worker.postMessage(
       { kind: "transcribe", audio, modelId: modelSel.value, seconds, detailedTimes: stampChk.checked },
       [audio.buffer]

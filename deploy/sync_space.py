@@ -19,8 +19,9 @@ from huggingface_hub import HfApi
 
 SPACE_REPO_ID = "Abol0pati/sokhan-fa-demo"
 
-# Files for the static page only - gradio/ is the self-hostable app.
-IGNORE_PATTERNS = ["gradio/**", "gradio/*", "__pycache__/**", "*.pyc"]
+# Files for the static page only - gradio/ is the self-hostable app. The
+# WebAssembly that build_tinyasr_wasm.sh writes to tinyasr/ goes up with it.
+IGNORE_PATTERNS = ["gradio/**", "gradio/*", "__pycache__/**", "*.pyc", "*.sh"]
 
 
 def main() -> int:
