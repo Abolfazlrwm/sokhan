@@ -15,6 +15,8 @@ Changed. No database migration.
 
 ### Added
 
+- Import SRT and WebVTT locally, shift a full track in one undoable edit,
+  and trim or repeat a cue on the waveform without running recognition.
 - Export styled ASS subtitles, review reading speed and timing, and preview
   portrait captions with word highlights when TinyASR provides matching times.
 - Preview editable subtitles on local video, change the typeface, size,

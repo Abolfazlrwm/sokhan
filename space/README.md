@@ -61,9 +61,11 @@ selected result. A separate single recording saves only that result. It
 never includes media, the glossary, uncommitted drafts or undo history.
 The file is plain text: keep it private. **باز کردن پروژه** validates it
 before replacing the current work. To play the recording again, select
-it explicitly. Reattachment checks duration within one second, not content
-identity. It uses the media player directly without rebuilding the waveform
-or running recognition again.
+it explicitly. For recognized tracks, reattachment checks duration within
+one second, not content identity. Playback does not re-run recognition. Choose **ساخت موج صدا**
+to decode the attached file locally for trimming. This reads the whole file
+into memory, so the usual 60 MiB limit (20 MiB in low-memory mode) applies.
+Playback and manual timing remain available if decoding fails.
 
 **حالت کم‌حافظه** is opt-in. It checks the 20 MiB and five-minute limits
 before reading selected files into memory, retains four undo steps, limits
@@ -89,6 +91,28 @@ to edit it. Switching results releases the previous playback URL. The ZIP
 contains numbered UTF-8 text files and, for timed results, SRT, WebVTT and ASS.
 Failed, cancelled and empty results have no archive entries. Download before
 replacing the batch or closing the page. To resume editing, save a project.
+
+**ورود زیرنویس** opens UTF-8 SRT and WebVTT without loading a model. Import
+keeps plain text and timestamps, joins wrapped lines, and drops common
+formatting tags, style blocks and cue settings. It does not reconstruct
+word times. Bad timing, missing text or out-of-order starts stop import
+before replacing the current project. The editor accepts up to 10,000
+cues of 4,000 characters each within the existing project size limits.
+
+Before attaching media, imported subtitles use the 30-minute editing limit.
+A connected recording may have trailing silence, but must fit all original
+and edited cues, including undo history. Shift the whole track earlier or
+later in seconds; a shift outside the timeline is rejected rather than
+clipped. Word timings on recognized tracks move with the cues. Undo restores
+the previous track in one step.
+
+In the editor, drag the upper handle to change the start and the lower one
+to change the end. The waveform shows an amplitude envelope, not sample-level
+alignment. The arrow keys move a focused handle by one millisecond. Preview
+the draft with Alt+Enter (repeat or stop; minimum half a second), save with
+Ctrl+Enter or Command+Enter, or discard with Escape. Alt+Up/Down moves between
+cues once the draft is saved or discarded. These shortcuts are local to the
+editor and leave text composition and native undo alone.
 
 Edit the cue text and boundaries in seconds. Split at a word boundary and
 choose the split time, or merge with the next cue. New timings must fit the

@@ -109,6 +109,17 @@
   .wave { position: relative; margin-block: 12px; height: 76px; background: var(--tint); border-radius: 10px; }
   .wave canvas, .wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
   .wave input { opacity: 0; cursor: pointer; }
+  #cut-track { position: relative; margin: 8px 10px; height: 96px; background: var(--tint); border-radius: 8px; }
+  #cut-peaks, #cut-region { position: absolute; top: 0; height: 100%; }
+  #cut-peaks { width: 100%; left: 0; }
+  #cut-region { background: #299c8626; border-inline: 2px solid var(--accent); pointer-events: none; }
+  #cut-track input { position: absolute; left: -10px; width: calc(100% + 20px); margin: 0; height: 48px; appearance: none; background: transparent; cursor: ew-resize; }
+  #trim-from { top: 0; }
+  #trim-to { bottom: 0; }
+  #cut-track input::-webkit-slider-thumb { appearance: none; width: 20px; height: 32px; background: var(--accent); border: 2px solid var(--card); border-radius: 6px; }
+  #cut-track input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 32px; background: var(--accent); border: 2px solid var(--card); border-radius: 6px; }
+  #cut-track input::-moz-range-track { background: transparent; }
+  #trim-time { font-variant-numeric: tabular-nums; font-size: .9rem; }
   #loop-range { position: absolute; inset-block: 0; background: #24978930; border-inline: 2px solid var(--accent); pointer-events: none; }
   #cursor { position: absolute; height: 100%; width: 2px; left: 0; background: var(--err); pointer-events: none; }
   #find { flex: 1 1 160px; }
@@ -157,6 +168,7 @@
     </div>
     <div class="row">
       <label class="pick">باز کردن پروژه<input type="file" id="open-project" accept=".json,application/json"></label>
+      <label class="pick">ورود زیرنویس<input type="file" id="open-subtitles" accept=".srt,.vtt,text/vtt,application/x-subrip" aria-label="ورود زیرنویس SRT یا WebVTT"></label>
       <button class="mini" id="save-project" disabled>ذخیرهٔ پروژه</button>
       <button class="mini" id="theme" aria-pressed="false">حالت تاریک</button>
     </div>
@@ -239,6 +251,7 @@
         <output dir="ltr" id="clock" aria-live="off"></output>
         <button id="clear-audio" class="mini">بستن پخش</button>
       </div>
+      <button class="mini" id="build-wave" hidden>ساخت موج صدا برای ویرایش</button>
       <p id="signal" role="status"></p>
       <div id="screen" hidden>
         <video id="video" controls playsinline preload="metadata" aria-label="پیش‌نمایش ویدیو" dir="ltr"></video>
@@ -301,6 +314,21 @@
           <label for="cue-index">بخش موردنظر</label>
           <select id="cue-index"></select>
           <div class="row">
+            <button class="mini" id="cue-prev">بخش قبلی</button>
+            <button class="mini" id="cue-next">بخش بعدی</button>
+            <button class="mini" id="cue-loop">تکرار بخش</button>
+          </div>
+          <div id="trim" hidden>
+            <div class="trow"><strong>برش روی موج</strong><output id="trim-time" dir="ltr"></output></div>
+            <div id="cut-track" dir="ltr">
+              <canvas id="cut-peaks" width="1200" height="144" aria-hidden="true"></canvas>
+              <span id="cut-region"></span>
+              <input id="trim-from" type="range" step="1" aria-label="شروع بخش به میلی‌ثانیه">
+              <input id="trim-to" type="range" step="1" aria-label="پایان بخش به میلی‌ثانیه">
+            </div>
+            <p>دستگیرهٔ بالا برای شروع و پایینی برای پایان است. با کلیدهای چپ و راست هر بار ۱ میلی‌ثانیه جابه‌جا شوید. برای نگه‌داشتن تغییر، «ثبت تغییر» را بزنید.</p>
+          </div>
+          <div class="row">
             <label>شروع (ثانیه)<input id="cue-from" inputmode="decimal" dir="ltr" maxlength="16"></label>
             <label>پایان (ثانیه)<input id="cue-to" inputmode="decimal" dir="ltr" maxlength="16"></label>
           </div>
@@ -312,6 +340,7 @@
             <button class="mini" id="cue-play">پخش از این بخش</button>
             <button class="mini" id="cue-undo">برگرداندن</button>
           </div>
+          <p>داخل ویرایشگر: <bdi>Ctrl + Enter</bdi> ثبت، <bdi>Alt + ↑ / ↓</bdi> بخش قبلی و بعدی، <bdi>Alt + Enter</bdi> تکرار یا توقف و <bdi>Esc</bdi> لغو پیش‌نویس.</p>
           <label for="cue-cut">زمان تقسیم (ثانیه)</label>
           <input id="cue-cut" inputmode="decimal" dir="ltr" maxlength="16">
           <p>نشانگر را بین دو واژه بگذارید. زمان پیشنهادی میانهٔ بخش است؛ می‌توانید آن را عوض کنید.</p>
@@ -320,6 +349,15 @@
             <button class="mini" id="cue-merge">ادغام با بخش بعدی</button>
             <button class="mini" id="cue-reset">بازگشت به خروجی اولیه</button>
           </div>
+          <details>
+            <summary>همگام‌سازی همهٔ بخش‌ها</summary>
+            <div class="row">
+              <label>زمان (ثانیه)<input id="shift-by" inputmode="decimal" dir="ltr" maxlength="16" value="0.25"></label>
+              <label>جهت<select id="shift-direction"><option value="later">دیرتر</option><option value="earlier">زودتر</option></select></label>
+              <button class="mini" id="shift-all">اعمال به همه</button>
+            </div>
+            <p>زمان واژه‌ها هم جابه‌جا می‌شود. اگر یک بخش از محدوده بیرون بیفتد، هیچ تغییری ثبت نمی‌شود.</p>
+          </details>
           <p id="cue-status" role="status"></p>
         </div>
       </details>
@@ -389,6 +427,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=15"></script>
+<script type="module" src="demo.js?v=16"></script>
 </body>
 </html>

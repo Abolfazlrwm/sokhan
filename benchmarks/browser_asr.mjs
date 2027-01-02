@@ -43,6 +43,36 @@ function edits(reference, hypothesis) {
   }
   return row[hypothesis.length];
 }
+// Keep synthetic cue text and edits outside the measured recognition run.
+async function checkSubtitleTimeline(page, file) {
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#open-subtitles").setInputFiles({
+    name: "edit.vtt", mimeType: "text/vtt",
+    buffer: Buffer.from("WEBVTT\n\n00:00.100 --> 00:00.450\nیک\n\n00:00.500 --> 00:00.800\nدو\n"),
+  });
+  await page.locator("#relink-row").waitFor({state: "visible"});
+  await page.locator("#relink").setInputFiles(file);
+  await page.locator("#build-wave").click();
+  await page.locator("#editor > summary").click();
+  const start = page.locator("#trim-from");
+  await start.waitFor({state: "visible"});
+  await start.press("ArrowRight");
+  if (await page.locator("#cue-from").inputValue() !== "0.101") throw new Error("Wrong trim step");
+  const line = page.locator("#cue-line");
+  await line.press("Control+Enter");
+  await line.press("Alt+ArrowDown");
+  if (await line.inputValue() !== "دو") throw new Error("Cue navigation lost the selection");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"), page.locator("#dl-srt").click(),
+  ]);
+  const text = await readFile(await download.path(), "utf8");
+  if (!text.includes("00:00:00,101 --> 00:00:00,450")) throw new Error("Trim not saved in SRT");
+  if (await page.evaluate(() => Boolean(window.asrReply))) throw new Error("Import ran recognition");
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+    throw new Error("The cue editor overflows the mobile viewport");
+  }
+}
+
 // A short local screen recording tests the video element independently of
 // audio decoding. No user media or benchmark references enter the project.
 async function checkVideoPreview(browser, page) {
@@ -191,7 +221,7 @@ try {
       await page.waitForFunction(() => document.querySelectorAll("#batch-list button:enabled").length === 2,
         null, {timeout: 120000});
       await page.locator("#batch-list button").first().click();
-      await page.locator("#editor summary").click();
+      await page.locator("#editor > summary").click();
       const line = page.locator("#cue-line");
       const original = await line.inputValue();
       await line.fill("نمونهٔ آزمایشی");
@@ -225,6 +255,7 @@ try {
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
         throw new Error("The mobile studio scrolls horizontally");
       }
+      await checkSubtitleTimeline(page, resolve(data, rows[0].audio));
       await checkVideoPreview(browser, page);
     }
   }

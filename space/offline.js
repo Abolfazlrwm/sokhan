@@ -2,13 +2,13 @@
 // the TinyASR worker. Recordings, API calls and third-party URLs never enter this cache.
 const scope = self.registration.scope;
 const prefix = `sokhan-shell:${scope}:`;
-const version = "15";
+const version = "16";
 const name = prefix + version;
 const page = new URL("index.html", scope).href;
 const assets = [
   page,
-  ...["app.webmanifest", "sokhan-192.png", "sokhan-512.png", "studio.js?v=3",
-      "demo.js?v=15", "captions.js?v=2", "tinyasr-worker.js?v=4",
+  ...["app.webmanifest", "sokhan-192.png", "sokhan-512.png", "studio.js?v=4",
+      "demo.js?v=16", "captions.js?v=2", "tinyasr-worker.js?v=4",
       "tinyasr/tinyasr.wasm", "tinyasr/tinyasr-relaxed.wasm"].map(path => new URL(path, scope).href),
 ];
 

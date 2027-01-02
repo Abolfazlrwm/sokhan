@@ -1,8 +1,8 @@
 import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=2";
 import {
-  milliseconds, editCues, parseTerms, previewTerms, batchArchive,
+  milliseconds, readSubtitles, shiftCues, editCues, parseTerms, previewTerms, batchArchive,
   PROJECT_LIMIT, defaultStyle, readProject, writeProject, cueAt,
-} from "./studio.js?v=3";
+} from "./studio.js?v=4";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -639,7 +639,12 @@ $("mark-out").onclick = () => {
     $("loop-state").textContent = "پایان را دست‌کم نیم ثانیه بعد از شروع انتخاب کنید.";
     return;
   }
-  loopEnd = player.currentTime;
+  return repeatRange(loopStart, player.currentTime);
+};
+
+function repeatRange(start, end) {
+  loopStart = start;
+  loopEnd = end;
   const range = $("loop-range");
   range.style.left = `${100 * loopStart / lastAudioSeconds}%`;
   range.style.width = `${100 * (loopEnd - loopStart) / lastAudioSeconds}%`;
@@ -647,7 +652,7 @@ $("mark-out").onclick = () => {
   $("mark-out").disabled = true;
   $("loop-state").textContent = `تکرار از ${loopTime(loopStart)} تا ${loopTime(loopEnd)}`;
   return playFrom(loopStart);
-};
+}
 $("clear-loop").onclick = clearLoop;
 
 function inspectSignal(audio, bins) {
@@ -707,6 +712,10 @@ function closeRecording() {
   URL.revokeObjectURL(recordingURL);
   recordingURL = null;
   currentPeaks = null;
+  $("build-wave").onclick = null;
+  $("build-wave").hidden = $("trim").hidden = true;
+  $("cue-loop").disabled = true;
+  $("cut-peaks").getContext("2d")?.clearRect(0, 0, 1200, 144);
   activeHit = -1;
   $("relink-row").hidden = !lastResult;
   $("cue-play").disabled = true;
@@ -737,17 +746,67 @@ function updateClock() {
 }
 
 let currentPeaks = null;
-function drawWave() {
-  const canvas = $("peaks");
+function drawPeaks(canvas, from, to) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!currentPeaks) return;
   ctx.fillStyle = document.documentElement?.dataset.theme === "dark" ? "#66cfb8" : "#157f70";
-  currentPeaks.forEach((peak, i) => {
+  const perMs = currentPeaks.length / (lastAudioSeconds * 1000);
+  const step = (to - from) * perMs / 300;
+  for (let i = 0; i < 300; i++) {
+    const first = from * perMs + i * step;
+    const end = Math.min(currentPeaks.length, Math.ceil(first + step));
+    let peak = 0;
+    for (let bin = Math.floor(first); bin < end; bin++) peak = Math.max(peak, currentPeaks[bin]);
     const height = Math.max(2, Math.min(1, peak) * canvas.height);
     ctx.fillRect(i * 4, (canvas.height - height) / 2, 3, height);
-  });
+  }
+}
+
+function drawWave() {
+  drawPeaks($("peaks"), 0, lastAudioSeconds * 1000);
+  if (!$("trim").hidden) drawPeaks($("cut-peaks"), Number($("trim-from").min), Number($("trim-to").max));
+}
+
+function setPeaks(audio) {
+  const bins = Math.max(300, Math.ceil(audio.length * 50 / SAMPLE_RATE));
+  const {peaks, warnings} = inspectSignal(audio, bins);
+  currentPeaks = peaks;
+  $("waveform").hidden = false;
+  $("signal").textContent = warnings.join(" ");
+  $("signal").classList.toggle("warn", warnings.length > 0);
+  drawWave();
+}
+
+async function rebuildWave(blob) {
+  const url = recordingURL;
+  const button = $("build-wave");
+  button.disabled = true;
+  $("signal").textContent = "در حال ساخت موج روی دستگاه…";
+  try {
+    if (blob.size > FILE_CAP_MB * 1024 * 1024) {
+      throw new Error(`برای ساخت موج، فایل باید حداکثر ${faDigits(FILE_CAP_MB)} مگابایت باشد.`);
+    }
+    if (economy.checked) await checkBudget(blob, false);
+    if (recordingURL !== url) return;
+    const bytes = await blob.arrayBuffer();
+    if (recordingURL !== url) return;
+    const {audio, seconds} = await decodeTo16k(bytes);
+    if (recordingURL !== url) return;
+    if (Math.abs(seconds - lastAudioSeconds) > 0.1) {
+      throw new Error("مدت صدای خوانده‌شده با زمان پخش رسانه یکسان نیست.");
+    }
+    setPeaks(audio);
+    button.hidden = true;
+    button.onclick = null;
+    refreshTrim();
+    setStatus("موج صدا آماده است. مرزها را در ویرایشگر تنظیم کنید.");
+  } catch (error) {
+    if (recordingURL === url) $("signal").textContent = `${error.message} زمان‌ها را دستی وارد کنید یا یک فایل WAV متصل کنید.`;
+  } finally {
+    if (recordingURL === url) button.disabled = false;
+  }
 }
 
 function isVideo(blob) {
@@ -755,16 +814,16 @@ function isVideo(blob) {
 }
 
 function openRecording(blob, audio) {
-  const { peaks, warnings } = audio ? inspectSignal(audio, 300) : { peaks: null, warnings: [] };
   $("waveform").hidden = !audio;
-  currentPeaks = peaks;
-  drawWave();
+  const button = $("build-wave");
+  button.hidden = Boolean(audio);
+  button.disabled = false;
+  button.onclick = audio ? null : () => rebuildWave(blob);
+  if (audio) setPeaks(audio);
   player = isVideo(blob) ? videoPlayer : audioPlayer;
   audioPlayer.hidden = player !== audioPlayer;
   $("screen").hidden = player !== videoPlayer;
   $("relink-row").hidden = true;
-  $("signal").textContent = warnings.join(" ");
-  $("signal").classList.toggle("warn", warnings.length > 0);
   $("play-error").textContent = "";
   $("listen").hidden = false;
   seek.max = String(lastAudioSeconds);
@@ -995,7 +1054,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "15") throw new Error("Incomplete offline shell");
+  if (version !== "16") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -1151,6 +1210,68 @@ function clearReview() {
   $("video-style").hidden = $("quality").hidden = true;
 }
 
+function paintTrim(from, to) {
+  const start = Number($("trim-from").min);
+  const span = Number($("trim-from").max) - start;
+  $("trim-from").value = String(from);
+  $("trim-to").value = String(to);
+  $("cut-region").style.left = `${100 * (from - start) / span}%`;
+  $("cut-region").style.width = `${100 * (to - from) / span}%`;
+  $("trim-time").textContent = faDigits(`${(from / 1000).toFixed(3)} – ${(to / 1000).toFixed(3)}`);
+}
+
+function refreshTrim() {
+  $("trim").hidden = true;
+  if (!currentPeaks || !lastResult?.cues.length) return;
+  let from, to;
+  try {
+    from = milliseconds($("cue-from").value);
+    to = milliseconds($("cue-to").value);
+  } catch {
+    return;
+  }
+  if (from >= to || to > lastResult.duration) return;
+  const start = Math.max(0, from - 1500);
+  const end = Math.min(lastResult.duration, to + 1500);
+  for (const field of [$("trim-from"), $("trim-to")]) {
+    field.min = String(start);
+    field.max = String(end);
+  }
+  $("trim").hidden = false;
+  drawPeaks($("cut-peaks"), start, end);
+  paintTrim(from, to);
+}
+
+function draftRange() {
+  const from = milliseconds($("cue-from").value);
+  const to = milliseconds($("cue-to").value);
+  if (from >= to || to > lastResult.duration) throw new Error("زمان شروع و پایان بخش را بررسی کنید.");
+  return {from, to};
+}
+
+for (const edge of ["from", "to"]) {
+  const field = $("trim-" + edge);
+  field.oninput = () => {
+    const index = Number(cueIndex.value);
+    const {from, to} = draftRange();
+    const left = edge === "from";
+    const min = left ? (lastResult.cues[index - 1]?.to ?? 0) : from + 1;
+    const max = left ? to - 1 : (lastResult.cues[index + 1]?.from ?? lastResult.duration);
+    if (min > max || min > Number(field.max) || max < Number(field.min)) {
+      paintTrim(from, to);
+      cueStatus.textContent = "مرز بخش کناری را ابتدا اصلاح کنید.";
+      return;
+    }
+    const value = Math.min(max, Math.max(min, Number(field.value)));
+    $("cue-" + edge).value = String(value / 1000);
+    markDraft();
+    paintTrim(left ? value : from, left ? to : value);
+    clearLoop();
+    player.pause();
+    player.currentTime = value / 1000;
+  };
+}
+
 function chooseCue(index) {
   const cue = lastResult.cues[index];
   cueIndex.value = String(index);
@@ -1161,7 +1282,10 @@ function chooseCue(index) {
   $("cue-merge").disabled = index + 1 === lastResult.cues.length;
   $("cue-undo").disabled = !lastResult.history.length;
   $("cue-reset").disabled = lastResult.cues === lastResult.original;
-  $("cue-play").disabled = !recordingURL;
+  $("cue-play").disabled = $("cue-loop").disabled = !recordingURL;
+  $("cue-prev").disabled = index === 0;
+  $("cue-next").disabled = index + 1 === lastResult.cues.length;
+  refreshTrim();
   cueStatus.textContent = "";
   cueIndex.disabled = false;
   dirty = false;
@@ -1204,17 +1328,39 @@ function commitCues(cues, index) {
   cueStatus.textContent = "تغییر ثبت شد. خروجی‌ها را دوباره دریافت کنید.";
 }
 
-for (const field of [cueText, $("cue-from"), $("cue-to")]) {
+function markDraft() {
+  dirty = true;
+  cueIndex.disabled = true;
+  $("cue-prev").disabled = $("cue-next").disabled = true;
+  $("cue-undo").disabled = $("cue-reset").disabled = true;
+  invalidatePreview();
+  cueStatus.textContent = "پیش از تغییر بخش، ویرایش را ثبت یا لغو کنید.";
+}
+
+cueText.oninput = markDraft;
+for (const field of [$("cue-from"), $("cue-to")]) {
   field.oninput = () => {
-    dirty = true;
-    cueIndex.disabled = true;
-    $("cue-undo").disabled = $("cue-reset").disabled = true;
-    invalidatePreview();
-    cueStatus.textContent = "پیش از تغییر بخش، ویرایش را ثبت یا لغو کنید.";
+    markDraft();
+    refreshTrim();
   };
 }
-cueIndex.onchange = () => chooseCue(Number(cueIndex.value));
-$("cue-discard").onclick = () => chooseCue(Number(cueIndex.value));
+
+function navigateCue(index) {
+  if (dirty || !lastResult.cues[index]) return;
+  chooseCue(index);
+  if (!recordingURL) return;
+  clearLoop();
+  player.pause();
+  player.currentTime = lastResult.cues[index].from / 1000;
+}
+
+cueIndex.onchange = () => navigateCue(Number(cueIndex.value));
+$("cue-prev").onclick = () => navigateCue(Number(cueIndex.value) - 1);
+$("cue-next").onclick = () => navigateCue(Number(cueIndex.value) + 1);
+$("cue-discard").onclick = () => {
+  clearLoop();
+  chooseCue(Number(cueIndex.value));
+};
 for (const action of ["save", "split", "merge"]) {
   $("cue-" + action).onclick = () => {
     try {
@@ -1227,6 +1373,11 @@ for (const action of ["save", "split", "merge"]) {
         cut: action === "split" ? milliseconds($("cue-cut").value) : null,
       };
       const cues = editCues(lastResult.cues, index, draft, lastResult.duration, action);
+      if (cues[index] === lastResult.cues[index]) {
+        chooseCue(index);
+        cueStatus.textContent = "تغییری برای ثبت وجود ندارد.";
+        return;
+      }
       commitCues(cues, index);
     } catch (error) {
       cueStatus.textContent = error.message;
@@ -1234,9 +1385,60 @@ for (const action of ["save", "split", "merge"]) {
   };
 }
 $("cue-play").onclick = () => {
-  const cue = lastResult.cues[Number(cueIndex.value)];
-  clearLoop();
-  return playFrom(cue.from / 1000);
+  try {
+    const {from} = draftRange();
+    clearLoop();
+    return playFrom(from / 1000);
+  } catch (error) {
+    cueStatus.textContent = error.message;
+  }
+};
+$("cue-loop").onclick = () => {
+  if (!recordingURL) return;
+  try {
+    const {from, to} = draftRange();
+    if (loopStart === from / 1000 && loopEnd === to / 1000 && !player.paused) {
+      player.pause();
+      clearLoop();
+      return;
+    }
+    if (to - from < 500) throw new Error("برای تکرار، بخش باید دست‌کم نیم ثانیه باشد.");
+    return repeatRange(from / 1000, to / 1000);
+  } catch (error) {
+    cueStatus.textContent = error.message;
+  }
+};
+$("shift-all").onclick = () => {
+  if (dirty) {
+    cueStatus.textContent = "ابتدا پیش‌نویس را ثبت یا لغو کنید.";
+    return;
+  }
+  try {
+    const sign = $("shift-direction").value === "earlier" ? -1 : 1;
+    const offset = sign * milliseconds($("shift-by").value);
+    const cues = shiftCues(lastResult.cues, offset, lastResult.duration);
+    const index = Number(cueIndex.value);
+    commitCues(cues, index);
+    navigateCue(index);
+    cueStatus.textContent = `زمان ${faDigits(cues.length)} بخش تغییر کرد. برای لغو، «برگرداندن» را بزنید.`;
+  } catch (error) {
+    cueStatus.textContent = error.message;
+  }
+};
+$("cue-panel").onkeydown = event => {
+  if (busy || event.isComposing || event.defaultPrevented || event.shiftKey) return;
+  const control = event.ctrlKey || event.metaKey;
+  let action;
+  if (control && !event.altKey && event.key === "Enter") action = "cue-save";
+  if (event.altKey && !control && event.target?.tagName !== "SELECT") {
+    if (event.key === "ArrowUp") action = "cue-prev";
+    if (event.key === "ArrowDown") action = "cue-next";
+    if (event.key === "Enter") action = "cue-loop";
+  }
+  if (dirty && !control && !event.altKey && event.key === "Escape") action = "cue-discard";
+  if (!action || $(action).disabled) return;
+  event.preventDefault();
+  if (!event.repeat) $(action).onclick();
 };
 $("cue-undo").onclick = () => {
   if (dirty) return;
@@ -1301,9 +1503,10 @@ $("terms-clear").onclick = () => {
 };
 
 function resultText(result) {
-  return result.cues === result.original
-    ? restorePunctuationParagraph(polishTranscriptParagraph(result.text))
-    : result.cues.map(cue => cue.line).join(" ");
+  const sameText = result.cues === result.original || (result.cues.length === result.original.length
+    && result.cues.every((cue, i) => cue.line === result.original[i].line));
+  if (!result.imported && sameText) return restorePunctuationParagraph(polishTranscriptParagraph(result.text));
+  return result.cues.map(cue => cue.line).join(" ");
 }
 
 function startWork(message) {
@@ -1431,7 +1634,7 @@ function lock() {
   modelSel.disabled = true;
   prepare.disabled = true;
   economy.disabled = true;
-  $("open-project").disabled = $("save-project").disabled = $("relink").disabled = true;
+  $("open-subtitles").disabled = $("open-project").disabled = $("save-project").disabled = $("relink").disabled = true;
   if (batch.length) renderBatch();
 }
 
@@ -1443,7 +1646,7 @@ function unlock() {
   modelSel.disabled = offlineOnly;
   prepare.disabled = offlineOnly;
   economy.disabled = false;
-  $("open-project").disabled = $("relink").disabled = false;
+  $("open-subtitles").disabled = $("open-project").disabled = $("relink").disabled = false;
   $("save-project").disabled = !lastResult && !batch.some(item => item.result);
   if (batch.length) renderBatch();
 }
@@ -1982,7 +2185,21 @@ $("save-project").onclick = () => {
   }
 };
 
-$("open-project").onchange = async event => {
+function subtitleProject(file, text) {
+  if (!/\.(srt|vtt)$/iu.test(file.name)) throw new Error("فایل SRT یا WebVTT انتخاب کنید.");
+  const cues = readSubtitles(text, /\.vtt$/iu.test(file.name));
+  const result = {
+    imported: true, text: cues.map(cue => cue.line).join(" "), original: cues, cues,
+    duration: ABS_MAX_SECONDS * 1000, history: [], style: { ...defaultStyle },
+  };
+  const results = [{name: file.name, result}];
+  writeProject(results, result);
+  return {results, selected: 0};
+}
+
+$("open-project").onchange = event => openDocument(event, false);
+$("open-subtitles").onchange = event => openDocument(event, true);
+async function openDocument(event, subtitles) {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file || busy || recorder) return;
@@ -1994,7 +2211,8 @@ $("open-project").onchange = async event => {
   busy = true;
   lock();
   try {
-    const { results, selected } = readProject(await file.text());
+    const source = await file.text();
+    const { results, selected } = subtitles ? subtitleProject(file, source) : readProject(source);
     if (id !== runId) return;
     if ((lastResult || batch.length) && !window.confirm("پروژهٔ فعلی و فهرست آن با فایل انتخابی جایگزین شوند؟")) return;
     closeRecording();
@@ -2013,13 +2231,15 @@ $("open-project").onchange = async event => {
     renderBatch();
     setStage(0);
     setStatus("برای پخش، فایل اصلی را دوباره به متن وصل کنید.");
-    projectStatus.textContent = `${faDigits(results.length)} متن بازیابی شد. مدل دوباره اجرا نشد.`;
+    projectStatus.textContent = subtitles
+      ? `${faDigits(lastResult.cues.length)} بخش وارد شد. فقط متن و زمان نگه داشته شده‌اند. برای تنظیم دقیق، رسانه را متصل کنید.`
+      : `${faDigits(results.length)} متن بازیابی شد. مدل دوباره اجرا نشد.`;
   } catch (error) {
     projectStatus.textContent = error instanceof SyntaxError ? "فایل خوانده نشد. پروژهٔ ذخیره‌شدهٔ سخن را انتخاب کنید." : error.message;
   } finally {
     if (id === runId) endRun();
   }
-};
+}
 
 $("relink").onchange = async event => {
   const file = event.target.files[0];
@@ -2037,7 +2257,14 @@ $("relink").onchange = async event => {
   try {
     const seconds = await mediaDuration(file);
     if (id !== runId || lastResult !== result) return;
-    if (Math.abs(seconds - result.duration / 1000) > 1 || result.cues.some(cue => cue.from / 1000 >= seconds)) {
+    const duration = Math.round(seconds * 1000);
+    if (result.imported) {
+      const versions = [result.original, result.cues, ...result.history.map(entry => entry.cues)];
+      if (duration > ABS_MAX_SECONDS * 1000 || versions.some(cues => cues.some(cue => cue.to > duration))) {
+        projectStatus.textContent = "رسانه باید حداکثر ۳۰ دقیقه باشد و همهٔ بخش‌ها، از جمله نسخهٔ اولیه، در آن جا شوند.";
+        return;
+      }
+    } else if (Math.abs(seconds - result.duration / 1000) > 1 || result.cues.some(cue => cue.from / 1000 >= seconds)) {
       projectStatus.textContent = "زمان فایل با متن سازگار نیست. فایل اصلی را انتخاب کنید.";
       return;
     }
@@ -2045,10 +2272,14 @@ $("relink").onchange = async event => {
       projectStatus.textContent = "ابتدا ویرایش فعلی را ثبت یا لغو کنید و دوباره فایل را انتخاب کنید.";
       return;
     }
+    if (result.imported) {
+      result.duration = duration;
+      lastAudioSeconds = seconds;
+    }
     openRecording(file, null);
     presentResult(Number(cueIndex.value) || 0);
     projectStatus.textContent = "فایل برای پخش متصل شد. فقط زمان بررسی شده است؛ تطابق محتوا را خودتان بررسی کنید.";
-    setStatus("پخش محلی فعال است. برای نمایش موج، رونویسی جدید لازم است.");
+    setStatus("پخش محلی فعال است. برای ویرایش روی موج، «ساخت موج صدا» را بزنید؛ مدل اجرا نمی‌شود.");
   } catch (error) {
     if (id === runId) projectStatus.textContent = error.message;
   } finally {

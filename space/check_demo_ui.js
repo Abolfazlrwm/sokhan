@@ -646,6 +646,105 @@ assert.equal(worker, null, "the last low-memory job releases the engine");
     {index: 2, reasons: ["هم‌پوشانی", "نمایش طولانی"]},
   ]);
 }
+{
+  const srt = ["1", "00:00:00,100 --> 00:00:01,000", "سلام", "دنیا", "",
+    "2", "00:00:01,300 --> 00:00:02,000", "خوبی؟"].join("\\r\\n");
+  const cues = readSubtitles("\\uFEFF" + srt, false);
+  assert.deepEqual(cues, [{from: 100, to: 1000, line: "سلام دنیا"}, {from: 1300, to: 2000, line: "خوبی؟"}]);
+  assert.deepEqual(readSubtitles(serializeCaptions(cues, "srt"), false), cues);
+  assert.deepEqual(readSubtitles(serializeCaptions(cues, "vtt"), true), cues);
+  const vtt = "WEBVTT\\n\\nNOTE a comment\\n\\nintro\\n00:00.010 --> 00:01.900 align:start\\n<v A><b>سلام</b> &amp; &lt;ب&gt;";
+  assert.deepEqual(readSubtitles(vtt, true), [{from: 10, to: 1900, line: "سلام & <ب>"}]);
+  assert.throws(() => readSubtitles(vtt.replace("WEBVTT", "VTT"), true));
+  assert.throws(() => readSubtitles("WEBVTT\\n00:00.000 --> 00:01.000\\nالف\\n\\n" + vtt, true));
+  for (const bad of ["", srt.replace("01,000", "00,100"), srt.replace("02,000", "60,000"),
+      srt.replace("00:00:02,000", "00:30:00,001"), srt.replace("01,300", "00,090"),
+      srt.replace("\\r\\n\\r\\n", "\\n"), srt.replace("خوبی؟", "")]) {
+    assert.throws(() => readSubtitles(bad, false));
+  }
+  const timed = [{from: 50, to: 350, line: "الف", words: [{from: 70, to: 300, text: "الف"}]}];
+  const moved = shiftCues(timed, -50, 500);
+  assert.equal(moved[0].words[0].from, 20);
+  assert.equal(timed[0].words[0].from, 70);
+  const recognized = {text: "یک متن", original: timed, cues: timed};
+  assert.equal(resultText({...recognized, cues: moved}), resultText(recognized));
+  assert.throws(() => shiftCues(cues, -101, 3000));
+  assert.throws(() => shiftCues(cues, 1001, 3000));
+  assert.equal(cues[0].from, 100);
+  const load = text => $("open-subtitles").onchange({target: {files: [{name: "درس.SRT", size: text.length, text: async () => text}]}});
+  const current = lastResult;
+  await load("bad");
+  assert.equal(lastResult, current);
+  window.confirm = () => false;
+  await load(srt);
+  assert.equal(lastResult, current);
+  window.confirm = () => true;
+  await load(srt);
+  assert.deepEqual(lastResult.cues, cues);
+  assert.equal(resultText(lastResult), "سلام دنیا خوبی؟");
+  assert.ok(readProject(writeProject(projectRows(), lastResult)).results[0].result.imported);
+  const relink = seconds => $("relink").onchange({target: {files: [{seconds, size: 100, type: "audio/wav", arrayBuffer: async () => voice.buffer}]}});
+  await relink(1.9);
+  assert.equal(recordingURL, null);
+  await relink(3);
+  assert.equal(lastResult.duration, 3000);
+  assert.equal($("trim").hidden, true);
+  await $("build-wave").onclick();
+  assert.equal($("trim").hidden, false);
+  assert.equal(worker, null);
+  const key = (key, modifiers = {}) => {
+    let handled = false;
+    $("cue-panel").onkeydown({key, ...modifiers, preventDefault() { handled = true; }});
+    return handled;
+  };
+  $("trim-to").value = "1550";
+  $("trim-to").oninput();
+  assert.equal($("cue-to").value, "1.3");
+  assert.equal(player.currentTime, 1.3);
+  assert.equal(lastResult.cues[0].to, 1000);
+  assert.ok(dirty);
+  key("ArrowDown", {altKey: true});
+  assert.equal(cueIndex.value, "0");
+  assert.ok(!key("Enter", {ctrlKey: true, isComposing: true}));
+  assert.ok(!key("Enter"));
+  assert.ok(key("Escape"));
+  assert.equal($("cue-to").value, "1");
+  $("trim-from").value = "150";
+  $("trim-from").oninput();
+  key("Enter", {altKey: true});
+  assert.equal(loopStart, 0.15);
+  assert.equal(loopEnd, 1);
+  key("Enter", {altKey: true});
+  assert.equal(loopStart, null);
+  key("Enter", {ctrlKey: true});
+  assert.equal(lastResult.cues[0].from, 150);
+  key("Enter", {ctrlKey: true});
+  assert.equal(lastResult.history.length, 1, "unchanged saves must not consume undo history");
+  assert.ok(key("ArrowDown", {altKey: true}));
+  assert.equal(cueIndex.value, "1");
+  $("shift-by").value = "۰٫۲";
+  $("shift-direction").value = "earlier";
+  $("shift-all").onclick();
+  assert.equal(lastResult.history.length, 1);
+  $("shift-direction").value = "later";
+  $("shift-all").onclick();
+  assert.deepEqual(lastResult.cues.map(cue => cue.from), [350, 1500]);
+  $("cue-undo").onclick();
+  assert.deepEqual(lastResult.cues.map(cue => cue.from), [150, 1300]);
+  closeRecording();
+  assert.equal($("trim").hidden, true);
+  assert.equal($("build-wave").onclick, null);
+  await relink(3);
+  let readLargeFile = false;
+  await rebuildWave({size: 61 * 1024 * 1024, arrayBuffer: () => { readLargeFile = true; }});
+  assert.equal(readLargeFile, false);
+  assert.equal($("trim").hidden, true);
+  const pendingWave = $("build-wave").onclick();
+  closeRecording();
+  await pendingWave;
+  assert.equal(currentPeaks, null);
+  assert.equal($("trim").hidden, true);
+}
 console.log("all demo UI checks passed");
 `;
 
@@ -707,7 +806,7 @@ globalThis.__run()
 
 const sourceUnderTest = source
   .replace("./captions.js?v=2", "./captions.mjs")
-  .replace("./studio.js?v=3", "./studio.mjs")
+  .replace("./studio.js?v=4", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -927,7 +1026,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("studio.js?v=3", "app.webmanifest");
+  scripts.push("studio.js?v=4", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -944,7 +1043,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "15");
+  assert.equal(version, "16");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };

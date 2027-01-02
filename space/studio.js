@@ -6,6 +6,65 @@ export function milliseconds(input) {
   return Math.round(Number(value) * 1000);
 }
 
+function subtitleTime(value, vtt) {
+  const match = /^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)([.,])(\d{3})$/u.exec(value);
+  if (!match || (vtt ? match[4] !== "." : !match[1])) return NaN;
+  return ((Number(match[1] || 0) * 60 + Number(match[2])) * 60 + Number(match[3])) * 1000 + Number(match[5]);
+}
+
+export function readSubtitles(source, vtt) {
+  const blocks = source.replace(/^\uFEFF/u, "").replace(/\r\n?/gu, "\n").trim().split(/\n(?:[ \t]*\n)+/u);
+  if (vtt) {
+    const header = blocks.shift();
+    if (!/^WEBVTT(?:[ \t][^\n]*)?$/u.test(header.split("\n")[0]) || header.includes("-->")) {
+      throw new Error("پس از سرآیند WebVTT یک سطر خالی بگذارید.");
+    }
+  }
+  const cues = [];
+  for (const block of blocks) {
+    if (vtt && /^(?:NOTE(?:[ \t]|$)|STYLE$|REGION$)/u.test(block.split("\n")[0])) continue;
+    const rows = block.split("\n");
+    const index = !rows[0].includes("-->") && (vtt || /^\d+$/u.test(rows[0].trim())) ? 1 : 0;
+    const timing = /^(\S+)\s+-->\s+(\S+)(.*)$/u.exec(rows[index]?.trim() || "");
+    const from = timing && subtitleTime(timing[1], vtt);
+    const to = timing && subtitleTime(timing[2], vtt);
+    if (!timing || (!vtt && timing[3]) || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)
+        || from < (cues.at(-1)?.from ?? 0) || to <= from || to > 1800000) {
+      throw new Error("زمان‌بندی نامعتبر است. ترتیب بخش‌ها و سقف ۳۰ دقیقه را بررسی کنید.");
+    }
+    const payload = rows.slice(index + 1);
+    if (payload.some(row => row.includes("-->"))) {
+      throw new Error("بین بخش‌های زیرنویس یک سطر خالی بگذارید.");
+    }
+    // Import plain text, never HTML. Decode entities after removing presentation tags.
+    const line = payload.join(" ").replace(/<\/?(?:[biu]|ruby|rt|font|c|v|lang)(?:[.\s][^>]*)?>/giu, "")
+      .replace(/<(?:\d{2,}:)?\d\d:\d\d\.\d{3}>/gu, "")
+      .replace(/&(amp|lt|gt|nbsp|lrm|rlm);/gu, (_, key) => ({
+        amp: "&", lt: "<", gt: ">", nbsp: " ", lrm: "\u200e", rlm: "\u200f",
+      })[key]).replace(/\s+/gu, " ").trim();
+    if (!line || /[\0\uFFFD]/u.test(line) || line.length > 4000) {
+      throw new Error("متن هر بخش باید خوانا، با کدگذاری UTF-8 و حداکثر ۴۰۰۰ نویسه باشد.");
+    }
+    cues.push({from, to, line});
+    if (cues.length > 10000) throw new Error("حداکثر ۱۰٬۰۰۰ بخش در یک پروژه مجاز است.");
+  }
+  if (!cues.length) throw new Error("بخش زمان‌دار پیدا نشد. فایل SRT یا WebVTT را بررسی کنید.");
+  return cues;
+}
+
+export function shiftCues(cues, offset, duration) {
+  if (!Number.isSafeInteger(offset) || !offset) throw new Error("زمان جابه‌جایی باید بیشتر از صفر باشد.");
+  if (cues.some(cue => cue.from + offset < 0 || cue.to + offset > duration)) {
+    throw new Error("بخشی از محدودهٔ زمان خارج می‌شود. مقدار جابه‌جایی را کمتر کنید.");
+  }
+  const move = part => ({ ...part, from: part.from + offset, to: part.to + offset });
+  return cues.map(cue => {
+    const shifted = move(cue);
+    if (cue.words) shifted.words = cue.words.map(move);
+    return shifted;
+  });
+}
+
 export function editCues(cues, index, draft, duration, action) {
   const { from, to, text, cut, cursor } = draft;
   const previous = cues[index - 1];
@@ -185,6 +244,7 @@ export function readProject(source) {
     const { name, text, duration, style } = item;
     requireField(typeof text === "string" && text.trim() && text.length <= 500000);
     requireField(Number.isSafeInteger(duration) && duration > 0 && duration <= 1800000);
+    const imported = item.imported === true;
     const original = readCues(item.original, duration);
     const cues = item.edited === null ? original : readCues(item.edited, duration);
     requireField(Boolean(original.length) === Boolean(cues.length));
@@ -194,7 +254,7 @@ export function readProject(source) {
       requireField(options.includes(value));
       appearance[key] = value;
     }
-    return { name, status: "بازیابی شد", result: { text, original, cues, duration, style: appearance, history: [] } };
+    return { name, status: "بازیابی شد", result: { text, original, cues, duration, imported, style: appearance, history: [] } };
   });
   return { results, selected };
 }
@@ -205,7 +265,7 @@ export function writeProject(rows, current) {
   const items = completed.map(({ name, result }) => ({
     name, duration: result.duration, text: result.text, original: result.original,
     edited: result.original === result.cues ? null : result.cues,
-    style: result.style,
+    style: result.style, imported: result.imported || undefined,
   }));
   const json = JSON.stringify({ format: "sokhan", version: 1, selected: Math.max(0, selected), items });
   if (new Blob([json]).size > PROJECT_LIMIT) throw new Error("حجم پروژه بیشتر از ۴ مگابایت است. خروجی متن یا زیرنویس را بگیرید.");
