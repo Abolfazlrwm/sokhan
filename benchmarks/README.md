@@ -87,6 +87,20 @@ To reproduce the latter from the downloaded session:
 
     python benchmarks/pack_lab.py --speed speed-session.json
 
+The review signal compares the two raw hypotheses after NFKC, case and
+Persian letter/digit folding, ignoring spacing, punctuation and marks. It
+flags a whole clip if the strings differ. A positive reference outcome means
+at least one word edit in the Persian run. The report counts misses and false
+alarms and bootstraps precision and recall over clips. This is not a word
+confidence score. It does not validate alignment of longer recordings or
+measure browser playback. Both models can make the same mistake.
+
+The workflow adds `--repack` after the speed measurements. It reads only
+the verified Persian gzip already in the runner cache, tries gzip level 9
+and XZ preset 6 and checks the decompressed bytes against the original.
+These are transfer sizes, not RAM savings or smaller networks. The browser
+uses gzip, not XZ. No repacked weights are distributed.
+
 The combined report checks pack and VAD hashes, library commit, beam and
 thread count. It uses the median of three wall times in nanoseconds and the
 exact WAV frame count, not the rounded summary table. Peak RSS in KiB covers

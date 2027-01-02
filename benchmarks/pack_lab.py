@@ -1,7 +1,12 @@
 """Compare the Persian TinyASR packs from saved CI transcripts, without loading a model."""
 
 import argparse
+import gzip
+import hashlib
 import json
+import lzma
+import unicodedata
+import zlib
 from fractions import Fraction
 from pathlib import Path
 
@@ -73,9 +78,65 @@ def accuracy(session: dict) -> dict:
         "normalization": scoring.NORMALIZATION,
         "overlap": "TinyASR training overlap unknown; Common Voice 26.0 Persian read speech",
         "bootstrap": {"samples": stats.DEFAULT_ITERATIONS, "seed": stats.DEFAULT_SEED},
+        "disagreement_review": review(left, right),
         "wer": compare(left, right, "errors", "ref_words"),
         "cer": compare(left, right, "char_errors", "ref_chars"),
     }
+
+
+def review_key(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).lower().translate(str.maketrans("يىك", "ییک"))
+    return "".join(
+        str(unicodedata.decimal(c)) if c.isdecimal() else c
+        for c in text
+        if c.isalnum() and c != "ـ"
+    )
+
+
+def review(primary: list[dict], secondary: list[dict]) -> dict:
+    # The flag sees only hypotheses. The reference is used afterwards to score it.
+    outcomes = []
+    for first, other in zip(primary, secondary, strict=True):
+        if first["audio"] != other["audio"]:
+            raise ValueError("unaligned review clips")
+        flagged = review_key(first["raw_hypothesis"]) != review_key(other["raw_hypothesis"])
+        outcomes.append((flagged, first["errors"] > 0))
+
+    def ratio(index):
+        def metric(sample):
+            denominator = sum(pair[index] for pair in sample)
+            if not denominator:
+                raise ValueError("undefined review interval: too few positive examples")
+            return Fraction(sum(flag and error for flag, error in sample), denominator)
+
+        interval = stats.bootstrap_ci(outcomes, metric=metric)
+        return {"rate": str(metric(outcomes)), "ci95": list(map(str, interval))}
+
+    return {
+        "unit": "complete clip; any normalized word edit in fa is positive",
+        "flagged_wrong": outcomes.count((True, True)),
+        "flagged_correct": outcomes.count((True, False)),
+        "missed_wrong": outcomes.count((False, True)),
+        "unflagged_correct": outcomes.count((False, False)),
+        "precision": ratio(0),
+        "recall": ratio(1),
+    }
+
+
+def repack(packed: bytes, expected: str) -> dict:
+    if hashlib.sha256(packed).hexdigest() != expected:
+        raise ValueError("unexpected Persian pack")
+    raw = gzip.decompress(packed)
+    sizes = {"original_gzip": len(packed), "uncompressed": len(raw)}
+    for key, encode, decode in (
+        ("gzip_9", lambda data: gzip.compress(data, compresslevel=9, mtime=0), gzip.decompress),
+        ("xz_6", lambda data: lzma.compress(data, preset=6), lzma.decompress),
+    ):
+        candidate = encode(raw)
+        if decode(candidate) != raw:
+            raise ValueError(f"{key} changed model bytes")
+        sizes[key] = len(candidate)
+    return {"bytes": sizes, "source_sha256": expected, "zlib": zlib.ZLIB_RUNTIME_VERSION}
 
 
 def compare(left: list[dict], right: list[dict], errors: str, units: str) -> dict:
@@ -130,11 +191,21 @@ def resources(session: dict, speed: dict) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speed", type=Path, help="merged speed session from the same-runner job")
+    parser.add_argument("--repack", action="store_true", help="compare cached fa transports only")
     args = parser.parse_args()
     session = json.loads(SESSION.read_text(encoding="utf-8"))
     report = accuracy(session)
     if args.speed:
         report["resources"] = resources(session, json.loads(args.speed.read_text(encoding="utf-8")))
+    if args.repack:
+        from huggingface_hub import hf_hub_download
+
+        name = "models/fa.tzf.gz"
+        path = hf_hub_download(
+            "TelegramMessenger/TinyASR", name, revision=REVISION, local_files_only=True
+        )
+        expected = select(session, "fa")["tinyasr"]["files_sha256"][name]
+        report["transport"] = repack(Path(path).read_bytes(), expected)
     print(json.dumps(report, indent=2))
 
 

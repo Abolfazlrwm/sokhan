@@ -1,5 +1,7 @@
 """Benchmark statistics: per-utterance aggregation and bootstrap intervals."""
 
+import gzip
+import hashlib
 import json
 import os
 import sys
@@ -135,3 +137,28 @@ def test_pack_lab_refuses_different_audio_or_decoder():
     run["provenance"]["fixture_sha256"] = "different"
     with pytest.raises(ValueError, match="fixture changed"):
         pack_lab.accuracy(session)
+
+
+def test_review_flags_disagreement_not_references():
+    assert pack_lab.review_key("كی، ۲۳؟") == pack_lab.review_key("کي 23")
+    assert pack_lab.review_key("می‌روم") == pack_lab.review_key("می روم")
+    session = json.loads(pack_lab.SESSION.read_text(encoding="utf-8"))
+    first, second = [pack_lab.select(session, pack)["per_clip"] for pack in pack_lab.PACKS]
+    result = pack_lab.review(first, second)
+    assert result["flagged_wrong"] + result["missed_wrong"] == sum(c["errors"] > 0 for c in first)
+    assert result["flagged_correct"] + result["unflagged_correct"] == sum(
+        c["errors"] == 0 for c in first
+    )
+    with pytest.raises(ValueError, match="unaligned"):
+        pack_lab.review(first, second[::-1])
+
+
+def test_repack_requires_the_pinned_input_and_compares_lossless_sizes():
+    raw = bytes(range(256)) * 32
+    packed = gzip.compress(raw)
+    with pytest.raises(ValueError, match="unexpected Persian pack"):
+        pack_lab.repack(packed, "wrong")
+    report = pack_lab.repack(packed, hashlib.sha256(packed).hexdigest())
+    assert report["bytes"]["uncompressed"] == len(raw)
+    assert report["bytes"]["original_gzip"] == len(packed)
+    assert report["bytes"]["gzip_9"] > 0 and report["bytes"]["xz_6"] > 0
