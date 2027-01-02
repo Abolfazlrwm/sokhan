@@ -15,6 +15,8 @@ Changed. No database migration.
 
 ### Added
 
+- Move ranges on a zoomable timeline, correct linear drift with two anchors,
+  and export bilingual cues with named speakers and editable style presets.
 - Add opt-in local recovery, previewed phrase replacement, draft pause
   boundaries and editable speaker tags for two-channel interviews.
 - Offer a separate TinyASR review pass and experimental on-device WebM

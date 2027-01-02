@@ -32,7 +32,7 @@ function paint(context, video, style, frame) {
   context.textBaseline = "middle";
   context.direction = "rtl";
   const maxWidth = width * 0.86;
-  const lines = wrapLines(context, frame.line, maxWidth);
+  const lines = frame.line.split("\n").flatMap(line => wrapLines(context, line, maxWidth));
   const pitch = size * 1.6;
   const block = pitch * lines.length;
   if (block > height * 0.9) throw new Error("متن در تصویر جا نمی‌شود. بخش بلند را تقسیم کنید.");
@@ -41,6 +41,7 @@ function paint(context, video, style, frame) {
   }[style.position]));
   let index = 0;
   for (const [row, line] of lines.entries()) {
+    context.direction = /^[^A-Za-zآ-ی]*[A-Za-z]/u.test(line) ? "ltr" : "rtl";
     const textWidth = Math.min(context.measureText(line).width, maxWidth);
     const y = top + pitch * (row + 0.5);
     context.fillStyle = "rgba(0,0,0,0.78)";

@@ -150,11 +150,68 @@ export function channelLabels(cues, votes) {
   });
 }
 
-export function labelled(cues) {
-  return cues.map(cue => cue.speaker ? {
-    from: cue.from, to: cue.to, line: `گویندهٔ ${cue.speaker === 1 ? "۱" : "۲"}: ${cue.line}`,
-  } : cue);
+export function labelled(cues, names = []) {
+  return cues.map(cue => {
+    if (!cue.speaker && !cue.translation) return cue;
+    let line = cue.line;
+    if (cue.speaker) {
+      const name = names[cue.speaker - 1] || `گویندهٔ ${cue.speaker === 1 ? "۱" : "۲"}`;
+      line = `${name}: ${line}`;
+    }
+    if (cue.translation) line += "\n" + cue.translation;
+    return {from: cue.from, to: cue.to, line};
+  });
 }
+
+export function addTranslations(cues, other) {
+  if (cues.length !== other.length) throw new Error("تعداد بخش‌ها یکسان نیست. فایل دوم را هماهنگ کنید.");
+  return cues.map((cue, i) => {
+    const second = other[i];
+    const common = Math.min(cue.to, second.to) - Math.max(cue.from, second.from);
+    if (2 * common < Math.max(cue.to - cue.from, second.to - second.from)) {
+      throw new Error("بازه‌های متن دوم هم‌زمان نیستند. ابتدا زمان‌های فایل دوم را اصلاح کنید.");
+    }
+    return {...cue, translation: second.line};
+  });
+}
+
+export function calibrate(cues, duration, a, b, targetA, targetB) {
+  if (![a, b, targetA, targetB].every(t => Number.isSafeInteger(t) && t >= 0 && t <= duration)
+      || b <= a || targetB <= targetA) throw new Error("دو نقطهٔ متمایز و به‌ترتیب زمان وارد کنید.");
+  const map = time => targetA + Math.round((time - a) * (targetB - targetA) / (b - a));
+  const retime = item => {
+    const from = map(item.from), to = map(item.to);
+    if (from < 0 || to > duration || from >= to) {
+      throw new Error("زمان جدید از محدوده خارج می‌شود یا بخشی را حذف می‌کند. نقطه‌ها را بازبینی کنید.");
+    }
+    return {...item, from, to};
+  };
+  return cues.map(cue => {
+    const moved = retime(cue);
+    if (cue.words) moved.words = cue.words.map(retime);
+    return moved;
+  });
+}
+
+export function moveRange(cues, start, end, offset, duration) {
+  if (!Number.isInteger(end) || start < 0 || end < start || end >= cues.length) {
+    throw new Error("شمارهٔ آخرین بخش را از بخش انتخابی به بعد وارد کنید.");
+  }
+  const moved = shiftCues(cues.slice(start, end + 1), offset, duration);
+  const lower = cues.slice(0, start).reduce((max, cue) => Math.max(max, cue.to), 0);
+  const upper = cues[end + 1]?.from ?? duration;
+  if (moved[0].from < lower || moved.some(cue => cue.to > upper)) {
+    throw new Error("بازهٔ جدید با بخش کناری هم‌پوشانی دارد.");
+  }
+  return [...cues.slice(0, start), ...moved, ...cues.slice(end + 1)];
+}
+
+export const presets = {
+  podcast: {layout: "standard", typeface: "fa", size: "medium", color: "mint", position: "bottom"},
+  lesson: {layout: "standard", typeface: "fa", size: "large", color: "gold", position: "top"},
+  reels: {layout: "portrait", typeface: "fa", size: "large", color: "white", position: "middle"},
+  youtube: {layout: "standard", typeface: "fa", size: "medium", color: "white", position: "bottom"},
+};
 
 export function editCues(cues, index, draft, duration, action) {
   const { from, to, text, cut, cursor } = draft;
@@ -173,7 +230,9 @@ export function editCues(cues, index, draft, duration, action) {
   if (!line) throw new Error("متن بخش نباید خالی باشد.");
   const result = cues.slice();
   const speaker = cues[index].speaker ? {speaker: cues[index].speaker} : {};
+  const translation = clean(draft.translation ?? cues[index].translation ?? "");
   if (action === "split") {
+    if (translation) throw new Error("پیش از تقسیم، خط دوم را جداگانه نگه دارید و پاک کنید؛ سپس ترجمهٔ هر بخش را وارد کنید.");
     const left = clean(text.slice(0, cursor));
     const right = clean(text.slice(cursor));
     if (!left || !right || !/\s/u.test(text.slice(cursor - 1, cursor + 1))) {
@@ -192,6 +251,13 @@ export function editCues(cues, index, draft, duration, action) {
     if (from !== current.from || to !== current.to || line !== current.line) {
       result[index] = { from, to, line, ...speaker };
     }
+  }
+  const second = action === "merge" ? [translation, next.translation].filter(Boolean).join(" ") : translation;
+  if (second.length > 4000) throw new Error("خط دوم بیش از ۴۰۰۰ نویسه است.");
+  if (action !== "split" && second !== (result[index].translation ?? "")) {
+    result[index] = {...result[index]};
+    if (second) result[index].translation = second;
+    else delete result[index].translation;
   }
   if (result[index].line.length > 4000) throw new Error("متن این بخش بیش از ۴۰۰۰ نویسه است.");
   return result;
@@ -237,6 +303,7 @@ export function previewTerms(cues, terms, whole = true, selected = null) {
     changes.push({ index, before: cue.line, after: line });
     const updatedCue = { from: cue.from, to: cue.to, line };
     if (cue.speaker) updatedCue.speaker = cue.speaker;
+    if (cue.translation) updatedCue.translation = cue.translation;
     return updatedCue;
   });
   return { updated, changes };
@@ -317,6 +384,11 @@ function readCues(cues, duration) {
     // Keep model overlaps intact. Manual boundary edits still check both neighbours.
     start = from;
     const restored = { from, to, line };
+    if (cue.translation !== undefined) {
+      requireField(typeof cue.translation === "string" && cue.translation.trim()
+        && cue.translation.length <= 4000 && !/[\n\r\0]/u.test(cue.translation));
+      restored.translation = cue.translation;
+    }
     if (cue.speaker !== undefined) {
       requireField(cue.speaker === 1 || cue.speaker === 2);
       restored.speaker = cue.speaker;
@@ -348,6 +420,9 @@ export function readProject(source) {
     const { name, text, duration, style } = item;
     requireField(typeof text === "string" && text.trim() && text.length <= 500000);
     requireField(Number.isSafeInteger(duration) && duration > 0 && duration <= 1800000);
+    const names = item.names ?? ["", ""];
+    requireField(Array.isArray(names) && names.length === 2 && names.every(value =>
+      typeof value === "string" && value.length <= 50 && !/[\n\r\0<>]/u.test(value)));
     const imported = item.imported === true;
     const original = readCues(item.original, duration);
     const cues = item.edited === null ? original : readCues(item.edited, duration);
@@ -358,7 +433,7 @@ export function readProject(source) {
       requireField(options.includes(value));
       appearance[key] = value;
     }
-    return { name, status: "بازیابی شد", result: { text, original, cues, duration, imported, tiny: item.tiny === true, style: appearance, history: [] } };
+    return { name, status: "بازیابی شد", result: { text, original, cues, duration, imported, names, tiny: item.tiny === true, style: appearance, history: [] } };
   });
   return { results, selected };
 }
@@ -367,7 +442,7 @@ export function writeProject(rows, current) {
   const completed = rows.filter(row => row.result);
   const selected = completed.findIndex(row => row.result === current);
   const items = completed.map(({ name, result }) => ({
-    name, duration: result.duration, text: result.text, original: result.original,
+    name, names: result.names, duration: result.duration, text: result.text, original: result.original,
     edited: result.original === result.cues ? null : result.cues,
     style: result.style, imported: result.imported || undefined, tiny: result.tiny || undefined,
   }));

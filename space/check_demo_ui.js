@@ -840,6 +840,63 @@ assert.equal(worker, null, "the last low-memory job releases the engine");
   autosave.onchange();
   assert.equal(autosave.checked, false);
 }
+{
+  const track = [
+    {from: 100, to: 600, line: "سلام", words: [{from: 150, to: 500, text: "سلام"}], speaker: 1},
+    {from: 800, to: 1500, line: "خوبی؟", speaker: 2},
+    {from: 2000, to: 2200, line: "بله"},
+  ];
+  const shifted = moveRange(track, 0, 1, 100, 3000);
+  assert.deepEqual(shifted.map(c => c.from), [200, 900, 2000]);
+  assert.equal(shifted[0].words[0].from, 250);
+  assert.throws(() => moveRange(track, 0, 1, 501, 3000));
+  assert.throws(() => moveRange(track, 2, 1, 20, 3000));
+  const aligned = calibrate(track, 3000, 100, 2100, 200, 2400);
+  assert.deepEqual(aligned.map(c => c.from), [200, 970, 2290]);
+  assert.equal(aligned[0].words[0].to, 640);
+  assert.throws(() => calibrate(track, 3000, 40, 40, 0, 150));
+  assert.throws(() => calibrate(track, 3000, 100, 200, 10, 200));
+  assert.equal(track[0].words[0].to, 500);
+  const translations = track.map((cue, i) => ({...cue, line: ["Hi", "All good?", "Yes"][i]}));
+  assert.throws(() => addTranslations(track, translations.slice(1)));
+  assert.throws(() => addTranslations(track, [...translations].reverse()));
+  const dual = addTranslations(track, translations);
+  const named = labelled(dual, ["مینا", "Ali"]);
+  assert.equal(named[0].line, "مینا: سلام\\nHi");
+  assert.equal(named[0].words, undefined);
+  assert.ok(serializeCaptions(named, "srt").includes("مینا: سلام\\nHi"));
+  assert.ok(serializeCaptions(named, "vtt").includes("Ali: خوبی؟\\nAll good?"));
+  assert.ok(serializeAss(named, presets.reels).includes("مینا: سلام\\\\NHi"));
+  assert.equal(previewTerms(dual, parseTerms("سلام=درود")).updated[0].translation, "Hi");
+  assert.throws(() => editCues(dual, 0, {from: 100, to: 600, text: "سلام دنیا", cut: 300, cursor: 4}, 3000, "split"));
+  lastResult = {text: "سلام خوبی؟ بله", original: track, cues: dual, duration: 3000,
+    names: ["مینا", "Ali"], style: {...defaultStyle}, history: []};
+  $("zoom").value = "6";
+  presentResult(0);
+  assert.equal($("timeline-rows").children.length, 3);
+  $("timeline-rows").children[1].onclick({shiftKey: true});
+  $("range-offset").value = "۰٫۱";
+  $("range-next").onclick();
+  assert.deepEqual(lastResult.cues.map(c => c.from), [200, 900, 2000]);
+  $("cue-undo").onclick();
+  assert.equal(lastResult.cues, dual);
+  $("preset").value = "reels";
+  $("preset").onchange();
+  assert.deepEqual(lastResult.style, presets.reels);
+  $("speaker-one").value = "ندا";
+  $("apply-names").onclick();
+  const loaded = readProject(writeProject(projectRows(), lastResult)).results[0].result;
+  assert.deepEqual(loaded.names, ["ندا", "Ali"]);
+  assert.equal(loaded.cues[0].translation, "Hi");
+  assert.equal(loaded.cues[0].words[0].from, 150);
+  $("translation").value = "Hello";
+  $("translation").oninput();
+  $("cue-save").onclick();
+  assert.equal(lastResult.cues[0].translation, "Hello");
+  assert.equal(lastResult.cues[0].words[0].from, 150);
+  $("cue-undo").onclick();
+  assert.equal(lastResult.cues[0].translation, "Hi");
+}
 console.log("all demo UI checks passed");
 `;
 
@@ -901,9 +958,9 @@ globalThis.__run()
 `;
 
 const sourceUnderTest = source
-  .replace("./captions.js?v=2", "./captions.mjs")
-  .replace("./burn.js?v=1", "./burn.mjs")
-  .replace("./studio.js?v=5", "./studio.mjs")
+  .replace("./captions.js?v=3", "./captions.mjs")
+  .replace("./burn.js?v=2", "./burn.mjs")
+  .replace("./studio.js?v=6", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -1124,7 +1181,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("burn.js?v=1", "studio.js?v=5", "app.webmanifest");
+  scripts.push("burn.js?v=2", "studio.js?v=6", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -1141,7 +1198,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "17");
+  assert.equal(version, "18");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };

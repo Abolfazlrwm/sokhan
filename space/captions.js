@@ -163,7 +163,7 @@ export function serializeAss(cues, style) {
     const from = Math.round(frame.from / 10);
     const to = Math.round(frame.to / 10);
     if (to <= from && portrait && "highlight" in frame) continue;
-    const text = assLiteral(frame.line).split(" ").map((word, i) => i === frame.highlight
+    const text = frame.line.split("\n").map(assLiteral).join("\\N").split(" ").map((word, i) => i === frame.highlight
       ? `{\\1c&H${accent}&}${word}{\\r}` : word).join(" ");
     lines.push(`Dialogue: 0,${assTime(from)},${assTime(Math.max(from + 1, to))},Sokhan,,0,0,0,,${text}`);
   }

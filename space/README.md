@@ -138,6 +138,23 @@ recording and cannot overlap adjacent cues. Undo retains the last 20 edits
 per result in normal mode; reset restores the original. The sample score always describes
 the first, unedited recognition.
 
+The timeline shows nearby cues on alternating rows. Select a cue, then
+Shift-click a later cue or enter the final cue number to move a range.
+Six-, twenty- and sixty-second views are centred on the selected cue.
+For steady drift, give two source times and their corrected playback times.
+One linear map applies to the entire track, including word times outside
+the anchors. Out-of-range or collapsed intervals cancel the operation.
+
+Add a second line per cue or import an existing translated SRT/WebVTT.
+This does not translate speech. The cue count must match, and each pair
+must overlap by at least half the longer duration. Review the pairing;
+timing alone cannot check the translation. Names and translated lines are
+included in saved projects, local recovery, previews and exports. Named
+or bilingual cues use full lines instead of active-word highlights. Clear
+the second line before splitting it and re-enter each part separately.
+Presets for podcasts, lessons, vertical clips and YouTube set the layout,
+font, placement, size and colour. Individual settings remain editable.
+
 Use the pause button to propose start and end times in the draft. It looks
 for at least 120 ms below a peak amplitude of 0.012 within 350 ms of a
 boundary. Background noise can hide a pause. Listen before committing.

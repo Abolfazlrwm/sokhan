@@ -63,10 +63,15 @@ async function checkSubtitleTimeline(page, file) {
   await line.press("Control+Enter");
   await line.press("Alt+ArrowDown");
   if (await line.inputValue() !== "دو") throw new Error("Cue navigation lost the selection");
+  await page.locator("#zoom").selectOption("6");
+  if (await page.locator("#timeline-rows button").count() !== 2) throw new Error("Missing cue blocks");
+  await page.locator("#translation").fill("Two");
+  await page.locator("#cue-save").click();
   const [download] = await Promise.all([
     page.waitForEvent("download"), page.locator("#dl-srt").click(),
   ]);
   const text = await readFile(await download.path(), "utf8");
+  if (!text.includes("دو\nTwo")) throw new Error("Missing second line in SRT");
   if (!text.includes("00:00:00,101 --> 00:00:00,450")) throw new Error("Trim not saved in SRT");
   if (await page.evaluate(() => Boolean(window.asrReply))) throw new Error("Import ran recognition");
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {

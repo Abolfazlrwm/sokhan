@@ -96,6 +96,15 @@
   #screen[data-layout="portrait"] { aspect-ratio: 9 / 16; width: min(100%, 36vh); margin-inline: auto; }
   #screen[data-layout="portrait"] video { height: 100%; max-height: none; object-fit: cover; }
   #screen[data-layout="portrait"] #subtitles { inset-inline: 8%; }
+  #caption { white-space: pre-line; unicode-bidi: plaintext; }
+  #timeline { position: relative; overflow: hidden; height: 160px; margin: 8px 0; background: var(--tint); border-radius: 10px; }
+  #timeline-wave { width: 100%; height: 60px; display: block; }
+  #timeline-rows button { position: absolute; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: .79rem; padding: 3px; min-height: 44px; border-radius: 6px; }
+  #timeline-rows button[aria-current=true] { color: white; background: #076d5b; }
+  #timeline-rows button.in-range { border: 2px solid var(--accent); background: var(--wash); }
+  #timeline-rows button:focus-visible { outline-offset: -3px; z-index: 2; }
+  #timeline-clock { position: absolute; height: 100%; top: 0; width: 2px; background: var(--err); pointer-events: none; }
+  #timeline-interval { font-variant-numeric: tabular-nums; }
   #caption mark { background: transparent; color: var(--word-accent); }
   #quality-count { color: var(--accent); }
   #quality-list, #differences { max-height: 240px; overflow: auto; display: grid; gap: 6px; padding: 3px; }
@@ -296,6 +305,8 @@
     <div class="studio local-tools">
       <details id="video-style" hidden>
         <summary>قالب و رنگ زیرنویس · ASS</summary>
+        <label for="preset">سبک آماده</label>
+        <select id="preset"><option value="">تنظیم دستی</option><option value="podcast">پادکست · نعنایی</option><option value="lesson">آموزش · بالای تصویر</option><option value="reels">ریلز · عمودی</option><option value="youtube">یوتیوب · پایین تصویر</option></select>
         <label for="layout">قالب نمایش</label>
         <select id="layout"><option value="standard">استاندارد · جملهٔ کامل</option><option value="portrait">عمودی ۹:۱۶ · ریلز و شورتز</option></select>
         <div class="row">
@@ -343,6 +354,20 @@
           <label for="cue-index">بخش موردنظر</label>
           <select id="cue-index"></select>
           <div class="row">
+            <label>بزرگ‌نمایی<select id="zoom"><option value="6">۶ ثانیه</option><option value="20" selected>۲۰ ثانیه</option><option value="60">۱ دقیقه</option><option value="0">کل فایل</option></select></label>
+            <output id="timeline-interval" dir="ltr"></output>
+          </div>
+          <div id="timeline" dir="ltr" role="group" aria-label="خط زمان بخش‌ها">
+            <canvas id="timeline-wave" width="1200" height="120" aria-hidden="true"></canvas>
+            <div id="timeline-rows"></div><span id="timeline-clock" hidden></span>
+          </div>
+          <p>برای بازبینی، بخش را انتخاب کنید. برای انتخاب چند بخش، با نگه‌داشتن Shift آخرین بخش را بزنید یا شمارهٔ آن را بنویسید.</p>
+          <div class="row">
+            <label>تا بخش<input id="range-end" inputmode="numeric" maxlength="5" dir="ltr"></label>
+            <label>ثانیه<input id="range-offset" inputmode="decimal" value="0.1" maxlength="12" dir="ltr"></label>
+            <button class="mini" id="range-back">زودتر</button><button class="mini" id="range-next">دیرتر</button>
+          </div>
+          <div class="row">
             <button class="mini" id="cue-prev">بخش قبلی</button>
             <button class="mini" id="cue-next">بخش بعدی</button>
             <button class="mini" id="cue-loop">تکرار بخش</button>
@@ -363,7 +388,13 @@
             <label>پایان (ثانیه)<input id="cue-to" inputmode="decimal" dir="ltr" maxlength="16"></label>
           </div>
           <details>
-            <summary>گویندهٔ این بخش و تفکیک استریو</summary>
+            <summary>نام و تفکیک گویندگان</summary>
+            <div class="row">
+              <label>نام گویندهٔ ۱<input id="speaker-one" maxlength="50" autocomplete="off" dir="auto"></label>
+              <label>نام گویندهٔ ۲<input id="speaker-two" maxlength="50" autocomplete="off" dir="auto"></label>
+              <button class="mini" id="apply-names">ثبت نام‌ها</button>
+            </div>
+            <p>نام‌ها در متن و خروجی‌ها ثبت می‌شوند. برای بازگشت به برچسب عمومی، نام را پاک و ثبت کنید.</p>
             <div class="row">
               <label>گوینده<select id="speaker"><option value="0">بدون برچسب</option><option value="1">گویندهٔ ۱</option><option value="2">گویندهٔ ۲</option></select></label>
               <button class="mini" id="set-speaker">ثبت گوینده</button>
@@ -374,6 +405,10 @@
           </details>
           <label for="cue-line">متن بخش</label>
           <textarea id="cue-line" dir="auto" rows="2" maxlength="4000" spellcheck="false"></textarea>
+          <label for="translation">خط دوم، مثلاً ترجمهٔ انگلیسی (اختیاری)</label>
+          <input id="translation" maxlength="4000" dir="auto" autocomplete="off">
+          <label class="pick">ورود خط دوم از فایل<input type="file" id="translation-file" accept=".srt,.vtt"></label>
+          <p>ترجمهٔ خودکار انجام نمی‌شود. فایل دوم باید به همان تعداد بخش و با زمان‌بندی نزدیک باشد. افزودن خط دوم، نمایش واژه‌به‌واژهٔ آن بخش را غیرفعال می‌کند.</p>
           <div class="row">
             <button class="mini primary" id="cue-save">ثبت تغییر</button>
             <button class="mini" id="cue-discard">لغو پیش‌نویس</button>
@@ -389,6 +424,21 @@
             <button class="mini" id="cue-merge">ادغام با بخش بعدی</button>
             <button class="mini" id="cue-reset">بازگشت به خروجی اولیه</button>
           </div>
+          <details>
+            <summary>اصلاح تدریجی با دو نقطه</summary>
+            <p>دو لحظهٔ مشخص از زیرنویس و زمان صحیح همان لحظه‌ها در رسانه را به ثانیه وارد کنید. اصلاح در کل فایل، از جمله بیرون این دو نقطه، اعمال می‌شود.</p>
+            <div class="row">
+              <label>شروع اول<input id="origin-a" inputmode="decimal" dir="ltr" maxlength="12"></label>
+              <label>زمان صحیح اول<input id="target-a" inputmode="decimal" dir="ltr" maxlength="12"></label>
+              <button class="mini" id="anchor-a">بخش و پخش فعلی</button>
+            </div>
+            <div class="row">
+              <label>شروع دوم<input id="origin-b" inputmode="decimal" dir="ltr" maxlength="12"></label>
+              <label>زمان صحیح دوم<input id="target-b" inputmode="decimal" dir="ltr" maxlength="12"></label>
+              <button class="mini" id="anchor-b">بخش و پخش فعلی</button>
+            </div>
+            <button class="mini" id="align-two">بررسی و اعمال اصلاح</button>
+          </details>
           <details>
             <summary>همگام‌سازی همهٔ بخش‌ها</summary>
             <div class="row">
@@ -484,6 +534,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=17"></script>
+<script type="module" src="demo.js?v=18"></script>
 </body>
 </html>

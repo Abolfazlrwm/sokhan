@@ -1,10 +1,11 @@
-import { burnVideo } from "./burn.js?v=1";
-import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=2";
+import { burnVideo } from "./burn.js?v=2";
+import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=3";
 import {
+  calibrate, moveRange, addTranslations, presets,
   disagreements, reviewKey, channelVotes, channelLabels, labelled, pauseEdges,
   termKey, milliseconds, readSubtitles, shiftCues, editCues, parseTerms, previewTerms, batchArchive,
   PROJECT_LIMIT, defaultStyle, readProject, writeProject, cueAt,
-} from "./studio.js?v=5";
+} from "./studio.js?v=6";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -552,7 +553,7 @@ let shownFrame = null;
 
 function useStyle(style) {
   const portrait = style.layout === "portrait";
-  const display = labelled(lastResult.cues);
+  const display = labelled(lastResult.cues, lastResult.names);
   frames = captionFrames(display, portrait);
   shownFrame = null;
   $("screen").dataset.layout = style.layout;
@@ -573,6 +574,7 @@ function useStyle(style) {
 for (const [key, field] of Object.entries(styleFields)) {
   field.onchange = () => {
     if (!lastResult) return;
+    $("preset").value = "";
     lastResult.style[key] = field.value;
     useStyle(lastResult.style);
     saveLocal();
@@ -729,6 +731,8 @@ function closeRecording() {
   $("build-wave").hidden = $("trim").hidden = true;
   $("cue-loop").disabled = true;
   $("cut-peaks").getContext("2d")?.clearRect(0, 0, 1200, 144);
+  $("timeline-wave").getContext("2d")?.clearRect(0, 0, 1200, 120);
+  $("timeline-clock").hidden = true;
   activeHit = -1;
   $("relink-row").hidden = !lastResult;
   $("cue-play").disabled = true;
@@ -745,6 +749,7 @@ function closeRecording() {
 
 function updateClock() {
   const time = player.currentTime;
+  timelineClock(time * 1000);
   seek.value = String(time);
   seek.setAttribute("aria-valuetext", mmss(time));
   $("cursor").style.left = `${Math.min(100, time * 100 / lastAudioSeconds)}%`;
@@ -781,6 +786,7 @@ function drawPeaks(canvas, from, to) {
 
 function drawWave() {
   drawPeaks($("peaks"), 0, lastAudioSeconds * 1000);
+  if (visibleSpan) drawPeaks($("timeline-wave"), visibleSpan.start, visibleSpan.end);
   if (!$("trim").hidden) drawPeaks($("cut-peaks"), Number($("trim-from").min), Number($("trim-to").max));
 }
 
@@ -1073,7 +1079,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "17") throw new Error("Incomplete offline shell");
+  if (version !== "18") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -1318,6 +1324,9 @@ function updateReview() {
 for (const key of ["rate", "length", "gap"]) $("qc-" + key).oninput = updateReview;
 
 function clearReview() {
+  visibleSpan = anchorResult = null;
+  $("timeline-rows").replaceChildren();
+  $("translation").value = $("speaker-one").value = $("speaker-two").value = "";
   frames = [];
   shownFrame = null;
   $("quality-list").replaceChildren();
@@ -1386,11 +1395,142 @@ for (const edge of ["from", "to"]) {
   };
 }
 
+let visibleSpan = null;
+let anchorResult = null;
+
+function timelineClock(time) {
+  const cursor = $("timeline-clock");
+  cursor.hidden = !recordingURL || !visibleSpan || time < visibleSpan.start || time > visibleSpan.end;
+  if (!cursor.hidden) cursor.style.left = `${100 * (time - visibleSpan.start) / (visibleSpan.end - visibleSpan.start)}%`;
+}
+
+function rangeEnd() {
+  const value = $("range-end").value.trim().replace(/[۰-۹٠-٩]/gu, d => String(d.charCodeAt(0) & 15));
+  return /^\d+$/u.test(value) ? Number(value) - 1 : -1;
+}
+
+function drawTimeline(index) {
+  const cues = lastResult?.cues;
+  if (!cues?.[index]) return;
+  const extent = recordingURL ? lastResult.duration : cues.reduce((max, cue) => Math.max(max, cue.to), 0);
+  const span = Math.min(extent, Number($("zoom").value) * 1000 || extent);
+  const middle = (cues[index].from + cues[index].to) / 2;
+  const start = Math.max(0, Math.min(extent - span, middle - span / 2));
+  const end = start + span;
+  visibleSpan = {start, end};
+  $("timeline-interval").textContent = `${loopTime(start / 1000)} – ${loopTime(end / 1000)}`;
+  drawPeaks($("timeline-wave"), start, end);
+  const rows = $("timeline-rows");
+  rows.replaceChildren();
+  const through = rangeEnd();
+  cues.forEach((cue, i) => {
+    if (cue.to <= start || cue.from >= end) return;
+    const button = document.createElement("button");
+    button.dir = "auto";
+    button.textContent = `${faDigits(i + 1)} · ${cue.line}`;
+    button.title = button.textContent;
+    button.style.left = `${100 * (Math.max(cue.from, start) - start) / span}%`;
+    button.style.width = `${100 * (Math.min(cue.to, end) - Math.max(start, cue.from)) / span}%`;
+    button.style.top = i % 2 ? "111px" : "63px";
+    if (i === index) button.setAttribute("aria-current", "true");
+    else if (index < i && i <= through) button.classList.add("in-range");
+    button.onclick = event => {
+      if (dirty) return;
+      if (event.shiftKey && i >= index) {
+        $("range-end").value = String(i + 1);
+        drawTimeline(index);
+        $("range-end").focus();
+      } else {
+        navigateCue(i);
+        cueText.focus();
+      }
+    };
+    rows.append(button);
+  });
+  timelineClock(player.currentTime * 1000);
+}
+$("zoom").onchange = $("range-end").oninput = () => drawTimeline(Number(cueIndex.value));
+for (const id of ["range-back", "range-next"]) {
+  $(id).onclick = () => {
+    if (dirty) return;
+    try {
+      const index = Number(cueIndex.value);
+      const offset = milliseconds($("range-offset").value) * (id === "range-back" ? -1 : 1);
+      const through = rangeEnd();
+      commitCues(moveRange(lastResult.cues, index, through, offset, lastResult.duration), index);
+      $("range-end").value = String(through + 1);
+      drawTimeline(index);
+    } catch (error) {
+      cueStatus.textContent = error.message;
+    }
+  };
+}
+for (const point of ["a", "b"]) {
+  $("anchor-" + point).onclick = () => {
+    if (dirty) return;
+    $("origin-" + point).value = $("cue-from").value;
+    if (recordingURL) $("target-" + point).value = player.currentTime.toFixed(3);
+  };
+}
+$("align-two").onclick = () => {
+  if (dirty) return;
+  try {
+    const points = ["origin-a", "origin-b", "target-a", "target-b"].map(id => milliseconds($(id).value));
+    const aligned = calibrate(lastResult.cues, lastResult.duration, ...points);
+    const message = `شروع اولین بخش: ${loopTime(aligned[0].from / 1000)}، پایان آخرین بخش: ${loopTime(aligned.at(-1).to / 1000)}. زمان همهٔ بخش‌ها اصلاح شود؟`;
+    if (!window.confirm(message)) return;
+    anchorResult = null;
+    commitCues(aligned, Number(cueIndex.value));
+  } catch (error) {
+    cueStatus.textContent = error.message;
+  }
+};
+$("preset").onchange = () => {
+  const preset = presets[$("preset").value];
+  if (!lastResult || !preset) return;
+  lastResult.style = {...preset};
+  useStyle(lastResult.style);
+  saveLocal();
+};
+$("apply-names").onclick = () => {
+  const names = [$("speaker-one").value.trim(), $("speaker-two").value.trim()];
+  if (names.some(name => /[<>\n\r\0]/u.test(name) || name.length > 50)) {
+    cueStatus.textContent = "نام کوتاه و بدون نشانه‌های زاویه‌دار بنویسید.";
+    return;
+  }
+  lastResult.names = names;
+  useStyle(lastResult.style);
+  renderTranscript();
+  saveLocal();
+  cueStatus.textContent = "نام‌ها برای بخش‌های برچسب‌دار ثبت شدند.";
+};
+$("translation-file").onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (busy || !file || dirty || !lastResult) return;
+  const result = lastResult;
+  const original = result.cues;
+  try {
+    if (file.size > PROJECT_LIMIT || !/\.(srt|vtt)$/iu.test(file.name)) throw new Error("فایل SRT یا WebVTT تا ۴ مگابایت انتخاب کنید.");
+    const source = await file.text();
+    if (busy || lastResult !== result || result.cues !== original || dirty) return;
+    const paired = addTranslations(original, readSubtitles(source, /\.vtt$/iu.test(file.name)));
+    if (window.confirm(`خط دوم ${faDigits(paired.length)} بخش جایگزین شود؟`)) {
+      commitCues(paired, Number(cueIndex.value));
+    }
+  } catch (error) {
+    if (lastResult === result) cueStatus.textContent = error.message;
+  }
+};
+
 function chooseCue(index) {
   clearSearchPreview();
   const cue = lastResult.cues[index];
   cueIndex.value = String(index);
   cueText.value = cue.line;
+  $("translation").value = cue.translation ?? "";
+  $("range-end").value = String(index + 1);
+  drawTimeline(index);
   $("speaker").value = String(cue.speaker ?? 0);
   $("cue-from").value = String(cue.from / 1000);
   $("cue-to").value = String(cue.to / 1000);
@@ -1410,6 +1550,10 @@ function chooseCue(index) {
 }
 
 function presentResult(index = 0) {
+  if (anchorResult !== lastResult.cues) {
+    for (const id of ["origin-a", "origin-b", "target-a", "target-b"]) $(id).value = "";
+    anchorResult = lastResult.cues;
+  }
   invalidatePreview();
   $("save-project").disabled = false;
   $("relink-row").hidden = Boolean(recordingURL);
@@ -1418,6 +1562,9 @@ function presentResult(index = 0) {
   $("second-pass").hidden = !lastResult.tiny || !mediaFile || !lastResult.cues.length;
   $("replace-box").hidden = $("video-style").hidden = $("quality").hidden = !lastResult.cues.length;
   saveLocal();
+  $("speaker-one").value = lastResult.names?.[0] ?? "";
+  $("speaker-two").value = lastResult.names?.[1] ?? "";
+  $("preset").value = "";
   useStyle(lastResult.style);
   renderTranscript();
   dlTxtBtn.style.display = copyBtn.style.display = "inline-block";
@@ -1459,7 +1606,7 @@ function markDraft() {
   cueStatus.textContent = "پیش از تغییر بخش، ویرایش را ثبت یا لغو کنید.";
 }
 
-cueText.oninput = markDraft;
+cueText.oninput = $("translation").oninput = markDraft;
 for (const field of [$("cue-from"), $("cue-to")]) {
   field.oninput = () => {
     markDraft();
@@ -1528,7 +1675,7 @@ for (const action of ["save", "split", "merge"]) {
       const draft = {
         from: milliseconds($("cue-from").value),
         to: milliseconds($("cue-to").value),
-        text: cueText.value,
+        text: cueText.value, translation: $("translation").value,
         cursor: cueText.selectionStart,
         cut: action === "split" ? milliseconds($("cue-cut").value) : null,
       };
@@ -1663,7 +1810,7 @@ $("terms-clear").onclick = () => {
 };
 
 function resultText(result) {
-  if (result.cues.some(cue => cue.speaker)) return labelled(result.cues).map(cue => cue.line).join("\n");
+  if (result.cues.some(cue => cue.speaker || cue.translation)) return labelled(result.cues, result.names).map(cue => cue.line).join("\n");
   const sameText = result.cues === result.original || (result.cues.length === result.original.length
     && result.cues.every((cue, i) => cue.line === result.original[i].line));
   if (!result.imported && sameText) return restorePunctuationParagraph(polishTranscriptParagraph(result.text));
@@ -1774,7 +1921,7 @@ function finish(payload) {
 function renderTranscript() {
   if (!lastResult) return;
   if (stampChk.checked && lastResult.cues.length) {
-    const lines = labelled(lastResult.cues).map(
+    const lines = labelled(lastResult.cues, lastResult.names).map(
       ({ from, to, line }) => `[${mmss(from / 1000)}–${mmss(to / 1000)}] ${line}`
     );
     if (lines.length) {
@@ -2203,9 +2350,9 @@ function batchFiles() {
     entries.push({name: `${base}.txt`, text: resultText(result)});
     if (result.cues.length) {
       for (const format of ["srt", "vtt"]) {
-        entries.push({name: `${base}.${format}`, text: serializeCaptions(labelled(result.cues), format)});
+        entries.push({name: `${base}.${format}`, text: serializeCaptions(labelled(result.cues, result.names), format)});
       }
-      entries.push({name: `${base}.ass`, text: serializeAss(labelled(result.cues), result.style)});
+      entries.push({name: `${base}.ass`, text: serializeAss(labelled(result.cues, result.names), result.style)});
     }
   });
   return entries;
@@ -2317,7 +2464,7 @@ dlTxtBtn.onclick = () => {
 
 function exportCaptions(format) {
   if (!lastResult || !canExport()) return;
-  const text = serializeCaptions(labelled(lastResult.cues), format);
+  const text = serializeCaptions(labelled(lastResult.cues, lastResult.names), format);
   if (!text) return;
   download(`sokhan-transcript.${format}`, text, format === "vtt" ? "text/vtt" : "text/plain");
 }
@@ -2326,7 +2473,7 @@ dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
 dlAssBtn.onclick = () => {
   if (lastResult?.cues.length && canExport()) {
-    download("sokhan-transcript.ass", serializeAss(labelled(lastResult.cues), lastResult.style));
+    download("sokhan-transcript.ass", serializeAss(labelled(lastResult.cues, lastResult.names), lastResult.style));
   }
 };
 
