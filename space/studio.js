@@ -1,0 +1,133 @@
+// Cue boundaries are integer milliseconds from the same clock as SRT and VTT.
+export function milliseconds(input) {
+  const value = input.trim().replace(/[۰-۹٠-٩]/gu, digit => String(digit.charCodeAt(0) & 15))
+    .replace(/[٫,]/u, ".");
+  if (!/^\d+(?:\.\d{1,3})?$/u.test(value)) throw new Error("زمان را برحسب ثانیه با حداکثر سه رقم اعشار بنویسید.");
+  return Math.round(Number(value) * 1000);
+}
+
+export function editCues(cues, index, draft, duration, action) {
+  const { from, to, text, cut, cursor } = draft;
+  const previous = cues[index - 1];
+  const next = cues[index + 1];
+  const end = action === "merge" && next ? Math.max(to, next.to) : to;
+  const after = action === "merge" ? cues[index + 2] : next;
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from || end > duration) {
+    throw new Error("شروع باید پیش از پایان باشد و هر دو زمان داخل فایل باشند.");
+  }
+  if ((previous && previous.to > from) || (after && end > after.from)) {
+    throw new Error("این بازه با بخش کناری هم‌پوشانی دارد. زمان را اصلاح کنید.");
+  }
+  const clean = line => line.replace(/\s+/gu, " ").trim();
+  const line = clean(text);
+  if (!line) throw new Error("متن بخش نباید خالی باشد.");
+  const result = cues.slice();
+  if (action === "split") {
+    const left = clean(text.slice(0, cursor));
+    const right = clean(text.slice(cursor));
+    if (!left || !right || !/\s/u.test(text.slice(cursor - 1, cursor + 1))) {
+      throw new Error("نشانگر را در فاصلهٔ بین دو واژه بگذارید.");
+    }
+    if (!Number.isSafeInteger(cut) || cut <= from || cut >= to) {
+      throw new Error("زمان تقسیم باید بین شروع و پایان باشد.");
+    }
+    result.splice(index, 1, { from, to: cut, line: left }, { from: cut, to, line: right });
+  } else if (action === "merge") {
+    if (!next || from >= next.from) throw new Error("برای ادغام، شروع بخش بعدی را بررسی کنید.");
+    result.splice(index, 2, { from, to: end, line: `${line} ${next.line}` });
+  } else {
+    result[index] = { from, to, line };
+  }
+  if (result[index].line.length > 4000) throw new Error("متن این بخش بیش از ۴۰۰۰ نویسه است.");
+  return result;
+}
+
+function termKey(text) {
+  return text.replace(/[يى]/gu, "ی").replace(/ك/gu, "ک").toLowerCase();
+}
+
+export function parseTerms(text) {
+  const terms = new Map();
+  for (const row of text.split(/\r?\n/u)) {
+    if (!row.trim()) continue;
+    const sides = row.split("=").map(part => part.trim());
+    if (sides.length !== 2 || sides.some(part => !part || part.length > 120)) {
+      throw new Error("هر خط باید دو عبارت کوتاه با یک علامت مساوی داشته باشد.");
+    }
+    const key = termKey(sides[0]);
+    if (terms.has(key)) throw new Error(`عبارت تکراری: ${sides[0]}`);
+    terms.set(key, sides[1]);
+    if (terms.size > 100) throw new Error("در هر واژه‌نامه حداکثر ۱۰۰ عبارت وارد کنید.");
+  }
+  if (!terms.size) throw new Error("ابتدا یک جایگزینی بنویسید.");
+  return terms;
+}
+
+export function previewTerms(cues, terms) {
+  const alternatives = [...terms.keys()].sort((a, b) => b.length - a.length)
+    .map(key => key.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/ی/gu, "[یيى]").replace(/ک/gu, "[کك]"));
+  const boundary = "[^\\p{L}\\p{M}\\p{N}\\u200c_]";
+  const pattern = new RegExp(`(^|${boundary})(${alternatives.join("|")})(?=$|${boundary})`, "giu");
+  const changes = [];
+  const updated = cues.map((cue, index) => {
+    // One pass over the original: a replacement cannot trigger another rule.
+    const line = cue.line.replace(pattern, (_, before, match) => before + (terms.get(termKey(match)) ?? match));
+    if (line === cue.line) return cue;
+    if (line.length > 4000) throw new Error("پس از جایگزینی، متن یک بخش بیش از ۴۰۰۰ نویسه می‌شود.");
+    changes.push({ index, before: cue.line, after: line });
+    return { ...cue, line };
+  });
+  return { updated, changes };
+}
+
+// STORE-only ZIP: the batch contains small UTF-8 text files, never recordings.
+function crc32(bytes) {
+  let value = 0xffffffff;
+  for (const byte of bytes) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+export function batchArchive(entries) {
+  const encoder = new TextEncoder();
+  const files = [];
+  const directory = [];
+  let offset = 0;
+  let directorySize = 0;
+  const now = new Date();
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const data = encoder.encode(entry.text);
+    const common = new DataView(new ArrayBuffer(26));
+    common.setUint16(0, 20, true);
+    common.setUint16(2, 0x0800, true);
+    common.setUint16(6, time, true);
+    common.setUint16(8, date, true);
+    common.setUint32(10, crc32(data), true);
+    common.setUint32(14, data.length, true);
+    common.setUint32(18, data.length, true);
+    common.setUint16(22, name.length, true);
+    const local = new Uint8Array(30);
+    local.set([0x50, 0x4b, 3, 4]);
+    local.set(new Uint8Array(common.buffer), 4);
+    const central = new Uint8Array(46);
+    central.set([0x50, 0x4b, 1, 2, 20, 0]);
+    central.set(new Uint8Array(common.buffer), 6);
+    new DataView(central.buffer).setUint32(42, offset, true);
+    files.push(local, name, data);
+    directory.push(central, name);
+    offset += local.length + name.length + data.length;
+    directorySize += central.length + name.length;
+  }
+  const tail = new DataView(new ArrayBuffer(22));
+  tail.setUint32(0, 0x06054b50, true);
+  tail.setUint16(8, entries.length, true);
+  tail.setUint16(10, entries.length, true);
+  tail.setUint32(12, directorySize, true);
+  tail.setUint32(16, offset, true);
+  return new Blob([...files, ...directory, tail], { type: "application/zip" });
+}

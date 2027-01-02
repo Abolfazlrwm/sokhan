@@ -15,6 +15,9 @@ Changed. No database migration.
 
 ### Added
 
+- Install the standalone demo where the browser supports it. Process up to
+  ten local files in order, edit and split timed cues, preview personal
+  vocabulary replacements and export the completed results together as ZIP.
 - The standalone demo can prepare TinyASR for offline use. Check the input
   level, seek on the waveform and search timed lines without uploading audio.
 - The held-out benchmark scores TinyASR's Persian packs (`fa`, and `en-fa`

@@ -29,6 +29,32 @@ page.
   outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json).
 - A result can be saved as TXT, or as SRT or WebVTT when it has timings.
 
+## Editing and batch export
+
+On the standalone page, use the install prompt or the browser's home-screen
+menu where available. Installation and downloading TinyASR for offline use
+are separate choices. Neither requires an account.
+
+Select up to ten recordings at a time. Only one is decoded at a time.
+A failed file does not discard previous results. Cancel stops the current
+file and the remaining queue. Reopen a completed transcript from the list
+to edit it. Switching results releases the previous playback URL. The ZIP
+contains numbered UTF-8 text files and, for timed results, SRT and WebVTT.
+Failed, cancelled and empty results have no archive entries. Download before
+replacing the batch or closing the page. Nothing resumes after a reload.
+
+Edit the cue text and boundaries in seconds. Split at a word boundary and
+choose the split time, or merge with the next cue. New timings must fit the
+recording and cannot overlap adjacent cues. Undo retains the last 20 edits
+per result; reset restores the original. The sample score always describes
+the first, unedited recognition.
+
+The personal glossary accepts one `source = replacement` per line, up to
+100 rules. Preview works on the selected timed transcript only. Longer
+phrases take precedence, replacements never cascade, and nothing is applied
+without confirmation. Only **ذخیره روی دستگاه** persists the rules in this
+browser. **پاک کردن واژه‌نامه** removes them without rewriting transcripts.
+
 ## Local review and offline use
 
 Open the [standalone page](https://abol0pati-sokhan-fa-demo.static.hf.space/index.html)
@@ -43,7 +69,8 @@ Audio, transcripts and search queries are not written to these caches.
 Search returns matching subtitle cues, not word timestamps. Enter and
 Shift+Enter cycle through results; arrow keys seek on the waveform. Mark a
 start and an end at least half a second apart to repeat a passage. Replay
-follows browser time updates, not sample-accurate cuts. Close playback to release the local audio URL without removing text or downloads.
+follows browser time updates, not sample-accurate cuts. Close playback to
+release the local audio URL without removing text or downloads.
 
 The waveform shows peak magnitude over 300 equal intervals of the 16 kHz
 mono input. Before inference, level checks use the RMS after removing the

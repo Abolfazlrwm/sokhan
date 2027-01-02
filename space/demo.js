@@ -1,4 +1,5 @@
 import { captionCues, serializeCaptions } from "./captions.js?v=1";
+import { milliseconds, editCues, parseTerms, previewTerms, batchArchive } from "./studio.js?v=1";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -503,7 +504,7 @@ function polishedCues(segments) {
 }
 
 function download(filename, content, mime = "text/plain") {
-  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+  const blob = content instanceof Blob ? content : new Blob([content], { type: `${mime};charset=utf-8` });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -619,6 +620,7 @@ function closeRecording() {
   player.load();
   URL.revokeObjectURL(recordingURL);
   recordingURL = null;
+  $("cue-play").disabled = true;
   timedLines = [];
   matches = [];
   selected = -1;
@@ -763,7 +765,7 @@ let runId = 0; // generation counter: any late async callback from a
 let tickerHandle = null;
 let baseStatus = "";
 let lastAudioSeconds = 0;
-let lastResult = null; // { text, segments } for the timestamp toggle
+let lastResult = null;
 let sampleRef = null; // reference text when the run is a bundled sample
 
 const downloads = new Map(); // file -> { loaded, total }
@@ -819,12 +821,12 @@ function wireWorker() {
   current.onerror = (e) => {
     if (current !== worker) return;
     console.error(e);
-    if (busy) {
-      runId += 1;
-      fail("خطای worker: " + (e.message || "نامشخص"));
-    }
     current.terminate();
     worker = null;
+    if (busy) {
+      runId += 1;
+      fail("موتور متوقف شد. فایل را دوباره امتحان کنید.");
+    }
   };
 }
 
@@ -862,7 +864,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "12") throw new Error("Incomplete offline shell");
+  if (version !== "13") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -957,7 +959,177 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
+const cueIndex = $("cue-index");
+const cueText = $("cue-line");
+const cueStatus = $("cue-status");
+const termsBox = $("terms");
+const termsStatus = $("terms-status");
+const termsKey = "sokhan-personal-terms";
+let preview = null;
+let dirty = false;
+
+function invalidatePreview() {
+  preview = null;
+  $("terms-apply").disabled = true;
+  termsStatus.textContent = "";
+}
+
+function chooseCue(index) {
+  const cue = lastResult.cues[index];
+  cueIndex.value = String(index);
+  cueText.value = cue.line;
+  $("cue-from").value = String(cue.from / 1000);
+  $("cue-to").value = String(cue.to / 1000);
+  $("cue-cut").value = String(Math.floor((cue.from + cue.to) / 2) / 1000);
+  $("cue-merge").disabled = index + 1 === lastResult.cues.length;
+  $("cue-undo").disabled = !lastResult.history.length;
+  $("cue-reset").disabled = lastResult.cues === lastResult.original;
+  $("cue-play").disabled = !recordingURL;
+  cueStatus.textContent = "";
+  cueIndex.disabled = false;
+  dirty = false;
+}
+
+function presentResult(index = 0) {
+  invalidatePreview();
+  renderTranscript();
+  dlTxtBtn.style.display = copyBtn.style.display = "inline-block";
+  const cues = lastResult.cues;
+  $("editor").hidden = !cues.length;
+  dlSrtBtn.style.display = dlVttBtn.style.display = cues.length ? "inline-block" : "none";
+  if (!cues.length) return;
+  cueIndex.replaceChildren();
+  cues.forEach((cue, i) => {
+    const option = document.createElement("option");
+    option.value = String(i);
+    option.textContent = `${faDigits(i + 1)} · ${mmss(cue.from / 1000)} · ${cue.line.slice(0, 55)}`;
+    cueIndex.append(option);
+  });
+  chooseCue(Math.min(index, cues.length - 1));
+  if (recordingURL) {
+    timedLines = cues.map(cue => ({ ...cue, key: searchKey(cue.line) }));
+    $("lookup").hidden = false;
+    renderMatches();
+  }
+}
+
+function commitCues(cues, index) {
+  lastResult.history.push({ cues: lastResult.cues, index });
+  if (lastResult.history.length > 20) lastResult.history.shift();
+  lastResult.cues = cues;
+  clearLoop();
+  presentResult(index);
+  cueStatus.textContent = "تغییر ثبت شد. خروجی‌ها را دوباره دریافت کنید.";
+}
+
+for (const field of [cueText, $("cue-from"), $("cue-to")]) {
+  field.oninput = () => {
+    dirty = true;
+    cueIndex.disabled = true;
+    $("cue-undo").disabled = $("cue-reset").disabled = true;
+    invalidatePreview();
+    cueStatus.textContent = "پیش از تغییر بخش، ویرایش را ثبت یا لغو کنید.";
+  };
+}
+cueIndex.onchange = () => chooseCue(Number(cueIndex.value));
+$("cue-discard").onclick = () => chooseCue(Number(cueIndex.value));
+for (const action of ["save", "split", "merge"]) {
+  $("cue-" + action).onclick = () => {
+    try {
+      const index = Number(cueIndex.value);
+      const draft = {
+        from: milliseconds($("cue-from").value),
+        to: milliseconds($("cue-to").value),
+        text: cueText.value,
+        cursor: cueText.selectionStart,
+        cut: action === "split" ? milliseconds($("cue-cut").value) : null,
+      };
+      const cues = editCues(lastResult.cues, index, draft, lastResult.duration, action);
+      commitCues(cues, index);
+    } catch (error) {
+      cueStatus.textContent = error.message;
+    }
+  };
+}
+$("cue-play").onclick = () => {
+  const cue = lastResult.cues[Number(cueIndex.value)];
+  clearLoop();
+  return playFrom(cue.from / 1000);
+};
+$("cue-undo").onclick = () => {
+  if (dirty) return;
+  const previous = lastResult.history.pop();
+  if (!previous) return;
+  lastResult.cues = previous.cues;
+  clearLoop();
+  presentResult(previous.index);
+  cueStatus.textContent = "آخرین تغییر برگردانده شد.";
+};
+$("cue-reset").onclick = () => {
+  if (!dirty && lastResult.cues !== lastResult.original) commitCues(lastResult.original, 0);
+};
+
+try {
+  termsBox.value = localStorage.getItem(termsKey) || "";
+} catch {
+  // The dictionary can still be used in memory inside an embedded Space.
+}
+termsBox.oninput = invalidatePreview;
+$("terms-preview").onclick = () => {
+  invalidatePreview();
+  if (!lastResult?.cues.length || dirty) {
+    termsStatus.textContent = dirty ? "ابتدا ویرایش بخش را ثبت یا لغو کنید." : "ابتدا یک فایل را به متن زمان‌دار تبدیل کنید.";
+    return;
+  }
+  try {
+    preview = previewTerms(lastResult.cues, parseTerms(termsBox.value));
+    termsStatus.textContent = preview.changes.map(change =>
+      `بخش ${faDigits(change.index + 1)}\n${change.before}\n← ${change.after}`
+    ).join("\n\n") || "موردی برای جایگزینی پیدا نشد.";
+    $("terms-apply").disabled = !preview.changes.length;
+  } catch (error) {
+    termsStatus.textContent = error.message;
+  }
+};
+$("terms-apply").onclick = () => {
+  if (!preview?.changes.length || dirty) return;
+  const count = preview.changes.length;
+  commitCues(preview.updated, preview.changes[0].index);
+  termsStatus.textContent = `${faDigits(count)} بخش تغییر کرد. از ویرایشگر می‌توانید تغییر را برگردانید.`;
+};
+$("terms-store").onclick = () => {
+  invalidatePreview();
+  try {
+    parseTerms(termsBox.value);
+    localStorage.setItem(termsKey, termsBox.value);
+    termsStatus.textContent = "واژه‌نامه در همین مرورگر ذخیره شد.";
+  } catch (error) {
+    termsStatus.textContent = error instanceof DOMException ? "ذخیره نشد. دسترسی مرورگر به حافظه را بررسی کنید." : error.message;
+  }
+};
+$("terms-clear").onclick = () => {
+  invalidatePreview();
+  termsBox.value = "";
+  try {
+    localStorage.removeItem(termsKey);
+    termsStatus.textContent = "واژه‌نامه پاک شد. متن تغییری نکرد.";
+  } catch {
+    termsStatus.textContent = "حذف نسخهٔ ذخیره‌شده تأیید نشد. داده‌های سایت را بررسی کنید.";
+  }
+};
+
+function resultText(result) {
+  return result.cues === result.original
+    ? restorePunctuationParagraph(polishTranscriptParagraph(result.text))
+    : result.cues.map(cue => cue.line).join(" ");
+}
+
 function startWork(message) {
+  invalidatePreview();
+  dirty = false;
+  $("editor").hidden = true;
+  cueIndex.replaceChildren();
+  cueText.value = "";
   closeRecording();
   // Each entry point owns its run id. Reset all results before the first await.
   busy = true;
@@ -995,14 +1167,19 @@ function fail(message) {
   setStage(0);
   statusEl.textContent = message;
   transcriptEl.textContent = "(پردازش انجام نشد.)";
+  settleItem(message);
 }
 
 function finish(payload) {
-  lastResult = { text: (payload.text || "").trim(), segments: payload.segments || [] };
+  const segments = payload.segments || [];
+  const cues = polishedCues(segments);
+  lastResult = {
+    text: (payload.text || "").trim(), cues, original: cues, history: [],
+    duration: Math.round(lastAudioSeconds * 1000),
+  };
   endRun();
   setStage(4);
   setStatus("تمام شد — می‌توانید کلیپ دیگری امتحان کنید.");
-  renderTranscript();
   const device = DEVICE_LABELS[payload.device] || payload.device || "";
   metaEl.textContent =
     `زمان پردازش: ${faDigits(payload.elapsed.toFixed(1))} ثانیه` +
@@ -1010,9 +1187,9 @@ function finish(payload) {
     (payload.windows > 1 ? ` در ${faDigits(payload.windows)} قطعه` : "") +
     (device ? ` روی ${device}` : "") +
     " — کاملاً روی دستگاه شما." +
-    (lastResult.segments.some(s => s.textFirst)
+    (segments.some(s => s.textFirst)
       ? " حالت متن: زیرنویس یک بازه برای کل پیام دارد. برای استخراج زمان عبارت‌ها، «خط‌به‌خط با زمان» را پیش از اجرای دوباره فعال کنید."
-      : lastResult.segments.some(s => s.coarse) ? " زمان‌کد دقیق تشخیص داده نشد؛ بازهٔ کل کلیپ نمایش داده می‌شود." : "");
+      : segments.some(s => s.coarse) ? " زمان‌کد دقیق تشخیص داده نشد؛ بازهٔ کل کلیپ نمایش داده می‌شود." : "");
   if (sampleRef) {
     // startWork hid the reference box while processing; bring it back so the
     // human transcript AND the per-run WER are both visible at the end.
@@ -1023,34 +1200,26 @@ function finish(payload) {
     if (wer !== null) {
       const cls = wer <= 20 ? "var(--ok)" : wer >= 60 ? "var(--err)" : "inherit";
       refEl.innerHTML +=
-        `<br>خطای واژه‌ای این اجرا روی همان کلیپ: <b style="color:${cls}">` +
+        `<br>خطای واژه‌ای خروجی اولیه، پیش از ویرایش: <b style="color:${cls}">` +
         `${faDigits(wer)}٪</b> (کمتر بهتر — یک کلیپ، تقریبی)`;
     }
   }
   // Keep the empty-state message and its score visible, but never export the
   // message as if it were recognized speech. startWork already hid the actions.
   if (!lastResult.text) {
+    renderTranscript();
     lastResult = null;
+    settleItem("گفتاری تشخیص داده نشد");
     return;
   }
-  copyBtn.style.display = "inline-block";
-  const cues = polishedCues(lastResult.segments);
-  if (cues.length) {
-    if (recordingURL) {
-      timedLines = cues.map(cue => ({ ...cue, key: searchKey(cue.line) }));
-      $("lookup").hidden = false;
-      renderMatches();
-    }
-    dlSrtBtn.style.display = "inline-block";
-    dlVttBtn.style.display = "inline-block";
-  }
-  dlTxtBtn.style.display = "inline-block";
+  presentResult();
+  settleItem("آماده", lastResult);
 }
 
 function renderTranscript() {
   if (!lastResult) return;
-  if (stampChk.checked && lastResult.segments.length) {
-    const lines = polishedCues(lastResult.segments).map(
+  if (stampChk.checked && lastResult.cues.length) {
+    const lines = lastResult.cues.map(
       ({ from, to, line }) => `[${mmss(from / 1000)}–${mmss(to / 1000)}] ${line}`
     );
     if (lines.length) {
@@ -1059,7 +1228,7 @@ function renderTranscript() {
     }
   }
   transcriptEl.textContent =
-    restorePunctuationParagraph(polishTranscriptParagraph(lastResult.text)) ||
+    resultText(lastResult) ||
     "(متنی تشخیص داده نشد — شاید صدا کوتاه یا نویزی بود.)";
 }
 
@@ -1070,6 +1239,7 @@ function lock() {
   fileInput.disabled = true;
   modelSel.disabled = true;
   prepare.disabled = true;
+  if (batch.length) renderBatch();
 }
 
 function unlock() {
@@ -1079,6 +1249,7 @@ function unlock() {
   fileInput.disabled = false;
   modelSel.disabled = offlineOnly;
   prepare.disabled = offlineOnly;
+  if (batch.length) renderBatch();
 }
 
 // Audio -> 16 kHz mono Float32
@@ -1201,6 +1372,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
       setStage(0);
       transcriptEl.textContent = "(صدا خیلی کوتاه است.)";
       setStatus("صدا خیلی کوتاه است — حداقل ۰٫۳ ثانیه لازم است.");
+      settleItem("کمتر از ۰٫۳ ثانیه");
       return;
     }
     lastAudioSeconds = seconds;
@@ -1209,6 +1381,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
       setStage(0);
       transcriptEl.textContent = "(فایل بیش از حد بلند است.)";
       setStatus(tooLong(seconds));
+      settleItem("بیش از حد طولانی");
       return;
     }
     openRecording(blob, audio);
@@ -1240,7 +1413,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
 // Inputs
 
 sampleBtn.onclick = async () => {
-  if (busy || recorder || offlineOnly) return;
+  if (busy || recorder || offlineOnly || !canLeaveDraft()) return;
   const sample = selectedSample();
   const id = ++runId;
   const request = new AbortController();
@@ -1273,6 +1446,7 @@ micBtn.onclick = async () => {
     if (recorder.state === "recording") recorder.stop();
     return;
   }
+  if (!canLeaveDraft()) return;
   closeRecording();
   let stream;
   lock();
@@ -1308,15 +1482,148 @@ micBtn.onclick = async () => {
   }
 };
 
+const MAX_BATCH = 10;
+let batch = [];
+let currentItem = null;
+
+function renderBatch() {
+  $("batch").hidden = !batch.length;
+  const completed = batch.filter(item => item.result).length;
+  $("batch-title").textContent = `${faDigits(completed)} خروجی از ${faDigits(batch.length)} فایل`;
+  $("batch-download").disabled = busy || !completed;
+  $("batch-clear").disabled = busy;
+  const list = $("batch-list");
+  list.replaceChildren();
+  batch.forEach(item => {
+    const row = document.createElement("li");
+    const name = document.createElement("bdi");
+    name.textContent = item.name;
+    row.append(name, document.createTextNode(` · ${item.status}`));
+    if (item.result) {
+      const open = document.createElement("button");
+      open.className = "mini";
+      open.textContent = "باز کردن متن";
+      open.disabled = busy;
+      if (item.result === lastResult) open.setAttribute("aria-current", "true");
+      open.onclick = () => {
+        if (busy || !canLeaveDraft()) return;
+        if (lastResult !== item.result) closeRecording();
+        lastResult = item.result;
+        lastAudioSeconds = lastResult.duration / 1000;
+        refEl.style.display = "none";
+        metaEl.textContent = item.name;
+        presentResult();
+        renderBatch();
+        transcriptEl.focus();
+      };
+      row.append(open);
+    }
+    list.append(row);
+  });
+}
+
+function canLeaveDraft() {
+  return !dirty || window.confirm("ویرایش ثبت‌نشده کنار گذاشته شود؟");
+}
+
+function nextBatchFile() {
+  currentItem = batch.find(item => item.file) || null;
+  if (!currentItem) {
+    renderBatch();
+    setStatus("پردازش فهرست تمام شد. وضعیت هر فایل را در فهرست ببینید.");
+    return;
+  }
+  const file = currentItem.file;
+  currentItem.file = null;
+  currentItem.status = "در حال پردازش";
+  void transcribeBlob(file, file.name);
+}
+
+function settleItem(status, result = null) {
+  if (!currentItem) return;
+  currentItem.status = status;
+  currentItem.result = result;
+  nextBatchFile();
+}
+
+function stopBatch() {
+  if (!currentItem) return;
+  for (const item of batch) {
+    if (item.file || item === currentItem) {
+      item.file = null;
+      item.status = "لغو شد";
+    }
+  }
+  currentItem = null;
+  renderBatch();
+}
+
+function batchFiles() {
+  const entries = [];
+  batch.forEach(({ name, result }, i) => {
+    if (!result) return;
+    const stem = name.replace(/\.[^.]*$/u, "").replace(/[\\/:*?"<>|\p{C}]/gu, "_").slice(0, 50);
+    const base = `${String(i + 1).padStart(2, "0")}-${stem || "sokhan"}`;
+    entries.push({name: `${base}.txt`, text: resultText(result)});
+    if (result.cues.length) {
+      for (const format of ["srt", "vtt"]) {
+        entries.push({name: `${base}.${format}`, text: serializeCaptions(result.cues, format)});
+      }
+    }
+  });
+  return entries;
+}
+
+$("batch-download").onclick = () => {
+  if (!canExport()) return;
+  const entries = batchFiles();
+  if (!busy && entries.length) download("sokhan.zip", batchArchive(entries));
+};
+$("batch-clear").onclick = () => {
+  if (busy || !window.confirm("فهرست و متن‌های آن از این صفحه پاک شوند؟")) return;
+  if (lastResult && batch.some(item => item.result === lastResult)) {
+    closeRecording();
+    invalidatePreview();
+    lastResult = null;
+    dirty = false;
+    cueIndex.replaceChildren();
+    cueText.value = "";
+    $("editor").hidden = true;
+    for (const button of [copyBtn, dlTxtBtn, dlSrtBtn, dlVttBtn]) button.style.display = "none";
+    transcriptEl.textContent = "(اینجا نوشته می‌شود…)";
+    metaEl.textContent = "";
+    setStage(0);
+  }
+  batch = [];
+  renderBatch();
+  setStatus("فهرست پاک شد.");
+};
+
 fileInput.onchange = async () => {
-  const file = fileInput.files && fileInput.files[0];
-  if (!file) return;
+  const files = Array.from(fileInput.files || []);
   fileInput.value = "";
+  if (!files.length || busy || recorder) return;
+  if (files.length > MAX_BATCH) {
+    setStatus("در هر نوبت حداکثر ۱۰ فایل انتخاب کنید.");
+    return;
+  }
+  if (!canLeaveDraft()) return;
+  if (files.length > 1) {
+    if (batch.length && !window.confirm("فهرست قبلی با فایل‌های جدید جایگزین شود؟")) return;
+    if (files.every(file => file.size > FILE_CAP_MB * 1024 * 1024)) {
+      setStatus("همهٔ فایل‌ها بزرگ‌تر از سقف ۶۰ مگابایت هستند. فایل‌های کوچک‌تری انتخاب کنید.");
+      return;
+    }
+    batch = files.map(file => {
+      const large = file.size > FILE_CAP_MB * 1024 * 1024;
+      return { name: file.name, file: large ? null : file, status: large ? "بیش از ۶۰ مگابایت" : "در صف" };
+    });
+    nextBatchFile();
+    return;
+  }
+  const [file] = files;
   if (file.size > FILE_CAP_MB * 1024 * 1024) {
-    setStatus(
-      `فایل ${faDigits(Math.round(file.size / 1048576))} مگابایت است؛ سقف دمو ` +
-        `${faDigits(FILE_CAP_MB)} مگابایت است — کلیپ را کوتاه‌تر کنید.`
-    );
+    setStatus(`حجم فایل بیشتر از ${faDigits(FILE_CAP_MB)} مگابایت است. فایل کوچک‌تری انتخاب کنید.`);
     return;
   }
   await transcribeBlob(file, "فایل");
@@ -1339,10 +1646,11 @@ cancelBtn.onclick = () => {
   setStage(0);
   setStatus("پردازش لغو شد. می‌توانید دوباره اجرا کنید یا فایل دیگری انتخاب کنید.");
   transcriptEl.textContent = "(لغو شد.)";
+  stopBatch();
 };
 
 copyBtn.onclick = async () => {
-  if (!lastResult) return;
+  if (!lastResult || !canExport()) return;
   try {
     await navigator.clipboard.writeText(transcriptEl.textContent);
     copyBtn.textContent = "کپی شد";
@@ -1356,20 +1664,50 @@ copyBtn.onclick = async () => {
 
 stampChk.onchange = renderTranscript;
 
+function canExport() {
+  if (dirty) setStatus("پیش از دریافت یا کپی، ویرایش بخش را ثبت یا لغو کنید.");
+  return !dirty;
+}
+
 dlTxtBtn.onclick = () => {
-  if (!lastResult) return;
+  if (!lastResult || !canExport()) return;
   download("sokhan-transcript.txt", transcriptEl.textContent);
 };
 
 function exportCaptions(format) {
-  if (!lastResult) return;
-  const text = serializeCaptions(polishedCues(lastResult.segments), format);
+  if (!lastResult || !canExport()) return;
+  const text = serializeCaptions(lastResult.cues, format);
   if (!text) return;
   download(`sokhan-transcript.${format}`, text, format === "vtt" ? "text/vtt" : "text/plain");
 }
 
 dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
+
+if (typeof window !== "undefined") {
+  let installation;
+  window.addEventListener("beforeinstallprompt", event => {
+    if (window.self !== window.top) return;
+    event.preventDefault();
+    installation = event;
+    $("install").hidden = false;
+  });
+  $("install").onclick = async () => {
+    if (!installation) return;
+    const prompt = installation;
+    installation = null;
+    $("install").hidden = true;
+    try {
+      await prompt.prompt();
+    } catch {
+      $("install-help").textContent = "برای نصب، صفحهٔ مستقل را باز کنید و از منوی مرورگر استفاده کنید.";
+    }
+  };
+  window.addEventListener("appinstalled", () => {
+    $("install").hidden = true;
+    $("install-help").textContent = "سخن نصب شد. برای کار بدون اینترنت، آماده‌سازی آفلاین را هم انجام دهید.";
+  });
+}
 
 if (!offlineOnly && typeof window !== "undefined") {
   const font = document.createElement("link");

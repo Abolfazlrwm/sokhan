@@ -130,6 +130,30 @@ try {
     await page.locator("#clear-audio").click();
     if (await page.locator("#player").getAttribute("src")) throw new Error("Recording still attached");
     console.log("Offline TinyASR replay matched the first online transcript.");
+
+    // Exercise editing on a separate batch after freezing the accuracy artifact.
+    if (rows.length >= 2) {
+      await page.locator("#file").setInputFiles(rows.slice(0, 2).map(row => resolve(data, row.audio)));
+      await page.waitForFunction(() => document.querySelectorAll("#batch-list button:enabled").length === 2,
+        null, {timeout: 120000});
+      await page.locator("#batch-list button").first().click();
+      await page.locator("#editor summary").click();
+      const line = page.locator("#cue-line");
+      const original = await line.inputValue();
+      await line.fill("نمونهٔ آزمایشی");
+      await page.locator("#cue-save").click();
+      if (await line.inputValue() !== "نمونهٔ آزمایشی" || await page.locator("#cue-undo").isDisabled()) {
+        throw new Error("Failed to commit a local cue edit");
+      }
+      await page.locator("#cue-undo").click();
+      if (await line.inputValue() !== original) throw new Error("Undo changed the original cue");
+      const [archive] = await Promise.all([
+        page.waitForEvent("download"), page.locator("#batch-download").click(),
+      ]);
+      if (await archive.failure() || archive.suggestedFilename() !== "sokhan.zip") {
+        throw new Error("Missing offline batch archive");
+      }
+    }
   }
 } finally {
   await browser.close();

@@ -32,6 +32,7 @@ function makeEl(value) {
     play() { this.paused = false; return Promise.resolve(); },
     load() {},
     scrollIntoView() {},
+    focus() {},
     firstElementChild: { style: {} },
     classList: { add() {}, remove() {}, toggle() {} },
     _handlers: {},
@@ -421,6 +422,93 @@ assert.equal(lastResult, null);
 assert.equal(busy, true);
 endRun();
 
+assert.equal(milliseconds("۱۲٫۰۳۴"), 12034);
+assert.equal(milliseconds("٢,١"), 2100);
+assert.throws(() => milliseconds("-1"));
+assert.throws(() => milliseconds("1.2345"));
+const replacements = parseTerms("گیت = git\\nگیت هاب = GitHub\\nGitHub = سایت\\nکد = code\\nC++ = زبان");
+const sampleLines = [{from: 0, to: 900, line: "گیت هاب، گیت، كد و کدام C++"}];
+const replaced = previewTerms(sampleLines, replacements);
+assert.equal(replaced.updated[0].line, "GitHub، git، code و کدام زبان");
+assert.equal(replaced.changes.length, 1);
+assert.equal(sampleLines[0].line, "گیت هاب، گیت، كد و کدام C++");
+assert.throws(() => parseTerms("کد = code\\nكد = text"));
+assert.throws(() => parseTerms("ناتمام ="));
+
+startWork("editor");
+lastAudioSeconds = 4;
+finish({ ...result, text: "سلام دنیا", segments: [{start: 0, end: 3, text: "سلام دنیا"}] });
+const originalText = transcriptEl.textContent;
+cueText.value = "سلام دنیا";
+cueText.selectionStart = 4;
+$("cue-cut").value = "۱٫۲۵";
+$("cue-split").onclick();
+assert.deepEqual(lastResult.cues.map(cue => [cue.from, cue.to]), [[0,1250],[1250,3000]]);
+assert.equal(lastResult.cues[0].line, "سلام");
+$("cue-to").value = "1.5";
+$("cue-save").onclick();
+assert.match(cueStatus.textContent, /هم‌پوشانی/);
+assert.equal(lastResult.cues[0].to, 1250);
+$("cue-discard").onclick();
+$("cue-merge").onclick();
+assert.equal(lastResult.cues.length, 1);
+assert.equal(lastResult.cues[0].to, 3000);
+$("cue-undo").onclick();
+assert.equal(lastResult.cues.length, 2);
+termsBox.value = "دنیا = سخن";
+$("terms-preview").onclick();
+assert.equal(lastResult.cues[1].line, "دنیا");
+assert.ok(termsStatus.textContent.includes("سخن"));
+termsBox.oninput();
+assert.equal($("terms-apply").disabled, true);
+$("terms-preview").onclick();
+$("terms-apply").onclick();
+assert.equal(transcriptEl.textContent, "سلام سخن");
+assert.match(serializeCaptions(lastResult.cues, "srt"), /00:00:01,250 --> 00:00:03,000/);
+assert.match(serializeCaptions(lastResult.cues, "vtt"), /سخن/);
+$("cue-reset").onclick();
+assert.equal(transcriptEl.textContent, originalText);
+assert.equal(lastResult.cues.length, 1);
+
+const opened = [];
+const fakeFile = name => ({name, size: 20, arrayBuffer: async () => {
+  opened.push(name);
+  if (name === "broken") throw new Error("unreadable");
+  return new ArrayBuffer(10);
+}});
+const flush = () => new Promise(resolve => setImmediate(resolve));
+decodeTo16k = async () => ({audio: voice, seconds: 3});
+fileInput.files = [fakeFile("درس.wav"), fakeFile("broken"), fakeFile("درس.wav"),
+  {name:"large", size: 70 * 1024 * 1024}, fakeFile("waiting"), fakeFile("cancelled")];
+await fileInput.onchange();
+await flush();
+assert.deepEqual(opened, ["درس.wav"]);
+const complete = text => worker.onmessage({data:{type:"result", payload:{...result, text,
+  segments:[{start:0, end:1, text}]}}});
+complete("اول");
+await flush();
+assert.deepEqual(opened, ["درس.wav", "broken", "درس.wav"]);
+assert.match(batch[1].status, /unreadable/);
+complete("دوم");
+await flush();
+cancelBtn.onclick();
+assert.equal(currentItem, null);
+assert.equal(batch[4].status, "لغو شد");
+assert.equal(batch[5].status, "لغو شد");
+assert.ok(!opened.includes("cancelled"));
+assert.equal(batchFiles().length, 6);
+assert.equal(batchFiles()[0].name, "01-درس.txt");
+assert.equal(batchFiles()[3].name, "03-درس.txt");
+$("batch-list").children[0].children[2].onclick();
+cueText.value = "اصلاح";
+$("cue-save").onclick();
+assert.equal(batchFiles()[0].text, "اصلاح");
+assert.ok(batchFiles()[1].text.includes("اصلاح"));
+assert.ok(!batchFiles()[4].text.includes("اصلاح"));
+const zip = new DataView(await batchArchive(batchFiles()).arrayBuffer());
+assert.equal(zip.getUint32(0, true), 0x04034b50);
+assert.equal(zip.getUint16(zip.byteLength - 12, true), 6);
+assert.equal(zip.getUint32(zip.byteLength - 22, true), 0x06054b50);
 console.log("all demo UI checks passed");
 `;
 
@@ -482,6 +570,7 @@ globalThis.__run()
 
 const sourceUnderTest = source
   .replace("./captions.js?v=1", "./captions.mjs")
+  .replace("./studio.js?v=1", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -491,6 +580,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sokhan-demo-ui-"));
 const tmp = path.join(tmpDir, "check.mjs");
 try {
   fs.copyFileSync(path.join(__dirname, "captions.js"), path.join(tmpDir, "captions.mjs"));
+  fs.copyFileSync(path.join(__dirname, "studio.js"), path.join(tmpDir, "studio.mjs"));
   fs.writeFileSync(tmp, code, { mode: 0o600 });
   execSync(`node "${tmp}"`, { stdio: "inherit" });
 } finally {
@@ -696,7 +786,15 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
+  scripts.push("studio.js?v=1", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
+  const manifest = await store.get(base + "app.webmanifest").clone().json();
+  assert.equal(manifest.display, "standalone");
+  assert.equal(new URL(manifest.start_url, base).href, base + "index.html");
+  for (const icon of manifest.icons) {
+    const bytes = new DataView(await store.get(base + icon.src).clone().arrayBuffer());
+    assert.equal(`${bytes.getUint32(16)}x${bytes.getUint32(20)}`, icon.sizes);
+  }
   assert.equal(intercept(base + "clip.wav", "cors"), undefined);
   assert.equal(intercept(base + "index.html", "navigate", "POST"), undefined);
   assert.equal(intercept("https://external.example/index.html", "navigate"), undefined);
@@ -705,7 +803,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "12");
+  assert.equal(version, "13");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };
