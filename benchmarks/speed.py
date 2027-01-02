@@ -37,8 +37,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-import benchmark_wer  # noqa: E402
-
 SAMPLE_RATE = 16000
 
 
@@ -74,6 +72,7 @@ def build_recording(manifest: Path, minutes: float, out: Path) -> dict:
         "manifest": shown,
         "clips": len(parts),
         "seconds": round(pcm.size / SAMPLE_RATE, 2),
+        "frames": int(pcm.size),
         "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
     }
 
@@ -135,6 +134,7 @@ def build_engine(model: str) -> tuple:
         tinyasr.fetch_model(pack, revision, directory)
         return tinyasr.TinyAsrTranscriber(pack=pack, revision=revision), revision
 
+    import benchmark_wer
     from faster_whisper.utils import download_model
     from sokhan.core.transcribe import FasterWhisperTranscriber, model_revision
 
@@ -160,11 +160,13 @@ def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
         duration = handle.getnframes() / handle.getframerate()
     passes = []
     for _ in range(repeats):
-        wall_start, cpu_start = time.perf_counter(), _cpu_seconds()
+        wall_start, cpu_start = time.perf_counter_ns(), _cpu_seconds()
         segments = transcribe_file(engine, recording, duration, language)
+        wall_ns = time.perf_counter_ns() - wall_start
         passes.append(
             {
-                "wall_seconds": round(time.perf_counter() - wall_start, 2),
+                "wall_ns": wall_ns,
+                "wall_seconds": round(wall_ns / 10**9, 2),
                 "cpu_seconds": round(_cpu_seconds() - cpu_start, 2),
                 "segments": len(segments),
             }
@@ -189,6 +191,7 @@ def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
             "vad_filter": settings.whisper_vad_filter,
             "word_timestamps": settings.whisper_word_confidence,
         }
+    peak_rss_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return {
         "model": model,
         "model_revision": revision,
@@ -200,18 +203,35 @@ def measure(model: str, recording: Path, repeats: int, language: str) -> dict:
         "cpu_seconds_per_audio_minute": round(cpu / (duration / 60), 2),
         "real_time_factor": round(wall / duration, 3),
         "rss_after_load_mb": rss_after_load,
-        # ru_maxrss is in kilobytes on Linux.
-        "peak_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1),
+        "peak_rss_kib": peak_rss_kib,
+        "peak_rss_mb": round(peak_rss_kib / 1024, 1),
     }
 
 
 def run(args: argparse.Namespace) -> int:
+    import benchmark_wer
+
     recording = args.workdir / "recording.wav"
     details = build_recording(args.manifest, args.minutes, recording)
     result = measure(args.model, recording, args.repeats, args.language)
+    if args.model.startswith("tinyasr:"):
+        from huggingface_hub import hf_hub_download
+        from sokhan.core import tinyasr
+
+        # Read the compressed files only after taking the process peak RSS sample.
+        pack, revision = tinyasr.parse_spec(args.model)
+        result["gzip_bytes"] = {}
+        result["files_sha256"] = {}
+        for name in (f"models/{pack}.tzf.gz", tinyasr.VAD_FILE):
+            path = hf_hub_download(tinyasr.HUB_REPO, name, revision=revision, local_files_only=True)
+            result["gzip_bytes"][name] = Path(path).stat().st_size
+            result["files_sha256"][name] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     document = {
         "recording": details,
         "provenance": {
+            "run_id": os.environ.get("GITHUB_RUN_ID"),
+            "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+            "job": os.environ.get("GITHUB_JOB"),
             "python": platform.python_version(),
             "platform": platform.platform(),
             "cpu": benchmark_wer.cpu_description(),
@@ -277,6 +297,8 @@ def report(paths: list[Path], out: Path, run_url: str | None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    import benchmark_wer
+
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     run_parser = commands.add_parser("run", help="measure one model in this process")

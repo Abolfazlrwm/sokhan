@@ -1,7 +1,7 @@
 name: Speed benchmark
 
 # Seconds of processing per minute of audio and peak memory on CPU for the
-# default engine, small and TinyASR's Persian pack, measured one after the
+# Whisper fine-tune, small and both TinyASR packs, measured one after the
 # other on a single runner through the product's transcription steps
 # (benchmarks/speed.py).
 # CTranslate2 picks its own kernels here, as it would in a deployment on the
@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - benchmarks/speed.py
+      - benchmarks/pack_lab.py
       - backend/sokhan/core/tinyasr.py
       - backend/scripts/build_tinyasr.sh
       - .github/workflows/benchmark-speed.yml
@@ -59,15 +60,22 @@ jobs:
           python benchmarks/speed.py run --out runs/small.json --model small
           python benchmarks/speed.py run --out runs/tinyasr-fa.json \
             --model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
+          python benchmarks/speed.py run --out runs/tinyasr-en-fa.json \
+            --model tinyasr:en-fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
       - name: Merge the runs
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          python benchmarks/speed.py report runs/default.json runs/small.json runs/tinyasr-fa.json \
+          python benchmarks/speed.py report runs/default.json runs/small.json \
+            runs/tinyasr-fa.json runs/tinyasr-en-fa.json \
             --out speed-session.json --run-url "$RUN_URL" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compare both packs against the saved Persian transcripts
+        run: python benchmarks/pack_lab.py --speed speed-session.json > pack-lab.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: speed-session
-          path: speed-session.json
+          path: |
+            speed-session.json
+            pack-lab.json
           retention-days: 90

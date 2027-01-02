@@ -54,8 +54,8 @@ Zipformer language packs with a Rust library: `fa` for Persian
 at `0b8ad96`, and decodes the same 16 kHz audio the Whisper engines get,
 with the library's own defaults for a recorded file: beam 4 and its
 built-in Silero VAD. Each run records the library commit, its API version,
-rustc and the SHA-256 of both downloaded files. Both packs decoded the
-2,499.78 seconds of audio in 80.40 and 83.99 seconds of wall time.
+rustc and the SHA-256 of both downloaded files. The wall times in the
+accuracy run are not a speed comparison: the packs ran on different CPUs.
 
 TinyASR's card says its models were trained primarily on YODAS v3 and does
 not list the rest of their training data, so whether they saw these Common
@@ -67,6 +67,32 @@ the workflow on #186
 `en-fa` decoded on an AMD EPYC 9V74 and gave the same 500 transcripts, so
 TinyASR's AVX2 and AVX-512 kernels agreed on this set; `fa` ran on the same
 CPU model both times, also with the same transcripts.
+
+#### Compare the packs
+
+    python benchmarks/pack_lab.py
+
+This replays [the saved CI transcripts](results/heldout/2026-12-31.json)
+without downloading audio or loading either model. It checks the recorded
+fixture hashes, matches every clip to the manifest and re-scores each raw
+hypothesis. Missing clips, duplicates and changed scores stop the report.
+WER, CER and their differences (`en-fa` minus `fa`) are exact fractions,
+not percentages. Intervals use the existing 95% clip bootstrap with 2,000
+samples and seed 1403; the difference resamples matching clips together.
+The results apply to Persian read speech, not English or mixed speech.
+
+The speed workflow also runs both packs in separate processes on the same
+runner. Its artifact contains the speed session and a combined report.
+To reproduce the latter from the downloaded session:
+
+    python benchmarks/pack_lab.py --speed speed-session.json
+
+The combined report checks pack and VAD hashes, library commit, beam and
+thread count. It uses the median of three wall times in nanoseconds and the
+exact WAV frame count, not the rounded summary table. Peak RSS in KiB covers
+the whole process. Compressed pack bytes exclude the shared VAD, reported
+separately. The recording is for throughput, not the source of the accuracy
+scores. The two runs have separate provenance.
 
 ### How the set is built
 

@@ -10,6 +10,7 @@ BENCHMARKS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "
 if BENCHMARKS_DIR not in sys.path:
     sys.path.insert(0, BENCHMARKS_DIR)
 
+import pack_lab  # noqa: E402
 import stats  # noqa: E402
 
 
@@ -98,3 +99,39 @@ def test_cli_reproduces_the_browser_figures(capsys):
     assert "held-out subset: 14 of 37 clips" in printed
     assert "WER  22.8%  95% CI [12.0, 34.8]  (14 clips)" in printed
     assert "-5.0 points, 95% CI [-13.0, +2.1] -> inconclusive" in printed
+
+
+def test_pack_comparison_keeps_empty_hypotheses_and_rejects_broken_pairs():
+    refs = {"a": "سلام", "b": "روز بخیر"}
+    clips = [
+        {"audio": audio, "raw_hypothesis": "", **pack_lab.scoring.score_clip(text, "")}
+        for audio, text in refs.items()
+    ]
+    run = {"model": "test", "clips": 2, "per_clip": clips[::-1]}
+    assert pack_lab.checked_clips(run, refs) == clips
+    for invalid in (clips[:1], clips * 2, [clips[0], clips[0]]):
+        with pytest.raises(ValueError, match="missing, duplicate or extra"):
+            pack_lab.checked_clips({**run, "per_clip": invalid}, refs)
+    clips[0]["errors"] = 0
+    with pytest.raises(ValueError, match="inconsistent score"):
+        pack_lab.checked_clips(run, refs)
+
+
+def test_pack_delta_uses_matched_clips_and_exact_corpus_rates():
+    left = [_clip("a", 0, 1), _clip("b", 1, 5)]
+    right = [_clip("b", 3, 5), _clip("a", 1, 1)]
+    rates = pack_lab.compare(left, right, "errors", "ref_words")
+    assert rates["fa"]["rate"] == "1/6"
+    assert rates["en-fa"]["rate"] == "2/3"
+    assert rates["en-fa_minus_fa"] == {"delta": "1/2", "ci95": ["2/5", "1"]}
+
+
+def test_pack_lab_refuses_different_audio_or_decoder():
+    session = json.loads(pack_lab.SESSION.read_text(encoding="utf-8"))
+    run = pack_lab.select(session, "en-fa")
+    run["tinyasr"]["library_commit"] = "other"
+    with pytest.raises(ValueError, match="incompatible decoder"):
+        pack_lab.accuracy(session)
+    run["provenance"]["fixture_sha256"] = "different"
+    with pytest.raises(ValueError, match="fixture changed"):
+        pack_lab.accuracy(session)
