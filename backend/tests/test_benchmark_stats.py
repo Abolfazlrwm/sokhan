@@ -17,6 +17,35 @@ def _clip(audio, errors, words, reference="x"):
     return {"audio": audio, "errors": errors, "ref_words": words, "reference": reference}
 
 
+def test_history_rejects_missing_or_rescored_clips():
+    import history
+
+    refs = {"a": "سلام"}
+    clip = {"audio": "a", "raw_hypothesis": "سلام", **history.scoring.score_clip("سلام", "سلام")}
+    run = {"per_clip": [clip], "clips": 1, "provenance": {"fixture_sha256": "fixture"}}
+    assert history.validate(run, refs, "fixture") == [clip]
+    clip["errors"] = 1
+    with pytest.raises(ValueError, match="edit counts"):
+        history.validate(run, refs, "fixture")
+    run["per_clip"] = []
+    with pytest.raises(ValueError, match="manifest"):
+        history.validate(run, refs, "fixture")
+
+
+def test_mono_attribution_allows_only_one_permutation_per_pair():
+    import mono_turns
+    import numpy as np
+    from sokhan.diarization.base import SpeakerTurn
+
+    audio, spans = mono_turns.interleave(np.ones(32000), np.zeros(32000))
+    assert len(audio) == 88000
+    turns = [SpeakerTurn(a, b, f"SPK_{2 - i % 2}") for i, (a, b) in enumerate(spans)]
+    assert mono_turns.attribute(turns, spans)["correct"] == 4
+    assert mono_turns.attribute(turns[:3], spans)["correct"] == 3
+    assert mono_turns.attribute([], spans)["unassigned"] == 4
+    assert mono_turns.attribute([SpeakerTurn(0, 6, "SPK_1")], spans)["correct"] == 2
+
+
 def test_corpus_wer_sums_edits_over_reference_words():
     clips = [_clip("a", 1, 4), _clip("b", 3, 6)]
     assert stats.corpus_wer(clips) == pytest.approx(0.4)

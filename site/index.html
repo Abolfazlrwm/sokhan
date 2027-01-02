@@ -163,40 +163,18 @@
   <section id="benchmark" class="section">
     <div class="container">
       <p class="sec-en" dir="ltr">Benchmark</p>
-      <h2>دقت موتورهای سرور روی کلیپ‌هایی که ندیده‌اند</h2>
-      <p class="lead">
-        ۵۰۰ کلیپ از بخش آزمون Common Voice 26.0 فارسی، از ۵۰۰ گویندهٔ متفاوت
-        (۲٬۴۹۹٫۷۸ ثانیه صدا، ۳٬۴۲۱ واژهٔ مرجع). هیچ گوینده‌ای در دادهٔ Common Voice
-        آموزش موتور Whisper نیست و هیچ جمله‌ای در دیتاست‌هایی که کارت مدلش نام برده
-        نیامده است. علائم نگارشی خطا حساب نمی‌شوند و عددها از یک اجرای workflow
-        ‏(۲۰۲۶-۱۲-۳۱) آمده‌اند؛ هر کسی می‌تواند همان اجرا را تکرار کند.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>مدل</th><th>پارامتر</th><th>WER</th><th>بازهٔ اطمینان ۹۵٪</th><th>CER</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>small</td><td>244M</td><td>71.44٪</td><td>68.73–74.11</td><td>25.12٪</td></tr>
-            <tr><td>medium</td><td>769M</td><td>45.60٪</td><td>43.08–48.23</td><td>15.09٪</td></tr>
-            <tr><td>large-v3-turbo</td><td>809M</td><td>35.31٪</td><td>32.58–38.37</td><td>12.53٪</td></tr>
-            <tr><td>Whisper فارسی <small dir="ltr">(ENGINE=whisper)</small></td><td>809M</td><td>13.83٪</td><td>12.06–15.60</td><td>3.83٪</td></tr>
-            <tr><td>TinyASR <span dir="ltr">en-fa</span></td><td>—</td><td>13.77٪</td><td>12.05–15.40</td><td>3.65٪</td></tr>
-            <tr class="best"><td><strong>TinyASR <span dir="ltr">fa</span> (پیش‌فرض)</strong></td><td>—</td><td>10.87٪</td><td>9.41–12.35</td><td>2.58٪</td></tr>
-          </tbody>
-        </table>
+      <h2>تاریخچهٔ دقت، سرعت و حافظه</h2>
+      <p class="lead">۵۰۰ جملهٔ خوانده‌شده از ۵۰۰ گویندهٔ فارسی در Common Voice 26.0، نه مصاحبه و جلسه.
+        هم‌پوشانی با منابع شناخته‌شدهٔ آموزش و اعتبارسنجی مدل فارسی بررسی شده است.
+        دادهٔ آموزش TinyASR و مدل‌های پایهٔ Whisper کامل منتشر نشده است.</p>
+      <p class="fineprint">نرخ‌ها کسر دقیق‌اند، نه درصد. عدد کمتر بهتر است. داخل کروشه بازهٔ اطمینان ۹۵٪ با نمونه‌گیری مجدد از کلیپ‌هاست.
+        فقط مدل‌های داخل یک اجرای سرعت را مقایسه کنید. اعداد زمان و حافظه با دقت ثبت‌شده در گزارش اصلی نشان داده می‌شوند؛ برای آن‌ها بازهٔ اطمینان نداریم.</p>
+      <div class="history">
+        <!-- benchmark-history -->
       </div>
-      <p class="fineprint">
-        موتور پیش‌فرض، بستهٔ fa از TinyASR، یک مدل int4 با حجم ۳۴٫۲ مبی‌بایت و مجوز
-        Apache-2.0 است و روی همین کلیپ‌ها ۲٫۹۵ واحد کمتر از موتور Whisper خطا داشت (بازهٔ
-        جفتی ۹۵٪: ‎-۴٫۲۱ تا ‎-۱٫۶۶)؛ دادهٔ آموزشش کامل منتشر نشده و نمی‌شد آن را با این
-        کلیپ‌ها مقایسه کرد. موتور Whisper، ریزتنظیم givia روی large-v3-turbo با مجوز
-        CC-BY-4.0 است و WER آن ۲۱٫۴۸ واحد کمتر از large-v3-turbo است (۱۹٫۲۷ تا ۲۳٫۹۱).
-        این‌ها جمله‌های کوتاهِ خوانده‌شده‌اند. با موتور پیش‌فرض، اگر همین کلیپ‌ها به
-        فایل‌های ده‌دقیقه‌ای چسبانده شوند WER ‏۰٫۹۱ واحد بالا می‌رود و با صدای چهار نفر دیگر
-        در ۱۰ دسی‌بل ۱۵٫۹۹ واحد؛ گفت‌وگو و جلسهٔ واقعی هنوز سنجیده نشده است. روش، اجرای CI و نتیجهٔ هر کلیپ در
-        <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md" rel="noopener">benchmarks/README.md</a>.
-      </p>
+      <p class="fineprint">TinyASR فارسی موتور پیش‌فرض است. مدل Whisper فارسی را givia بر پایهٔ large-v3-turbo با مجوز CC-BY-4.0 ریزتنظیم کرده است.
+        <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/README.md">روش اندازه‌گیری و محدودیت‌ها</a>
+        · <a href="https://github.com/Abolfazlrwm/sokhan/tree/main/benchmarks/results">همهٔ گزارش‌ها</a></p>
     </div>
   </section>
 

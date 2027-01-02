@@ -338,3 +338,11 @@ tr.best td { color: #a5f3eb; }
   .shots { grid-template-columns: 1fr; }
   .nav nav a:not(.nav-cta) { display: none; }
 }
+
+.history details { margin-block: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 14px; }
+.history summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+.history p, .history small { color: var(--muted); }
+.history th[scope=row] { overflow-wrap: anywhere; white-space: normal; max-width: 20rem; }
+.history meter { display: block; width: 100%; height: 12px; }
+.history .table-wrap { overflow-x: auto; margin-block: 10px 0; }
+.history summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 4px; }

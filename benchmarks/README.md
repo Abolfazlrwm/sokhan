@@ -192,6 +192,28 @@ more per minute of audio than one long file. TinyASR decoded on the 4 vCPUs
     TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so python benchmarks/speed.py run \
         --model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239 --out /tmp/speed-tinyasr.json
 
+## History and mono speaker attribution
+
+`python benchmarks/history.py` builds the Pages history from dated CI sessions.
+It checks the full manifest and re-scores the raw hypotheses before computing
+exact WER and CER fractions and clip-bootstrap intervals (2,000 draws, seed
+1403). Resource rows preserve the original reporting precision. Only compare
+models in the same speed job. No confidence interval is available for RSS.
+
+`python benchmarks/mono_turns.py` runs after `heldout.py fetch` in the
+conditions workflow. Protocol `mono-abab-v1` pairs adjacent manifest rows
+without replacement. Each of the 500 distinct speakers contributes one
+recording. Split both clips at the sample midpoint and interleave A1, B1,
+A2, B2 with half-second gaps on one mono channel. Assign each of the four
+source spans to the cluster with most overlap, allowing one label swap per
+pair. Ties and missing labels count as failures. The interval resamples
+whole pairs, not turns. A single constant label scores one half.
+
+This measures turn attribution with known boundaries, **not** diarization
+error rate. Cuts can bisect words, and a channel change may reveal the
+speaker. It does not measure overlap, spontaneous meetings or interviews.
+The artifact includes every pair, not a selected subset.
+
 ## Long recordings and babble
 
 Issue #61 needs consented recordings of voice notes, interviews and noisy

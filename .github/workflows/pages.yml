@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # backend/sokhan: the API reference (site/api.html) is generated from it
-    paths: [site/**, backend/sokhan/**, scripts/export_openapi.py, benchmarks/listening_report.py, benchmarks/listening.template.html, benchmarks/results/browser-live-37.json, benchmarks/data/manifest.csv, benchmarks/data/clips/**, .github/workflows/pages.yml]
+    paths: [site/**, benchmarks/history.py, benchmarks/stats.py, benchmarks/scoring.py, benchmarks/results/heldout/**, benchmarks/results/speed/**, benchmarks/data/heldout/manifest.csv, backend/sokhan/**, scripts/export_openapi.py, benchmarks/listening_report.py, benchmarks/listening.template.html, benchmarks/results/browser-live-37.json, benchmarks/data/manifest.csv, benchmarks/data/clips/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 # Least privilege: read-only by default, write scopes only on the job.
@@ -62,6 +62,8 @@ jobs:
           python benchmarks/listening_report.py site/listen/index.html
           mkdir -p site/listen/data
           cp -r benchmarks/data/clips site/listen/data/
+      - name: Validate and render the public measurement history
+        run: python benchmarks/history.py --site site/index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - benchmarks/conditions.py
+      - benchmarks/mono_turns.py
       - .github/workflows/benchmark-conditions.yml
   workflow_dispatch:
     inputs:
@@ -51,6 +52,14 @@ jobs:
           python -m pip install -r benchmarks/requirements.txt
       - name: Write the held-out clips as 16 kHz WAV
         run: python benchmarks/heldout.py fetch
+      - name: Attribute alternating mono turns before reusing the same clips
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python benchmarks/mono_turns.py > mono-turns.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mono-turns
+          path: mono-turns.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conditions-clips
