@@ -227,6 +227,7 @@ function transcribe(audio) {
     elapsed: (performance.now() - started) / 1000,
     device: "wasm",
     windows: total,
+    wasmBytes: tiny.memory.buffer.byteLength,
   });
 }
 

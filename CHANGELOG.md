@@ -15,6 +15,9 @@ Changed. No database migration.
 
 ### Added
 
+- Preview editable subtitles on local video, change the typeface, size,
+  colour or placement and export a text-only project for later work. The
+  responsive studio includes a dark theme and an optional low-memory mode.
 - Install the standalone demo where the browser supports it. Process up to
   ten local files in order, edit and split timed cues, preview personal
   vocabulary replacements and export the completed results together as ZIP.

@@ -3,7 +3,8 @@
 // Usage: node benchmarks/browser_asr.mjs URL MODEL OUTPUT.json [msedge|chrome]
 // Override SOKHAN_BROWSER_MANIFEST only for a fixture you intend the page to
 // read. Paths in the pipe-delimited manifest must stay inside its directory.
-import { readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { resolve, dirname, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,53 @@ function edits(reference, hypothesis) {
   }
   return row[hypothesis.length];
 }
+// A short local screen recording tests the video element independently of
+// audio decoding. No user media or benchmark references enter the project.
+async function checkVideoPreview(browser, page) {
+  const dir = await mkdtemp(resolve(tmpdir(), "sokhan-preview-"));
+  try {
+    const recording = await browser.newContext({
+      viewport: {width: 480, height: 270}, recordVideo: {dir, size: {width: 480, height: 270}},
+    });
+    const slate = await recording.newPage();
+    const video = slate.video();
+    await slate.setContent('<body style="background:#0f766e;color:white">Sokhan</body>');
+    await slate.waitForTimeout(1600);
+    await recording.close();
+    const path = await video.path();
+    await page.reload({waitUntil: "domcontentloaded"});
+    const fixture = {
+      format: "sokhan", version: 1, selected: 0,
+      items: [{
+        name: "preview", text: "بازبینی", duration: 1600, edited: null,
+        original: [{from: 100, to: 900, line: "بازبینی"}],
+        style: {typeface: "fa", color: "gold", size: "medium", position: "top"},
+      }],
+    };
+    await page.locator("#open-project").setInputFiles({
+      name: "preview.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fixture)),
+    });
+    await page.locator("#relink-row").waitFor({state: "visible"});
+    await page.locator("#relink").setInputFiles(path);
+    await page.locator("#video").waitFor({state: "visible"});
+    await page.waitForFunction(() => document.querySelector("#video").readyState >= 1);
+    await page.locator("#video").evaluate(video => { video.currentTime = 0.4; });
+    const overlay = page.locator("#subtitles");
+    await overlay.waitFor({state: "visible"});
+    if ((await overlay.innerText()).trim() !== "بازبینی" || await overlay.getAttribute("data-position") !== "top") {
+      throw new Error("Saved cue or placement not restored");
+    }
+    await page.locator("#caption-position").selectOption("middle");
+    if (await overlay.getAttribute("data-position") !== "middle") throw new Error("Video style did not update");
+    await page.locator("#video").evaluate(video => { video.currentTime = 1.2; });
+    await overlay.waitFor({state: "hidden"});
+    await page.locator("#clear-audio").click();
+    if (await page.locator("#video").getAttribute("src")) throw new Error("Video URL still attached");
+  } finally {
+    await rm(dir, {recursive: true, force: true});
+  }
+}
+
 const browser = await chromium.launch({channel, headless: true, args: ["--disable-gpu", "--disable-webgpu"]});
 try {
   const page = await browser.newPage();
@@ -111,12 +159,15 @@ try {
     const response = await page.goto(offlineURL.href, {waitUntil: "domcontentloaded"});
     if (!response?.fromServiceWorker()) throw new Error("Offline navigation missed the shell cache");
     if (await page.locator("#model").isEnabled()) throw new Error("Offline model must be fixed");
+    await page.locator("#economy").check();
     await page.locator("#file").setInputFiles(resolve(data, rows[0].audio));
     await page.waitForFunction(() => window.asrReply, null, {timeout: 120000});
     const replay = await page.evaluate(() => window.asrReply);
     if (replay.type !== "result" || replay.payload.device !== "wasm") {
       throw new Error(await page.locator("#status").innerText());
     }
+    if (!(replay.payload.wasmBytes > 0)) throw new Error("Missing WebAssembly memory reading");
+    console.log(`TinyASR linear memory at the end of offline replay: ${replay.payload.wasmBytes} bytes`);
     const text = replay.payload.text.trim() ? await page.locator("#transcript").innerText() : "";
     if (text !== rows[0].hypothesis) throw new Error("Offline transcript changed");
     if (replay.payload.segments.length) {
@@ -153,6 +204,25 @@ try {
       if (await archive.failure() || archive.suggestedFilename() !== "sokhan.zip") {
         throw new Error("Missing offline batch archive");
       }
+      const [project] = await Promise.all([
+        page.waitForEvent("download"), page.locator("#save-project").click(),
+      ]);
+      const bytes = await readFile(await project.path());
+      await page.reload({waitUntil: "domcontentloaded"});
+      await page.locator("#open-project").setInputFiles({
+        name: "session.json", mimeType: "application/json", buffer: bytes,
+      });
+      await page.locator("#relink-row").waitFor({state: "visible"});
+      if (await line.inputValue() !== original) throw new Error("Project did not restore the selected cue");
+      await page.locator("#relink").setInputFiles(resolve(data, rows[0].audio));
+      await page.locator("#player").waitFor({state: "visible"});
+      if (await page.evaluate(() => Boolean(window.asrReply))) throw new Error("Restoring started inference");
+      await page.setViewportSize({width: 360, height: 740});
+      await page.locator("#theme").click();
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+        throw new Error("The mobile studio scrolls horizontally");
+      }
+      await checkVideoPreview(browser, page);
     }
   }
 } finally {

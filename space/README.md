@@ -29,6 +29,37 @@ page.
   outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json).
 - A result can be saved as TXT, or as SRT or WebVTT when it has timings.
 
+## Video, projects and memory
+
+Choose a recording or a video with an audio track the browser can decode.
+The inline player displays the active cue, not individual words. Font,
+size, colour and vertical position affect the preview and saved project
+only. No video is rendered or uploaded. Native fullscreen and picture-in-
+picture players may omit the overlay. If a container will not decode, use
+an audio copy for transcription and attach the playable video afterwards.
+
+**ذخیرهٔ پروژه** downloads a versioned JSON document (up to 4 MiB). It
+contains filenames, original text, original and edited cues, duration and
+subtitle style. For an active batch it saves the completed entries and the
+selected result. A separate single recording saves only that result. It
+never includes media, the glossary, uncommitted drafts or undo history.
+The file is plain text: keep it private. **باز کردن پروژه** validates it
+before replacing the current work. To play the recording again, select
+it explicitly. Reattachment checks duration within one second, not content
+identity. It uses the media player directly without rebuilding the waveform
+or running recognition again.
+
+**حالت کم‌حافظه** is opt-in. It checks the 20 MiB and five-minute limits
+before reading selected files into memory, retains four undo steps, limits
+search pages to 30 rows and terminates the worker after the last job.
+Only the final file of a batch opens the playback controls in this mode.
+Unreported durations may require a different file format. Microphone
+capture has its own stop timer. The mode still decodes a whole recording;
+it is not streaming and cannot guarantee a memory ceiling on every device.
+The TinyASR readout is the byte length of WebAssembly linear memory at the
+end of decoding. It excludes the DOM, media buffers, browser and other
+processes. It is neither peak RAM nor a measured reduction in memory use.
+
 ## Editing and batch export
 
 On the standalone page, use the install prompt or the browser's home-screen
@@ -41,12 +72,12 @@ file and the remaining queue. Reopen a completed transcript from the list
 to edit it. Switching results releases the previous playback URL. The ZIP
 contains numbered UTF-8 text files and, for timed results, SRT and WebVTT.
 Failed, cancelled and empty results have no archive entries. Download before
-replacing the batch or closing the page. Nothing resumes after a reload.
+replacing the batch or closing the page. To resume editing, save a project.
 
 Edit the cue text and boundaries in seconds. Split at a word boundary and
 choose the split time, or merge with the next cue. New timings must fit the
 recording and cannot overlap adjacent cues. Undo retains the last 20 edits
-per result; reset restores the original. The sample score always describes
+per result in normal mode; reset restores the original. The sample score always describes
 the first, unedited recognition.
 
 The personal glossary accepts one `source = replacement` per line, up to
@@ -96,9 +127,11 @@ SHA-256 the server checks and kept in the browser's cache; its licence is in
 only once that export exists on the Hub (it checks for its `config.json` on
 every visit); it has not been published.
 
-The checkout browser workflow reloads the offline link in Chromium with
-network access disabled, decodes the first fixture again and compares it
-with its online transcript. This check is outside the benchmark scores.
+The checkout browser workflow reopens the offline link in Chromium with
+network access disabled. It checks a low-memory replay against the first
+online transcript, a project round trip, narrow-screen layout and cue
+placement on a temporary video. These checks run after scoring and do not
+change the sample set.
 
 ## Accuracy in the browser
 

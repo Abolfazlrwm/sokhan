@@ -1,5 +1,8 @@
 import { captionCues, serializeCaptions } from "./captions.js?v=1";
-import { milliseconds, editCues, parseTerms, previewTerms, batchArchive } from "./studio.js?v=1";
+import {
+  milliseconds, editCues, parseTerms, previewTerms, batchArchive,
+  PROJECT_LIMIT, defaultStyle, readProject, writeProject, cueAt,
+} from "./studio.js?v=2";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -523,7 +526,57 @@ function mmss(t) {
   return `${faDigits(String(m).padStart(2, "0"))}:${faDigits(String(s % 60).padStart(2, "0"))}`;
 }
 
-const player = $("player");
+const audioPlayer = $("player");
+const videoPlayer = $("video");
+let player = audioPlayer;
+const economy = $("economy");
+const projectStatus = $("project-status");
+const styleFields = { typeface: $("typeface"), size: $("caption-size"), color: $("caption-color"), position: $("caption-position") };
+let activeHit = -1;
+let firstHit = 0;
+let videoFrame = null;
+let currentName = "سخن";
+
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme").setAttribute("aria-pressed", String(dark));
+  $("theme").textContent = dark ? "حالت روشن" : "حالت تاریک";
+  if (recordingURL) drawWave();
+}
+
+function useStyle(style) {
+  for (const [key, field] of Object.entries(styleFields)) field.value = style[key];
+  const overlay = $("subtitles");
+  overlay.dataset.position = style.position;
+  overlay.style.color = { white: "#fff", gold: "#ffe27a", mint: "#a4ffe4" }[style.color];
+  overlay.style.fontFamily = { fa: "Vazirmatn, Tahoma, sans-serif", sans: "system-ui, sans-serif", serif: "serif" }[style.typeface];
+  overlay.style.fontSize = { small: "clamp(12px,3cqw,24px)", medium: "clamp(15px,4cqw,32px)", large: "clamp(18px,5cqw,42px)" }[style.size];
+}
+
+for (const [key, field] of Object.entries(styleFields)) {
+  field.onchange = () => {
+    if (!lastResult) return;
+    lastResult.style[key] = field.value;
+    useStyle(lastResult.style);
+  };
+}
+
+function paintSubtitle(time) {
+  if (player !== videoPlayer || !lastResult) return;
+  const index = cueAt(lastResult.cues, time * 1000);
+  const line = index < 0 ? "" : lastResult.cues[index].line;
+  if ($("caption").textContent !== line) $("caption").textContent = line;
+  $("subtitles").hidden = !line;
+}
+
+function watchVideo() {
+  if (player !== videoPlayer || !player.requestVideoFrameCallback || videoFrame !== null) return;
+  videoFrame = videoPlayer.requestVideoFrameCallback((_, frame) => {
+    videoFrame = null;
+    paintSubtitle(frame.mediaTime);
+    if (!videoPlayer.paused && !videoPlayer.ended) watchVideo();
+  });
+}
 const seek = $("seek");
 const find = $("find");
 const hits = $("hits");
@@ -615,11 +668,18 @@ function searchKey(text) {
 function closeRecording() {
   if (!recordingURL) return;
   clearLoop();
+  if (videoFrame !== null) videoPlayer.cancelVideoFrameCallback(videoFrame);
+  videoFrame = null;
+  $("caption").textContent = "";
+  $("screen").hidden = $("subtitles").hidden = $("video-style").hidden = true;
   player.pause();
   player.removeAttribute("src");
   player.load();
   URL.revokeObjectURL(recordingURL);
   recordingURL = null;
+  currentPeaks = null;
+  activeHit = -1;
+  $("relink-row").hidden = !lastResult;
   $("cue-play").disabled = true;
   timedLines = [];
   matches = [];
@@ -638,25 +698,42 @@ function updateClock() {
   seek.setAttribute("aria-valuetext", mmss(time));
   $("cursor").style.left = `${Math.min(100, time * 100 / lastAudioSeconds)}%`;
   $("clock").textContent = `${mmss(time)} / ${mmss(lastAudioSeconds)}`;
-  for (const button of hits.children) {
-    const cue = matches[Number(button.dataset.index)];
-    if (cue.from <= time * 1000 && time * 1000 < cue.to) button.setAttribute("aria-current", "time");
-    else button.removeAttribute("aria-current");
+  paintSubtitle(time);
+  const hit = cueAt(matches, time * 1000);
+  if (activeHit !== hit) {
+    hits.children[activeHit - firstHit]?.removeAttribute("aria-current");
+    hits.children[hit - firstHit]?.setAttribute("aria-current", "time");
+    activeHit = hit;
   }
 }
 
-function openRecording(blob, audio) {
-  const { peaks, warnings } = inspectSignal(audio, 300);
+let currentPeaks = null;
+function drawWave() {
   const canvas = $("peaks");
   const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#5146bc";
-    peaks.forEach((peak, i) => {
-      const height = Math.max(2, Math.min(1, peak) * canvas.height);
-      ctx.fillRect(i * 4, (canvas.height - height) / 2, 3, height);
-    });
-  }
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!currentPeaks) return;
+  ctx.fillStyle = document.documentElement?.dataset.theme === "dark" ? "#66cfb8" : "#157f70";
+  currentPeaks.forEach((peak, i) => {
+    const height = Math.max(2, Math.min(1, peak) * canvas.height);
+    ctx.fillRect(i * 4, (canvas.height - height) / 2, 3, height);
+  });
+}
+
+function isVideo(blob) {
+  return blob.type?.startsWith("video/") || (!blob.type && /\.(mp4|webm|mov|m4v)$/iu.test(blob.name || ""));
+}
+
+function openRecording(blob, audio) {
+  const { peaks, warnings } = audio ? inspectSignal(audio, 300) : { peaks: null, warnings: [] };
+  $("waveform").hidden = !audio;
+  currentPeaks = peaks;
+  drawWave();
+  player = isVideo(blob) ? videoPlayer : audioPlayer;
+  audioPlayer.hidden = player !== audioPlayer;
+  $("screen").hidden = player !== videoPlayer;
+  $("relink-row").hidden = true;
   $("signal").textContent = warnings.join(" ");
   $("signal").classList.toggle("warn", warnings.length > 0);
   $("play-error").textContent = "";
@@ -671,8 +748,17 @@ function renderMatches() {
   const query = searchKey(find.value);
   matches = timedLines.filter(cue => cue.key.includes(query));
   selected = -1;
+  showMatches(0);
+  $("previous").disabled = $("next").disabled = !matches.length;
+}
+
+function showMatches(start) {
+  firstHit = start;
+  activeHit = -1;
   hits.replaceChildren();
-  for (const [index, cue] of matches.entries()) {
+  const end = Math.min(firstHit + (economy.checked ? 30 : 100), matches.length);
+  for (let index = firstHit; index < end; index++) {
+    const cue = matches[index];
     const button = document.createElement("button");
     button.dataset.index = String(index);
     const stamp = document.createElement("bdi");
@@ -682,9 +768,8 @@ function renderMatches() {
     button.onclick = () => playMatch(index);
     hits.append(button);
   }
-  $("previous").disabled = $("next").disabled = !matches.length;
   $("matches").textContent = matches.length
-    ? `${faDigits(matches.length)} بخش · برای پخش از آغاز بخش، آن را انتخاب کنید.`
+    ? `بخش ${faDigits(firstHit + 1)} تا ${faDigits(end)} از ${faDigits(matches.length)} · برای پخش، یک بخش را انتخاب کنید.`
     : "بخشی پیدا نشد. عبارت کوتاه‌تری بنویسید.";
   updateClock();
 }
@@ -692,7 +777,11 @@ function renderMatches() {
 async function playMatch(index) {
   if (!matches.length) return;
   selected = (index + matches.length) % matches.length;
-  const button = hits.children[selected];
+  if (selected < firstHit || selected >= firstHit + hits.children.length) {
+    const size = economy.checked ? 30 : 100;
+    showMatches(Math.floor(selected / size) * size);
+  }
+  const button = hits.children[selected - firstHit];
   button.scrollIntoView({ block: "nearest" });
   clearLoop();
   return playFrom(matches[selected].from / 1000);
@@ -711,23 +800,33 @@ async function playFrom(seconds) {
 }
 
 $("clear-audio").onclick = closeRecording;
-player.ontimeupdate = () => {
-  if (!recordingURL) return;
-  if (loopEnd !== null && !player.paused && !player.seeking && player.currentTime >= loopEnd) {
-    player.currentTime = loopStart;
-  }
-  updateClock();
-};
-player.onended = () => { if (loopEnd !== null) void playFrom(loopStart); };
-player.onseeked = () => {
-  if (!recordingURL) return;
-  if (loopEnd !== null && (player.currentTime < loopStart || player.currentTime > loopEnd)) clearLoop();
-  updateClock();
-};
-player.onplaying = () => { $("play-error").textContent = ""; };
-player.onerror = () => {
-  if (recordingURL) $("play-error").textContent = "مرورگر نمی‌تواند این فایل را پخش کند. نسخهٔ WAV را امتحان کنید.";
-};
+for (const media of [audioPlayer, videoPlayer]) {
+  media.ontimeupdate = () => {
+    if (!recordingURL || player !== media) return;
+    if (loopEnd !== null && !media.paused && !media.seeking && media.currentTime >= loopEnd) {
+      media.currentTime = loopStart;
+    }
+    updateClock();
+  };
+  media.onended = () => {
+    if (player !== media || !recordingURL) return;
+    if (loopEnd !== null) void playFrom(loopStart);
+    else $("subtitles").hidden = true;
+  };
+  media.onseeked = () => {
+    if (!recordingURL || media !== player) return;
+    if (loopEnd !== null && (media.currentTime < loopStart || media.currentTime > loopEnd)) clearLoop();
+    updateClock();
+  };
+  media.onplaying = () => {
+    if (media !== player) return;
+    $("play-error").textContent = "";
+    watchVideo();
+  };
+  media.onerror = () => {
+    if (recordingURL && media === player) $("play-error").textContent = "پخش این قالب پشتیبانی نمی‌شود. نسخهٔ MP4 یا WAV را امتحان کنید.";
+  };
+}
 seek.oninput = () => {
   if (loopEnd !== null) clearLoop();
   player.currentTime = Number(seek.value);
@@ -831,7 +930,7 @@ function wireWorker() {
 }
 
 function workerScriptFor(modelId) {
-  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=2" : "worker.js?v=7";
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=3" : "worker.js?v=7";
 }
 
 function spawnWorker(script = workerScriptFor(modelSel.value)) {
@@ -864,7 +963,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "13") throw new Error("Incomplete offline shell");
+  if (version !== "14") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -992,6 +1091,10 @@ function chooseCue(index) {
 
 function presentResult(index = 0) {
   invalidatePreview();
+  $("save-project").disabled = false;
+  $("relink-row").hidden = Boolean(recordingURL);
+  $("video-style").hidden = !recordingURL || player !== videoPlayer || !lastResult.cues.length;
+  useStyle(lastResult.style);
   renderTranscript();
   dlTxtBtn.style.display = copyBtn.style.display = "inline-block";
   const cues = lastResult.cues;
@@ -1015,7 +1118,7 @@ function presentResult(index = 0) {
 
 function commitCues(cues, index) {
   lastResult.history.push({ cues: lastResult.cues, index });
-  if (lastResult.history.length > 20) lastResult.history.shift();
+  if (lastResult.history.length > (economy.checked ? 4 : 20)) lastResult.history.shift();
   lastResult.cues = cues;
   clearLoop();
   presentResult(index);
@@ -1137,6 +1240,10 @@ function startWork(message) {
   downloads.clear();
   refEl.style.display = "none";
   badgeEl.style.display = "none";
+  transcriptEl.removeAttribute("data-empty");
+  $("relink-row").hidden = true;
+  projectStatus.textContent = "";
+  $("memory-stats").textContent = "";
   transcriptEl.textContent = "(در حال پردازش…)";
   metaEl.textContent = "";
   copyBtn.style.display = "none";
@@ -1154,6 +1261,7 @@ function startWork(message) {
 }
 
 function endRun() {
+  if (economy.checked && (!currentItem || !batch.some(item => item.file))) releaseEngine();
   busy = false;
   stopTicker();
   unlock();
@@ -1175,11 +1283,14 @@ function finish(payload) {
   const cues = polishedCues(segments);
   lastResult = {
     text: (payload.text || "").trim(), cues, original: cues, history: [],
-    duration: Math.round(lastAudioSeconds * 1000),
+    duration: Math.round(lastAudioSeconds * 1000), style: { ...defaultStyle },
   };
   endRun();
   setStage(4);
   setStatus("تمام شد — می‌توانید کلیپ دیگری امتحان کنید.");
+  if (Number.isSafeInteger(payload.wasmBytes)) {
+    $("memory-stats").textContent = `حافظهٔ خطی TinyASR در پایان تبدیل: ${payload.wasmBytes.toLocaleString("fa-IR")} بایت. این عدد کل حافظهٔ مرورگر نیست.`;
+  }
   const device = DEVICE_LABELS[payload.device] || payload.device || "";
   metaEl.textContent =
     `زمان پردازش: ${faDigits(payload.elapsed.toFixed(1))} ثانیه` +
@@ -1239,6 +1350,8 @@ function lock() {
   fileInput.disabled = true;
   modelSel.disabled = true;
   prepare.disabled = true;
+  economy.disabled = true;
+  $("open-project").disabled = $("save-project").disabled = $("relink").disabled = true;
   if (batch.length) renderBatch();
 }
 
@@ -1249,7 +1362,57 @@ function unlock() {
   fileInput.disabled = false;
   modelSel.disabled = offlineOnly;
   prepare.disabled = offlineOnly;
+  economy.disabled = false;
+  $("open-project").disabled = $("relink").disabled = false;
+  $("save-project").disabled = !lastResult && !batch.some(item => item.result);
   if (batch.length) renderBatch();
+}
+
+function releaseEngine() {
+  worker?.terminate();
+  worker = null;
+  workerScript = null;
+}
+
+function limitHistory() {
+  if (recordingURL) renderMatches();
+  if (!economy.checked) return;
+  if (lastResult) lastResult.history = lastResult.history.slice(-4);
+  for (const item of batch) {
+    if (item.result) item.result.history = item.result.history.slice(-4);
+  }
+  if (!busy) releaseEngine();
+}
+
+economy.onchange = limitHistory;
+
+function mediaDuration(blob) {
+  return new Promise((resolve, reject) => {
+    const probe = document.createElement(isVideo(blob) ? "video" : "audio");
+    const url = URL.createObjectURL(blob);
+    const timer = setTimeout(() => finishProbe(null), 12000);
+    function finishProbe(seconds) {
+      clearTimeout(timer);
+      probe.onloadedmetadata = probe.onerror = null;
+      probe.removeAttribute("src");
+      probe.load();
+      URL.revokeObjectURL(url);
+      if (Number.isFinite(seconds) && seconds > 0) resolve(seconds);
+      else reject(new Error("زمان فایل خوانده نشد. قالب دیگری انتخاب کنید."));
+    }
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => finishProbe(probe.duration);
+    probe.onerror = () => finishProbe(null);
+    probe.src = url;
+  });
+}
+
+async function checkBudget(blob, recorded) {
+  if (blob.size > 20 * 1024 * 1024) throw new Error("در حالت کم‌حافظه فایل باید حداکثر ۲۰ مگابایت باشد.");
+  // MediaRecorder WebM may not carry duration metadata. Its timer caps capture.
+  if (recorded) return;
+  const seconds = await mediaDuration(blob);
+  if (seconds > 300) throw new Error("در حالت کم‌حافظه فایل باید حداکثر ۵ دقیقه باشد.");
 }
 
 // Audio -> 16 kHz mono Float32
@@ -1293,18 +1456,20 @@ async function decodeTo16k(arrayBuffer) {
   // visible error instead of an eternal spinner.
   const decodeCtx = new AudioContext();
   let decoded;
+  let timeout;
   try {
     decoded = await Promise.race([
       decodeCtx.decodeAudioData(arrayBuffer),
-      new Promise((_, reject) =>
-        setTimeout(
-          () => reject(new Error("زمان زیادی برای رمزگشایی صدا گذشت")),
-          DECODE_TIMEOUT_MS
-        )
-      ),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("زمان خواندن صدا تمام شد")), DECODE_TIMEOUT_MS);
+      }),
     ]);
   } finally {
+    clearTimeout(timeout);
     decodeCtx.close().catch(() => {});
+  }
+  if (decoded.duration > (economy.checked ? 300 : ABS_MAX_SECONDS)) {
+    throw new Error(economy.checked ? "حداکثر زمان در حالت کم‌حافظه ۵ دقیقه است." : tooLong(decoded.duration));
   }
   const frames = Math.max(1, Math.ceil(decoded.duration * SAMPLE_RATE));
   const offline = new OfflineAudioContext(1, frames, SAMPLE_RATE);
@@ -1327,6 +1492,7 @@ async function decodeTo16k(arrayBuffer) {
   }
   source.start();
   const rendered = await offline.startRendering();
+  source.disconnect();
   // slice(): detach from the OfflineAudioContext's internal buffer so the
   // Float32Array's own buffer is transferable to the worker.
   return { audio: rendered.getChannelData(0).slice(), seconds: decoded.duration };
@@ -1341,12 +1507,17 @@ function tooLong(seconds) {
   );
 }
 
-async function transcribeBlob(blob, sourceLabel) {
+async function transcribeBlob(blob, sourceLabel, recorded = false) {
   if (busy || recorder) return;
   const id = ++runId;
+  currentName = blob.name || sourceLabel;
   startWork("در حال خواندن صدا …");
   setStage(1);
   try {
+    if (economy.checked) {
+      await checkBudget(blob, recorded);
+      if (id !== runId) return;
+    }
     const bytes = await blob.arrayBuffer();
     if (id !== runId) return;
     await transcribeRaw(bytes, sourceLabel, null, blob);
@@ -1363,6 +1534,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
   const id = ++runId;
   startWork(`در حال آماده‌سازی صدا (${sourceLabel}) …`);
   sampleRef = ref || null;
+  if (ref) currentName = sourceLabel;
   setStage(1);
   try {
     const { audio, seconds } = await decodeTo16k(arrayBuffer);
@@ -1384,7 +1556,8 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
       settleItem("بیش از حد طولانی");
       return;
     }
-    openRecording(blob, audio);
+    const skipPlayback = economy.checked && currentItem && batch.some(item => item.file);
+    if (!skipPlayback) openRecording(blob, audio);
     setStage(3);
     setBaseStatus("در حال آماده‌سازی مدل روی این دستگاه …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
@@ -1403,10 +1576,10 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
   } catch (err) {
     console.error(err);
     if (id !== runId) return;
-    fail(
-      "خطا در خواندن فایل صوتی: " + err.message +
-        " — اگر فایل OGG است، سافاری از آن پشتیبانی نمی‌کند؛ Chrome یا فایل MP3/WAV را امتحان کنید."
-    );
+    const hint = isVideo(blob)
+      ? "صدای ویدیو را جداگانه به متن تبدیل کنید، سپس پخش را ببندید و ویدیو را به متن وصل کنید."
+      : "نسخهٔ MP3 یا WAV را امتحان کنید.";
+    fail(`خطا در خواندن فایل: ${err.message} — ${hint}`);
   }
 }
 
@@ -1454,8 +1627,15 @@ micBtn.onclick = async () => {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     recordChunks = [];
     recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = (e) => recordChunks.push(e.data);
+    let bytes = 0;
+    let stopTimer;
+    recorder.ondataavailable = e => {
+      recordChunks.push(e.data);
+      bytes += e.data.size;
+      if (economy.checked && bytes >= 20 * 1024 * 1024 && recorder.state === "recording") recorder.stop();
+    };
     recorder.onstop = async () => {
+      clearTimeout(stopTimer);
       stream.getTracks().forEach((t) => t.stop());
       micBtn.textContent = "ضبط با میکروفن";
       micBtn.classList.remove("recording");
@@ -1467,9 +1647,16 @@ micBtn.onclick = async () => {
         setStatus(`ضبط شما ${faDigits(Math.round(blob.size / 1048576))} مگابایت است؛ سقف دمو ${faDigits(FILE_CAP_MB)} مگابایت است.`);
         return;
       }
-      await transcribeBlob(blob, "ضبط میکروفن");
+      await transcribeBlob(blob, "ضبط میکروفن", true);
     };
-    recorder.start();
+    if (economy.checked) {
+      recorder.start(1000);
+      stopTimer = setTimeout(() => {
+        if (recorder?.state === "recording") recorder.stop();
+      }, 299000);
+    } else {
+      recorder.start();
+    }
     micBtn.disabled = false;
     micBtn.textContent = "پایان ضبط";
     micBtn.classList.add("recording");
@@ -1487,7 +1674,7 @@ let batch = [];
 let currentItem = null;
 
 function renderBatch() {
-  $("batch").hidden = !batch.length;
+  $("queue-panel").hidden = $("batch").hidden = !batch.length;
   const completed = batch.filter(item => item.result).length;
   $("batch-title").textContent = `${faDigits(completed)} خروجی از ${faDigits(batch.length)} فایل`;
   $("batch-download").disabled = busy || !completed;
@@ -1509,6 +1696,8 @@ function renderBatch() {
         if (busy || !canLeaveDraft()) return;
         if (lastResult !== item.result) closeRecording();
         lastResult = item.result;
+        currentName = item.name;
+        $("memory-stats").textContent = "";
         lastAudioSeconds = lastResult.duration / 1000;
         refEl.style.display = "none";
         metaEl.textContent = item.name;
@@ -1590,11 +1779,14 @@ $("batch-clear").onclick = () => {
     cueText.value = "";
     $("editor").hidden = true;
     for (const button of [copyBtn, dlTxtBtn, dlSrtBtn, dlVttBtn]) button.style.display = "none";
-    transcriptEl.textContent = "(اینجا نوشته می‌شود…)";
+    transcriptEl.setAttribute("data-empty", "");
+    transcriptEl.textContent = "متن پس از رونویسی اینجا نمایش داده می‌شود.";
     metaEl.textContent = "";
     setStage(0);
   }
   batch = [];
+  $("save-project").disabled = !lastResult;
+  $("relink-row").hidden = !lastResult || Boolean(recordingURL);
   renderBatch();
   setStatus("فهرست پاک شد.");
 };
@@ -1684,7 +1876,102 @@ function exportCaptions(format) {
 dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
 
+function projectRows() {
+  const completed = batch.filter(item => item.result);
+  if (!lastResult || completed.some(item => item.result === lastResult)) return completed;
+  return [{name: currentName, result: lastResult}];
+}
+
+$("save-project").onclick = () => {
+  if (busy || !canExport()) return;
+  const rows = projectRows();
+  if (!rows.length) return;
+  try {
+    const source = writeProject(rows, lastResult);
+    download("sokhan-project.json", source, "application/json");
+    projectStatus.textContent = `دریافت پروژه با ${faDigits(rows.length)} متن درخواست شد. فایل شامل متن اولیه و ویرایش‌هاست، نه صدا و ویدیو.`;
+  } catch (error) {
+    projectStatus.textContent = error.message;
+  }
+};
+
+$("open-project").onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || busy || recorder) return;
+  if (file.size > PROJECT_LIMIT) {
+    projectStatus.textContent = "فایل پروژه نباید بیشتر از ۴ مگابایت باشد.";
+    return;
+  }
+  const id = ++runId;
+  busy = true;
+  lock();
+  try {
+    const { results, selected } = readProject(await file.text());
+    if (id !== runId) return;
+    if ((lastResult || batch.length) && !window.confirm("پروژهٔ فعلی و فهرست آن با فایل انتخابی جایگزین شوند؟")) return;
+    closeRecording();
+    releaseEngine();
+    batch = results.length > 1 ? results : [];
+    currentItem = null;
+    currentName = results[selected].name;
+    lastResult = results[selected].result;
+    lastAudioSeconds = lastResult.duration / 1000;
+    $("memory-stats").textContent = "";
+    refEl.style.display = badgeEl.style.display = "none";
+    metaEl.textContent = currentName;
+    transcriptEl.removeAttribute("data-empty");
+    dirty = false;
+    presentResult();
+    renderBatch();
+    setStage(0);
+    setStatus("برای پخش، فایل اصلی را دوباره به متن وصل کنید.");
+    projectStatus.textContent = `${faDigits(results.length)} متن بازیابی شد. مدل دوباره اجرا نشد.`;
+  } catch (error) {
+    projectStatus.textContent = error instanceof SyntaxError ? "فایل خوانده نشد. پروژهٔ ذخیره‌شدهٔ سخن را انتخاب کنید." : error.message;
+  } finally {
+    if (id === runId) endRun();
+  }
+};
+
+$("relink").onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || !lastResult || busy || recorder) return;
+  if (dirty) {
+    projectStatus.textContent = "ابتدا ویرایش بخش را ثبت یا لغو کنید.";
+    return;
+  }
+  const result = lastResult;
+  const id = ++runId;
+  busy = true;
+  lock();
+  projectStatus.textContent = "در حال بررسی زمان فایل…";
+  try {
+    const seconds = await mediaDuration(file);
+    if (id !== runId || lastResult !== result) return;
+    if (Math.abs(seconds - result.duration / 1000) > 1 || result.cues.some(cue => cue.from / 1000 >= seconds)) {
+      projectStatus.textContent = "زمان فایل با متن سازگار نیست. فایل اصلی را انتخاب کنید.";
+      return;
+    }
+    if (dirty) {
+      projectStatus.textContent = "ابتدا ویرایش فعلی را ثبت یا لغو کنید و دوباره فایل را انتخاب کنید.";
+      return;
+    }
+    openRecording(file, null);
+    presentResult(Number(cueIndex.value) || 0);
+    projectStatus.textContent = "فایل برای پخش متصل شد. فقط زمان بررسی شده است؛ تطابق محتوا را خودتان بررسی کنید.";
+    setStatus("پخش محلی فعال است. برای نمایش موج، رونویسی جدید لازم است.");
+  } catch (error) {
+    if (id === runId) projectStatus.textContent = error.message;
+  } finally {
+    if (id === runId) endRun();
+  }
+};
+
 if (typeof window !== "undefined") {
+  setTheme(window.matchMedia("(prefers-color-scheme: dark)").matches);
+  $("theme").onclick = () => setTheme(document.documentElement.dataset.theme !== "dark");
   let installation;
   window.addEventListener("beforeinstallprompt", event => {
     if (window.self !== window.top) return;

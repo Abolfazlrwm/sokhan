@@ -12,189 +12,163 @@
 
 <style>
   :root {
-    --ink: #1c2333; --muted: #5b6472; --line: #e3e7ee;
-    --bg: #f6f7fa; --card: #ffffff; --accent: #4f46e5; --accent-2: #7c3aed;
-    --ok: #0e9f6e; --err: #cf2440;
+    color-scheme: light;
+    --bg: #f1f4f2; --card: #fff; --wash: #f6f8f7; --line: #d8dfdc; --border: #a3b5ae;
+    --ink: #182d29; --muted: #4c645f; --accent: #046a59; --tint: #e2f4ed; --ok: #066346;
+    --err: #a32939; --warn: #8a460c; --focus: #1667c6; --bar: #087763; --wave: #157f70;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font-family: 'Vazirmatn', 'Noto Sans Arabic', sans-serif;
-    line-height: 1.9;
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101918; --card: #192524; --wash: #13201f; --line: #344945; --border: #607d77;
+    --ink: #edf5f1; --muted: #afc5bf; --accent: #77e2c5; --tint: #163d34; --ok: #7fecbf;
+    --err: #ffa9ac; --warn: #ffca85; --focus: #91c7ff; --bar: #289d85; --wave: #66cfb8;
   }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
-  header h1 { font-size: 1.7rem; font-weight: 800; margin: 8px 0 2px; }
-  header h1 .brand { color: var(--accent); }
-  header p.sub { margin: 0 0 18px; color: var(--muted); font-size: 0.95rem; }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04);
-  }
-  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  label.field { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 4px; }
-  select {
-    font-family: inherit; font-size: 0.95rem; padding: 8px 12px; border-radius: 10px;
-    border: 1px solid var(--line); background: #fff; color: var(--ink);
-  }
-  button {
-    font-family: inherit; font-size: 1rem; font-weight: 600; padding: 10px 18px;
-    border-radius: 10px; border: 1px solid var(--line); background: #fff;
-    color: var(--ink); cursor: pointer; transition: all .15s ease;
-  }
-  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.primary {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    border: none; color: #fff; font-size: 1.05rem;
-  }
-  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.07); }
-  button.recording { background: var(--err); border: none; color: #fff; }
-  label.field .or { color: var(--muted); font-weight: 400; }
-  #status { font-size: 0.92rem; color: var(--muted); min-height: 1.6em; margin: 14px 0 6px; }
-  .stages { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 4px; }
-  .stages span { font-size: 0.78rem; color: var(--muted); border: 1px solid var(--line);
-    border-radius: 99px; padding: 3px 10px; background: #fff; opacity: .55; }
-  .stages span.active { opacity: 1; color: #fff; font-weight: 600; border-color: transparent;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
-  .stages span.done { opacity: .9; color: var(--ok); border-color: #a7f3d0; background: #ecfdf5; }
-  .badge { display: inline-block; font-size: 0.75rem; border-radius: 99px; padding: 2px 9px;
-    background: #eef2ff; color: var(--accent); font-weight: 600; }
-  #cancel { display: none; border-color: var(--err); color: var(--err); font-size: 0.85rem;
-    padding: 5px 12px; }
-  #cancel:hover:not(:disabled) { background: var(--err); color: #fff; }
-  .trow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-    gap: 8px; margin-bottom: 8px; }
-  label.chk { font-size: 0.82rem; color: var(--muted); display: flex; gap: 6px; align-items: center;
-    cursor: pointer; }
-  button.mini { font-size: 0.82rem; padding: 5px 12px; }
-  .bar { height: 8px; background: #eef0f5; border-radius: 99px; overflow: hidden; display: none; }
-  .bar > div { height: 100%; width: 0%; border-radius: 99px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s ease; }
-  #transcript {
-    min-height: 120px; font-size: 1.08rem; padding: 12px 14px; border-radius: 10px;
-    border: 1px dashed var(--line); background: #fcfcfd; white-space: pre-wrap;
-  }
-  #meta { font-size: 0.85rem; color: var(--muted); margin-top: 8px; min-height: 1.4em; }
-  #ref { font-size: 0.85rem; color: var(--muted); margin-top: 6px; display: none; }
-  #ref b { color: var(--ok); font-weight: 600; }
-  .note { font-size: 0.88rem; color: var(--muted); }
-  .note a { color: var(--accent); text-decoration: none; font-weight: 600; }
-  .privacy { display: flex; gap: 8px; align-items: center; font-size: 0.9rem;
-    color: var(--ok); background: #ecfdf5; border: 1px solid #a7f3d0;
-    border-radius: 10px; padding: 8px 12px; margin-bottom: 16px; }
-  footer { margin-top: 26px; font-size: 0.85rem; color: var(--muted); text-align: center; }
-  footer a { color: var(--accent); text-decoration: none; }
-  h2 { font-size: 1.06rem; margin: 0; color: var(--ink); }
-  .preview { border-top: 3px solid var(--accent); }
-  .preview #sample, .model-field, .model-field select { width: 100%; }
-  .comparisons { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
-  .comparisons > div { background: #f6f7fb; border-radius: 10px; padding: 10px 14px; }
-  .comparisons > div:first-child { background: #e9f8f3; }
-  .comparisons span, .source { color: #4c586b; font-size: .82rem; }
-  .comparisons p { font-size: .99rem; font-weight: 600; margin: 3px 0; overflow-wrap: anywhere; }
-  .source { margin: 11px 0 0; }
-  .source a { color: #4236bf; text-underline-offset: 4px; }
-  .live .stages { margin: 10px 0 16px; }
-  .stages span { opacity: 1; }
-  .controls { gap: 10px; }
-  .row > *, .trow > *, .card > * { min-width: 0; max-width: 100%; }
-  .card { overflow-wrap: anywhere; }
-  select, input[type="file"] { min-height: 44px; max-width: 100%; }
-  input[type="file"]::file-selector-button { font: inherit; background: #eef2ff; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; color: #4338ca; }
-  button.mini { min-height: 42px; }
-  #ref b, .privacy, .stages span.done { color: #07664e; }
-  :focus-visible { outline: 3px solid #7851cc; outline-offset: 3px; }
-  @media (max-width: 610px) {
-    .wrap { padding: 12px 10px 36px; }
-    .card { padding: 14px; }
-    header h1 { font-size: 1.32rem; }
-    .comparisons { grid-template-columns: minmax(0,1fr); gap: 7px; }
-    .comparisons > div { padding: 7px 11px; }
-    .controls > button { flex: 1 0 auto; font-size: .9rem; padding: 10px; }
-    .stages span { padding: 3px 6px; }
-    select { font-size: 1rem; }
-    .note, footer { overflow-wrap: anywhere; }
-  }
+  * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
-  .local-tools { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
-  .local-tools :is(input,button,a):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .local-tools p { margin: 5px 0; font-size: .87rem; color: var(--muted); }
-  .local-tools .warn { color: #903408; border-inline-start: 3px solid #c85009; padding-inline-start: 10px; }
-  #player { display: block; width: 100%; margin: 8px 0; }
-  .wave { position: relative; margin: 12px 0; height: 80px; background: #f0f2ff; border-radius: 9px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.85 Vazirmatn, 'Noto Sans Arabic', Tahoma, sans-serif; }
+  .wrap { max-width: 1280px; margin-inline: auto; padding: 0 26px 32px; overflow-wrap: anywhere; }
+  .row, .trow, header, .identity { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  .trow, header { justify-content: space-between; }
+  .row > *, .trow > * { max-width: 100%; }
+  header { padding-block: 20px; }
+  .identity { gap: 12px; }
+  .identity img { border-radius: 13px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 1.6rem; font-weight: 800; line-height: 1.3; }
+  h2 { font-size: 1.07rem; font-weight: 800; }
+  .sub, p, .source, footer, .field, .chk, .studio label, #meta, #ref, #model-hint { color: var(--muted); font-size: .86rem; }
+  p { margin-block: 6px; }
+  .sub { margin: 0; }
+  a, summary { color: var(--accent); text-underline-offset: .22em; }
+  button, input, textarea, select { color: var(--ink); font: inherit; accent-color: var(--accent); }
+  button, .pick, input:not([type=checkbox],[type=range]), textarea, select {
+    border-radius: 10px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); min-height: 44px;
+  }
+  input:not([type=checkbox]), select, textarea { width: 100%; font-size: 1rem; }
+  select { text-overflow: ellipsis; }
+  textarea { resize: vertical; }
+  button, .pick { font-size: .9rem; font-weight: 600; cursor: pointer; }
+  button.mini, .pick { font-size: .83rem; padding: 7px 11px; }
+  button:hover:not(:disabled), .pick:hover { border-color: var(--accent); background: var(--tint); color: var(--accent); }
+  button.primary, button.primary:hover:not(:disabled) { color: white; background: #076d5b; border-color: #076d5b; }
+  button.primary:hover:not(:disabled) { background: #045345; }
+  button:disabled, .pick:has(input:disabled) { opacity: .52; cursor: not-allowed; }
+  button.recording, #cancel { color: var(--err); border-color: currentColor; }
+  #cancel { display: none; }
+  :focus-visible, .pick:focus-within, .wave:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .pick { display: inline-flex; align-items: center; justify-content: center; position: relative; }
+  .pick input[type=file] { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; padding: 0; }
+  .workspace { display: grid; grid-template-columns: minmax(300px, 350px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .card { border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 20px; }
+  .live, .mix { display: grid; gap: 16px; }
+  .live > section + section, .local-tools, .studio details + details { border-block-start: 1px solid var(--line); padding-block-start: 14px; }
+  .upload { padding: 18px 12px !important; display: grid; justify-items: center; gap: 4px; width: 100%; border-style: dashed; background: var(--tint); color: var(--accent); }
+  .upload span { color: var(--muted); font-weight: 400; font-size: .8rem; }
+  .control-pair > * { flex: 1 1 108px; }
+  #mic { width: 100%; margin-top: 8px; }
+  .field, .studio label { display: block; margin-block: 6px; }
+  .chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .chk input { width: 17px; height: 17px; }
+  .stages { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; font-size: .75rem; text-align: center; color: var(--muted); }
+  .stages span { border-top: 3px solid var(--line); padding-block-start: 6px; }
+  .stages span.active, .stages span.done { border-color: var(--bar); color: var(--accent); }
+  .stages span.active { font-weight: 800; }
+  #status, #project-status { font-size: .9rem; margin-block: 8px; }
+  .bar { height: 7px; border-radius: 7px; overflow: hidden; background: var(--line); display: none; margin-block: 10px; }
+  .bar > div { background: var(--bar); height: 100%; }
+  .badge { font-size: .78rem; border-radius: 7px; background: var(--tint); padding: 4px 10px; color: var(--ok); }
+  .notice { white-space: pre-wrap; max-height: 230px; overflow: auto; font-size: .92rem; }
+  #batch-list { padding-inline-start: 1.5rem; max-height: 240px; overflow: auto; }
+  #batch-list li { padding-block: 5px; }
+  #batch-list button { margin-inline-start: 8px; }
+  summary { cursor: pointer; font-size: .93rem; font-weight: 600; padding-block: 7px; }
+  .studio details + details { margin-block-start: 10px; }
+  .studio .row { margin-block: 8px; }
+  .studio .row label { flex: 1 1 115px; }
+  .local-tools .warn { color: var(--warn); border-inline-start: 3px solid currentColor; padding-inline-start: 10px; }
+  #cue-panel, #transcript, .comparisons > div { background: var(--wash); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  #transcript { white-space: pre-wrap; line-height: 2.15; min-height: 210px; max-height: 48vh; overflow: auto; font-size: 1.05rem; }
+  #transcript[data-empty] { display: grid; align-content: center; text-align: center; color: var(--muted); }
+  #transcript[data-empty]::before { content: ''; display: block; margin: 0 auto 14px; width: 110px; height: 42px; background: repeating-linear-gradient(90deg,var(--wave) 0 4px,transparent 4px 8px); clip-path: polygon(0 42%,11% 35%,17% 16%,26% 38%,34% 0,43% 31%,52% 15%,64% 39%,72% 3%,85% 40%,100% 45%,100% 55%,85% 60%,72% 97%,64% 61%,52% 85%,43% 69%,34% 100%,26% 62%,17% 84%,11% 65%,0 58%); }
+  #player { display: block; width: 100%; margin-block: 10px; }
+  #screen { position: relative; background: #070b0c; border-radius: 12px; overflow: hidden; margin-block: 12px; container-type: inline-size; }
+  #video { display: block; width: 100%; max-height: 58vh; object-fit: contain; }
+  #subtitles { position: absolute; inset-inline: 6%; text-align: center; pointer-events: none; font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
+  #subtitles span { background: rgba(0,0,0,.8); padding: .08em .42em; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  #subtitles[data-position=bottom] { bottom: max(14%,54px); }
+  #subtitles[data-position=top] { top: 7%; }
+  #subtitles[data-position=middle] { top: 50%; transform: translateY(-50%); }
+  #clock { font-variant-numeric: tabular-nums; }
+  .wave { position: relative; margin-block: 12px; height: 76px; background: var(--tint); border-radius: 10px; }
   .wave canvas, .wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
   .wave input { opacity: 0; cursor: pointer; }
-  .wave:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
-  #loop-range { position: absolute; inset-block: 0; background: #2d9a8029; border-inline: 2px solid #096953; pointer-events: none; }
-  #cursor { position: absolute; height: 100%; width: 2px; left: 0; background: #942a14; pointer-events: none; }
-  #find { min-width: 0; flex: 1 1 240px; border: 1px solid #8990a2; padding: 8px 12px; border-radius: 9px; font: inherit; }
-  #hits { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin: 8px 0; padding: 3px; }
-  #hits button { display: flex; gap: 12px; text-align: start; align-items: baseline; font-size: .92rem; line-height: 1.8; font-weight: 400; padding: 9px 12px; overflow-wrap: anywhere; }
-  #hits button[aria-current] { border-color: var(--accent); background: #eef1ff; }
-  #hits bdi { color: #4037bf; font-weight: 600; white-space: nowrap; }
-  .studio input, .studio textarea, .studio select { box-sizing: border-box; font: inherit; font-size: 1rem; border: 1px solid #8990a2; padding: 7px 10px; border-radius: 8px; min-width: 0; width: 100%; }
-  .studio textarea { resize: vertical; line-height: 1.8; }
-  .studio summary { cursor: pointer; color: #3730a3; font-weight: 600; padding-block: 8px; }
-  .studio label { display: block; font-size: .88rem; margin-block: 6px; }
-  .studio :is(button,textarea,summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-  .studio button, #offline-tools button { min-height: 42px; }
-  .studio .row { gap: 8px; margin-block: 8px; }
-  .studio .row label { flex: 1 1 9rem; }
-  .studio .notice { white-space: pre-wrap; max-height: 240px; overflow: auto; overflow-wrap: anywhere; color: #334155; }
-  #batch-list { padding-inline-start: 1.4rem; max-height: 240px; overflow: auto; }
-  #batch-list li { padding-block: 4px; overflow-wrap: anywhere; }
-  #batch-list button { margin-inline-start: 8px; }
-  #batch-list button[aria-current=true] { background: #e4f5f0; color: #065f46; }
-  #cue-panel { background: #f8fafc; border: 1px solid #d6dee8; border-radius: 12px; padding: 12px; }
-  #cue-panel .primary { background: #0f766e; }
-  @media (display-mode:standalone) { .preview, #standalone, #install { display: none; } }
-  @media (prefers-reduced-motion:reduce) { button, .bar > div { transition: none; } }
+  #loop-range { position: absolute; inset-block: 0; background: #24978930; border-inline: 2px solid var(--accent); pointer-events: none; }
+  #cursor { position: absolute; height: 100%; width: 2px; left: 0; background: var(--err); pointer-events: none; }
+  #find { flex: 1 1 160px; }
+  #hits { display: grid; gap: 6px; max-height: 220px; overflow: auto; margin: 8px 0; padding: 3px; }
+  #hits button { display: flex; align-items: baseline; gap: 12px; text-align: start; font-weight: 400; overflow-wrap: anywhere; }
+  #hits button[aria-current], #batch-list button[aria-current=true] { border-color: var(--accent); background: var(--tint); color: var(--accent); }
+  #hits bdi { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  #meta:empty, #ref:empty, #project-status:empty { display: none; }
+  .preview { margin-top: 18px; }
+  .comparisons { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+  .comparisons > div:first-child { background: var(--tint); }
+  .comparisons span { color: var(--muted); font-size: .82rem; }
+  .comparisons p { font-size: 1rem; color: var(--ink); font-weight: 600; }
+  .note, footer { padding-block: 16px; }
+  footer { text-align: center; }
+  @media (max-width: 860px) {
+    .workspace { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .comparisons { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .wrap { padding-inline: 14px; }
+    .card { padding: 15px; }
+    .live { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .live > section:nth-child(2) { border: none; padding: 0; }
+    .live > section:nth-child(n+3) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 570px) {
+    .wrap { padding-inline: 10px; }
+    .live, .comparisons { grid-template-columns: minmax(0,1fr); }
+    .live, .mix { gap: 12px; }
+    .identity img { width: 38px; height: 38px; }
+    header { padding-block: 12px; }
+    h1 { font-size: 1.25rem; }
+    .card { padding: 12px; border-radius: 13px; }
+    .sub { font-size: .78rem; }
+    .row { gap: 7px; }
+    #transcript { min-height: 145px; }
+  }
+  @media (display-mode:standalone) { #standalone, #install { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>سخن <span class="brand">·</span> تبدیل گفتار فارسی به نوشتار</h1>
-    <p class="sub">دموی مرورگری سخن؛ مدل روی دستگاه خودتان اجرا می‌شود.</p>
+    <div class="identity">
+      <img src="./sokhan-192.png" alt="" width="48" height="48">
+      <div><h1>سخن</h1><p class="sub">استودیوی متن و زیرنویس فارسی</p></div>
+    </div>
+    <div class="row">
+      <label class="pick">باز کردن پروژه<input type="file" id="open-project" accept=".json,application/json"></label>
+      <button class="mini" id="save-project" disabled>ذخیرهٔ پروژه</button>
+      <button class="mini" id="theme" aria-pressed="false">حالت تاریک</button>
+    </div>
   </header>
-
-  <div class="privacy">صدا روی دستگاه شما پردازش می‌شود؛ برای اجرای زنده، مدل در مرورگر دانلود می‌شود.</div>
-
-  <section class="card preview" aria-labelledby="preview-title">
-    <div class="trow">
-      <h2 id="preview-title">یک صدا، سه خروجی</h2>
-      <span class="badge">نمونهٔ ثبت‌شده · بدون دانلود مدل</span>
-    </div>
-      <div>
-        <label class="field" for="sample">کلیپ آماده <span style="font-weight:400">(متن مرجع انسانی دارد)</span></label>
-        <select id="sample">
-          <option value="0" selected>محاوره‌ای · «معلومه حسابی قاطی کردی» · ۳.۵ ثانیه</option>
-          <option value="1">کوتاه و روشن · «بسیار خوب، این عالیه.» · ۳.۹ ثانیه</option>
-          <option value="2">جملهٔ کامل · «شما نگران زن و بچه این نباش.» · ۳.۷ ثانیه</option>
-        </select>
-      </div>
-    <div class="comparisons" aria-live="polite" aria-atomic="true">
-      <div><span>متن مرجع انسانی</span><p id="preview-ref"></p></div>
-      <div><span>پیش‌فرض · <bdi>TinyASR</bdi></span><p id="preview-tinyasr"></p></div>
-      <div><span>مدل ویژهٔ فارسی · <bdi>Base FA</bdi></span><p id="preview-fa"></p></div>
-      <div><span>مدل چندزبانه · <bdi>Small</bdi></span><p id="preview-small"></p></div>
-    </div>
-    <p class="source">این‌ها نتیجهٔ اجرای قبلی روی CPU هستند، نه اجرای زنده یا معیار کلی دقت.
-      <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json" target="_blank" rel="noopener">نتیجهٔ هر ۳۷ کلیپ</a>
-    </p>
-  </section>
-
-  <div class="card live">
-    <h2>اجرای زنده با مدل دلخواه</h2>
-    <div class="stages" id="stages">
-      <span>۱ · آماده‌سازی صدا</span>
-      <span>۲ · دانلود مدل</span>
-      <span>۳ · پیاده‌سازی</span>
-      <span>۴ · پایان</span>
-    </div>
-    <div class="row controls">
-      <div class="model-field">
-        <label class="field" for="model">کدام مدل؟ (اولین بار دانلود می‌شود)</label>
+  <p id="project-status" role="status"></p>
+  <main class="workspace">
+    <aside class="card live" aria-label="ورودی و پردازش">
+      <section>
+        <div class="trow"><h2>ورودی</h2><span class="badge">روی دستگاه شما</span></div>
+        <p>صدا و ویدیو به سرور ارسال نمی‌شوند.</p>
+        <label class="pick upload">
+          <strong>انتخاب صدا یا ویدیو</strong>
+          <span>تا ۱۰ فایل · هر فایل تا ۶۰ مگابایت</span>
+          <input type="file" id="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.webm,.mp4,.mov">
+        </label>
+        <button id="mic">ضبط با میکروفن</button>
+      </section>
+      <section>
+        <label class="field" for="model">موتور رونویسی</label>
         <select id="model">
           <option value="tinyasr-fa" selected>TinyASR فارسی، همان موتور پیش‌فرض سرور، دانلود حدود ۳۹ مگابایت، روی CPU</option>
           <option value="onnx-community/whisper-large-v3-turbo">large-v3-turbo چندزبانه، دانلود حدود ۱٫۵ گیگابایت، فقط WebGPU</option>
@@ -203,17 +177,15 @@
           <option value="Xenova/whisper-base">base چندزبانه، دانلود حدود ۷۵ مگابایت</option>
         </select>
         <div id="model-hint" style="font-size:.78rem;color:var(--muted);margin-top:4px;min-height:1.3em"></div>
-      </div>
-      <button class="primary" id="sample-run">اجرای نمونهٔ انتخابی</button>
-      <button id="mic">ضبط با میکروفن</button>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <input type="file" id="file" multiple aria-label="انتخاب فایل‌های صوتی" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
-             style="font-family:inherit;font-size:.9rem;color:var(--muted)">
-    </div>
-
-    <div class="local-tools studio">
-      <p>تا ۱۰ فایل انتخاب کنید. پردازش به‌ترتیب انجام می‌شود. خروجی‌ها را پیش از بستن صفحه دریافت کنید.</p>
+        <label class="chk"><input type="checkbox" id="economy">حالت کم‌حافظه</label>
+        <p id="memory-hint">در این حالت: تا ۵ دقیقه و ۲۰ مگابایت برای هر فایل، ۴ مرحله بازگشت و بستن موتور پس از پایان کار.</p>
+        <div class="stages" id="stages"><span>۱ · ورودی</span><span>۲ · مدل</span><span>۳ · تبدیل</span><span>۴ · پایان</span></div>
+        <div id="status" role="status" aria-atomic="true">یک فایل انتخاب کنید، صدا ضبط کنید یا <a href="#sample">نمونه‌ها را ببینید</a>.</div>
+        <div class="bar" id="bar"><div></div></div>
+        <div class="trow"><span class="badge" id="badge" style="display:none"></span><button id="cancel">لغو پردازش</button></div>
+        <p id="memory-stats"></p>
+      </section>
+      <section class="studio" id="queue-panel" hidden>
       <div id="batch" hidden>
         <div class="trow">
           <strong id="batch-title" role="status"></strong>
@@ -225,45 +197,55 @@
         <ol id="batch-list"></ol>
         <p>فقط متن و زمان‌بندی در فهرست می‌مانند. با باز کردن نتیجهٔ دیگر، پخش فایل قبلی بسته می‌شود.</p>
       </div>
-    </div>
-    <div class="local-tools" id="offline-tools">
-      <div class="row">
-        <button class="mini" id="install" hidden>نصب سخن</button>
+      </section>
+      <section>
         <button class="mini" id="prepare">آماده‌سازی آفلاین TinyASR</button>
         <a id="offline-link" href="./index.html?offline=1" hidden>باز کردن نسخهٔ آفلاین</a>
-        <a id="standalone" target="_blank" rel="noopener" href="./index.html">باز کردن در صفحهٔ مستقل</a>
-      </div>
-      <p id="install-help">برای نصب، صفحهٔ مستقل را باز کنید. اگر دکمهٔ نصب نبود، در منوی مرورگر یا منوی اشتراک‌گذاری گزینهٔ افزودن به صفحهٔ اصلی را بررسی کنید. نصب به‌تنهایی مدل را ذخیره نمی‌کند.</p>
-      <p id="offline-state" role="status">برای استفادهٔ آفلاین، صفحهٔ مستقل را یک‌بار با اینترنت آماده کنید. فقط مدل فارسی و فایل‌های برنامه ذخیره می‌شوند، نه صدا و متن شما.</p>
-    </div>
-    <div id="status" role="status" aria-atomic="true">برای شروع، یک کلیپ آماده را اجرا کنید یا صدا ضبط/انتخاب کنید.</div>
-    <div class="bar" id="bar"><div></div></div>
-    <div class="row" style="margin-top:8px">
-      <span class="badge" id="badge" style="display:none"></span>
-      <div style="flex:1"></div>
-      <button id="cancel">لغو پردازش</button>
-    </div>
-  </div>
-
-  <div class="card">
+        <p id="offline-state" role="status">برای کار بدون اینترنت، یک‌بار مدل را در صفحهٔ مستقل ذخیره کنید.</p>
+        <details><summary>نصب و حریم خصوصی</summary>
+          <a id="standalone" target="_blank" rel="noopener" href="./index.html">باز کردن در صفحهٔ مستقل</a>
+          <p id="install-help">اگر دکمهٔ نصب ظاهر نشد، افزودن به صفحهٔ اصلی را در منوی مرورگر بررسی کنید.</p>
+          <p>فایل پروژه شامل نام فایل‌ها، متن اولیه، متن ویرایش‌شده، زمان‌بندی و سبک زیرنویس است. صدا، ویدیو و واژه‌نامه داخل آن نیستند. پیش از بستن صفحه، تغییرات را ذخیره کنید.</p>
+        </details>
+        <button class="mini" id="install" hidden>نصب سخن</button>
+      </section>
+    </aside>
+    <section class="card mix" aria-labelledby="live-result">
     <div class="trow">
-      <h2 id="live-result">نتیجهٔ اجرای زنده</h2>
+      <h2 id="live-result">متن و زیرنویس</h2>
       <div class="row" style="gap:10px">
         <label class="chk"><input type="checkbox" id="stamp"> خط‌به‌خط با زمان</label>
         <button class="mini" id="copy" style="display:none">کپی متن</button>
-        <button class="mini" id="dl-txt" style="display:none">دانلود متن</button>
-        <button class="mini" id="dl-srt" style="display:none">دانلود SRT</button>
-        <button class="mini" id="dl-vtt" style="display:none">دانلود WebVTT</button>
+        <button class="mini" id="dl-txt" style="display:none">TXT</button>
+        <button class="mini" id="dl-srt" style="display:none">SRT</button>
+        <button class="mini" id="dl-vtt" style="display:none">WebVTT</button>
       </div>
+    </div>
+    <div class="row" id="relink-row" hidden>
+      <label class="pick">اتصال دوبارهٔ صدا یا ویدیو<input type="file" id="relink" accept="audio/*,video/*,.wav,.mp4,.mov,.webm"></label>
+      <span class="sub">بدون اجرای دوبارهٔ مدل</span>
     </div>
     <section class="local-tools" id="listen" hidden aria-label="بازشنوی فایل">
       <div class="row">
-        <strong>بازشنوی</strong>
+        <strong>پخش و بازبینی</strong>
         <output dir="ltr" id="clock" aria-live="off"></output>
-        <button id="clear-audio" class="mini">بستن صدا</button>
+        <button id="clear-audio" class="mini">بستن پخش</button>
       </div>
       <p id="signal" role="status"></p>
-      <div class="wave" dir="ltr">
+      <div id="screen" hidden>
+        <video id="video" controls playsinline preload="metadata" aria-label="پیش‌نمایش ویدیو" dir="ltr"></video>
+        <div id="subtitles" data-position="bottom" hidden><span dir="auto" id="caption"></span></div>
+      </div>
+      <div id="video-style" class="studio" hidden>
+        <div class="row">
+          <label>قلم<select id="typeface"><option value="fa">وزیرمتن</option><option value="sans">ساده</option><option value="serif">سریف</option></select></label>
+          <label>اندازه<select id="caption-size"><option value="small">کوچک</option><option value="medium" selected>متوسط</option><option value="large">بزرگ</option></select></label>
+          <label>رنگ<select id="caption-color"><option value="white">سفید</option><option value="gold">زرد</option><option value="mint">نعنایی</option></select></label>
+          <label>جای متن<select id="caption-position"><option value="bottom">پایین</option><option value="middle">میانه</option><option value="top">بالا</option></select></label>
+        </div>
+        <p>سبک فقط در پیش‌نمایش داخل صفحه و فایل پروژه می‌ماند. ویدیو و فایل‌های زیرنویس ساده تغییر نمی‌کنند.</p>
+      </div>
+      <div class="wave" id="waveform" dir="ltr">
         <canvas id="peaks" width="1200" height="120" aria-hidden="true"></canvas>
         <span id="loop-range" hidden></span>
         <span id="cursor"></span>
@@ -288,7 +270,7 @@
         <div id="hits"></div>
       </div>
     </section>
-    <div id="transcript" dir="rtl" role="region" aria-labelledby="live-result" tabindex="0">(اینجا نوشته می‌شود…)</div>
+    <div id="transcript" data-empty dir="rtl" role="region" aria-labelledby="live-result" tabindex="0">متن پس از رونویسی اینجا نمایش داده می‌شود.</div>
     <div class="studio local-tools">
       <details id="editor" hidden>
         <summary>ویرایش متن و زمان زیرنویس</summary>
@@ -334,7 +316,32 @@
     </div>
     <div id="meta"></div>
     <div id="ref"></div>
-  </div>
+    </section>
+  </main>
+  <section class="card preview" aria-labelledby="preview-title">
+    <div class="trow">
+      <h2 id="preview-title">یک صدا، سه خروجی</h2>
+      <span class="badge">نمونهٔ ثبت‌شده · بدون دانلود مدل</span>
+    </div>
+      <div>
+        <label class="field" for="sample">کلیپ آماده <span style="font-weight:400">(متن مرجع انسانی دارد)</span></label>
+        <select id="sample">
+          <option value="0" selected>محاوره‌ای · «معلومه حسابی قاطی کردی» · ۳.۵ ثانیه</option>
+          <option value="1">کوتاه و روشن · «بسیار خوب، این عالیه.» · ۳.۹ ثانیه</option>
+          <option value="2">جملهٔ کامل · «شما نگران زن و بچه این نباش.» · ۳.۷ ثانیه</option>
+        </select>
+      </div>
+    <button class="mini" id="sample-run">اجرای نمونهٔ انتخابی</button>
+    <div class="comparisons" aria-live="polite" aria-atomic="true">
+      <div><span>متن مرجع انسانی</span><p id="preview-ref"></p></div>
+      <div><span>پیش‌فرض · <bdi>TinyASR</bdi></span><p id="preview-tinyasr"></p></div>
+      <div><span>مدل ویژهٔ فارسی · <bdi>Base FA</bdi></span><p id="preview-fa"></p></div>
+      <div><span>مدل چندزبانه · <bdi>Small</bdi></span><p id="preview-small"></p></div>
+    </div>
+    <p class="source">این‌ها نتیجهٔ اجرای قبلی روی CPU هستند، نه اجرای زنده یا معیار کلی دقت.
+      <a href="https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json" target="_blank" rel="noopener">نتیجهٔ هر ۳۷ کلیپ</a>
+    </p>
+  </section>
 
 <p class="note">
     مدل پیش‌فرض TinyASR است، همان موتوری که سرور سخن به‌طور پیش‌فرض با آن کار می‌کند. بار اول
@@ -359,6 +366,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=13"></script>
+<script type="module" src="demo.js?v=14"></script>
 </body>
 </html>

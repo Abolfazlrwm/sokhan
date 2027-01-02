@@ -131,3 +131,77 @@ export function batchArchive(entries) {
   tail.setUint32(16, offset, true);
   return new Blob([...files, ...directory, tail], { type: "application/zip" });
 }
+
+export const PROJECT_LIMIT = 4 * 1024 * 1024;
+export const defaultStyle = { typeface: "fa", size: "medium", color: "white", position: "bottom" };
+const choices = {
+  typeface: ["fa", "sans", "serif"], size: ["small", "medium", "large"],
+  color: ["white", "gold", "mint"], position: ["bottom", "middle", "top"],
+};
+
+function requireField(valid) {
+  if (!valid) throw new Error("ساختار یا زمان‌بندی پروژه معتبر نیست. نسخهٔ سالم فایل را انتخاب کنید.");
+}
+
+function readCues(cues, duration) {
+  requireField(Array.isArray(cues) && cues.length <= 10000);
+  let start = 0;
+  return cues.map(cue => {
+    requireField(cue && Number.isSafeInteger(cue.from) && Number.isSafeInteger(cue.to));
+    const { from, to, line } = cue;
+    requireField(from >= start && from < to && to <= duration + 1000);
+    requireField(typeof line === "string" && line.trim() && line.length <= 32000 && !/[\n\r\0]/u.test(line));
+    // Keep model overlaps intact. Manual boundary edits still check both neighbours.
+    start = from;
+    return { from, to, line };
+  });
+}
+
+export function readProject(source) {
+  const project = JSON.parse(source);
+  requireField(project?.format === "sokhan" && project.version === 1);
+  const { items, selected } = project;
+  requireField(Array.isArray(items) && items.length >= 1 && items.length <= 10);
+  requireField(Number.isInteger(selected) && selected >= 0 && selected < items.length);
+  const results = items.map(item => {
+    requireField(item && typeof item.name === "string" && item.name.length <= 512);
+    const { name, text, duration, style } = item;
+    requireField(typeof text === "string" && text.trim() && text.length <= 500000);
+    requireField(Number.isSafeInteger(duration) && duration > 0 && duration <= 1800000);
+    const original = readCues(item.original, duration);
+    const cues = item.edited === null ? original : readCues(item.edited, duration);
+    requireField(Boolean(original.length) === Boolean(cues.length));
+    const appearance = {};
+    for (const [key, options] of Object.entries(choices)) {
+      requireField(options.includes(style?.[key]));
+      appearance[key] = style[key];
+    }
+    return { name, status: "بازیابی شد", result: { text, original, cues, duration, style: appearance, history: [] } };
+  });
+  return { results, selected };
+}
+
+export function writeProject(rows, current) {
+  const completed = rows.filter(row => row.result);
+  const selected = completed.findIndex(row => row.result === current);
+  const items = completed.map(({ name, result }) => ({
+    name, duration: result.duration, text: result.text, original: result.original,
+    edited: result.original === result.cues ? null : result.cues,
+    style: result.style,
+  }));
+  const json = JSON.stringify({ format: "sokhan", version: 1, selected: Math.max(0, selected), items });
+  if (new Blob([json]).size > PROJECT_LIMIT) throw new Error("حجم پروژه بیشتر از ۴ مگابایت است. خروجی متن یا زیرنویس را بگیرید.");
+  readProject(json);
+  return json;
+}
+
+export function cueAt(cues, milliseconds) {
+  let lo = 0;
+  let hi = cues.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (cues[mid].from <= milliseconds) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo && milliseconds < cues[lo - 1].to ? lo - 1 : -1;
+}

@@ -509,6 +509,79 @@ const zip = new DataView(await batchArchive(batchFiles()).arrayBuffer());
 assert.equal(zip.getUint32(0, true), 0x04034b50);
 assert.equal(zip.getUint16(zip.byteLength - 12, true), 6);
 assert.equal(zip.getUint32(zip.byteLength - 22, true), 0x06054b50);
+const projectJSON = writeProject(projectRows(), lastResult);
+const recovered = readProject(projectJSON);
+assert.equal(recovered.results.length, 2);
+assert.equal(recovered.selected, 0);
+assert.equal(recovered.results[0].result.cues[0].line, "اصلاح");
+assert.notEqual(recovered.results[0].result.original[0].line, "اصلاح");
+assert.equal(recovered.results[1].result.original, recovered.results[1].result.cues);
+assert.ok(!projectJSON.includes("blob:") && !projectJSON.includes("history"));
+const damaged = JSON.parse(projectJSON);
+damaged.items[1].original[0].from = -10;
+assert.throws(() => readProject(JSON.stringify(damaged)));
+assert.throws(() => readProject('{"format":"sokhan","version":2}'));
+const previousResult = lastResult;
+await $("open-project").onchange({target:{files:[new Blob(["bad project"])]}});
+assert.equal(lastResult, previousResult, "parse failure must leave the current edit intact");
+globalThis.window = {confirm: () => true};
+await $("open-project").onchange({target:{files:[new Blob([projectJSON])]}});
+assert.equal(batch.length, 2);
+assert.equal(lastResult.cues[0].line, "اصلاح");
+assert.equal(recordingURL, null);
+assert.equal(worker, null);
+assert.equal($("relink-row").hidden, false);
+assert.equal(cueAt(lastResult.cues, 0), 0);
+assert.equal(cueAt(lastResult.cues, 1000), -1);
+assert.equal(cueAt([], 0), -1);
+mediaDuration = async file => file.seconds;
+const attach = seconds => $("relink").onchange({target: {files: [{seconds, type: "video/mp4"}]}});
+await attach(10);
+assert.equal(recordingURL, null);
+await attach(3);
+assert.equal(player, videoPlayer);
+assert.equal($("screen").hidden, false);
+assert.equal($("waveform").hidden, true);
+assert.equal(worker, null, "relinking should not run inference");
+videoPlayer.currentTime = 0.2;
+videoPlayer.ontimeupdate();
+assert.equal($("caption").textContent, "اصلاح");
+cueText.value = "ویرایش روی تصویر";
+$("cue-save").onclick();
+assert.equal($("caption").textContent, "ویرایش روی تصویر");
+$("caption-color").value = "gold";
+$("caption-color").onchange();
+assert.equal($("subtitles").style.color, "#ffe27a");
+assert.equal(readProject(writeProject(projectRows(), lastResult)).results[0].result.style.color, "gold");
+videoPlayer.currentTime = 1;
+videoPlayer.ontimeupdate();
+assert.equal($("subtitles").hidden, true);
+closeRecording();
+assert.equal($("screen").hidden, true);
+assert.equal($("caption").textContent, "");
+assert.equal(videoPlayer.src, undefined);
+await assert.rejects(checkBudget({size: 21 * 1024 * 1024, seconds: 30}, false));
+await assert.rejects(checkBudget({size: 200, seconds: 301}, false));
+await checkBudget({size: 20 * 1024 * 1024, seconds: 300}, false);
+economy.checked = true;
+economy.onchange();
+for (let i = 0; i < 7; i++) {
+  cueText.value = String(i);
+  $("cue-save").onclick();
+}
+assert.equal(lastResult.history.length, 4);
+lastAudioSeconds = 3;
+openRecording(new Blob([voice]), voice);
+timedLines = Array.from({length: 42}, (_, i) => ({from: i * 50, to: (i+1) * 50, line: "تست", key:"تست"}));
+renderMatches();
+assert.equal(hits.children.length, 30);
+await playMatch(31);
+assert.equal(player.currentTime, 1.55);
+assert.equal(hits.children.length, 12);
+closeRecording();
+spawnWorker();
+endRun();
+assert.equal(worker, null, "the last low-memory job releases the engine");
 console.log("all demo UI checks passed");
 `;
 
@@ -570,7 +643,7 @@ globalThis.__run()
 
 const sourceUnderTest = source
   .replace("./captions.js?v=1", "./captions.mjs")
-  .replace("./studio.js?v=1", "./studio.mjs")
+  .replace("./studio.js?v=2", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -733,6 +806,7 @@ const reply = posted[posted.length - 1];
 if (
   reply.type !== "result" ||
   reply.payload.device !== "wasm" ||
+  reply.payload.wasmBytes !== (1 << 20) ||
   reply.payload.windows !== 2 ||
   reply.payload.text !== "سلام، خوبی بله" ||
   JSON.stringify(reply.payload.segments) !==
@@ -786,7 +860,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("studio.js?v=1", "app.webmanifest");
+  scripts.push("studio.js?v=2", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -803,7 +877,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "13");
+  assert.equal(version, "14");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };
