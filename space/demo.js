@@ -1,8 +1,10 @@
+import { burnVideo } from "./burn.js?v=1";
 import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=2";
 import {
-  milliseconds, readSubtitles, shiftCues, editCues, parseTerms, previewTerms, batchArchive,
+  disagreements, reviewKey, channelVotes, channelLabels, labelled, pauseEdges,
+  termKey, milliseconds, readSubtitles, shiftCues, editCues, parseTerms, previewTerms, batchArchive,
   PROJECT_LIMIT, defaultStyle, readProject, writeProject, cueAt,
-} from "./studio.js?v=4";
+} from "./studio.js?v=5";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -550,10 +552,11 @@ let shownFrame = null;
 
 function useStyle(style) {
   const portrait = style.layout === "portrait";
-  frames = captionFrames(lastResult.cues, portrait);
+  const display = labelled(lastResult.cues);
+  frames = captionFrames(display, portrait);
   shownFrame = null;
   $("screen").dataset.layout = style.layout;
-  const timed = lastResult.cues.filter(canHighlight).length;
+  const timed = display.filter(canHighlight).length;
   $("timing-note").textContent = portrait
     ? `${faDigits(timed)} از ${faDigits(lastResult.cues.length)} بخش برای برجسته‌سازی واژه‌ها آماده‌اند. حداکثر ۳ واژه با هم نمایش داده می‌شوند. بخش‌های بدون زمان معتبر، کامل و بدون تأکید می‌مانند.`
     : "نمایش جملهٔ کامل؛ رنگ، قلم و جای متن در خروجی ASS ثبت می‌شود.";
@@ -572,6 +575,7 @@ for (const [key, field] of Object.entries(styleFields)) {
     if (!lastResult) return;
     lastResult.style[key] = field.value;
     useStyle(lastResult.style);
+    saveLocal();
   };
 }
 
@@ -712,6 +716,15 @@ function closeRecording() {
   URL.revokeObjectURL(recordingURL);
   recordingURL = null;
   currentPeaks = null;
+  stereo = null;
+  mediaFile = null;
+  rendering?.abort();
+  $("burn-panel").hidden = true;
+  stopComparison();
+  $("second-pass").hidden = true;
+  $("channels").disabled = true;
+  $("burn-status").textContent = "";
+  $("speaker-note").textContent = "برای تفکیک خودکار، فایل استریو را متصل کنید و موج را بسازید.";
   $("build-wave").onclick = null;
   $("build-wave").hidden = $("trim").hidden = true;
   $("cue-loop").disabled = true;
@@ -746,6 +759,8 @@ function updateClock() {
 }
 
 let currentPeaks = null;
+let stereo = null;
+let mediaFile = null;
 function drawPeaks(canvas, from, to) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -769,7 +784,10 @@ function drawWave() {
   if (!$("trim").hidden) drawPeaks($("cut-peaks"), Number($("trim-from").min), Number($("trim-to").max));
 }
 
-function setPeaks(audio) {
+function setPeaks(audio, votes) {
+  stereo = votes ?? null;
+  $("channels").disabled = dirty || !stereo;
+  $("speaker-note").textContent = stereo ? "کانال‌ها آماده‌اند. برچسب‌ها را پس از اعمال بازبینی کنید." : "صدای تک‌کاناله یا چندکانالهٔ غیر استریو؛ گوینده را دستی انتخاب کنید.";
   const bins = Math.max(300, Math.ceil(audio.length * 50 / SAMPLE_RATE));
   const {peaks, warnings} = inspectSignal(audio, bins);
   currentPeaks = peaks;
@@ -792,12 +810,12 @@ async function rebuildWave(blob) {
     if (recordingURL !== url) return;
     const bytes = await blob.arrayBuffer();
     if (recordingURL !== url) return;
-    const {audio, seconds} = await decodeTo16k(bytes);
+    const {audio, seconds, votes} = await decodeTo16k(bytes);
     if (recordingURL !== url) return;
     if (Math.abs(seconds - lastAudioSeconds) > 0.1) {
       throw new Error("مدت صدای خوانده‌شده با زمان پخش رسانه یکسان نیست.");
     }
-    setPeaks(audio);
+    setPeaks(audio, votes);
     button.hidden = true;
     button.onclick = null;
     refreshTrim();
@@ -813,13 +831,14 @@ function isVideo(blob) {
   return blob.type?.startsWith("video/") || (!blob.type && /\.(mp4|webm|mov|m4v)$/iu.test(blob.name || ""));
 }
 
-function openRecording(blob, audio) {
+function openRecording(blob, audio, votes) {
+  mediaFile = blob;
   $("waveform").hidden = !audio;
   const button = $("build-wave");
   button.hidden = Boolean(audio);
   button.disabled = false;
   button.onclick = audio ? null : () => rebuildWave(blob);
-  if (audio) setPeaks(audio);
+  if (audio) setPeaks(audio, votes);
   player = isVideo(blob) ? videoPlayer : audioPlayer;
   audioPlayer.hidden = player !== audioPlayer;
   $("screen").hidden = player !== videoPlayer;
@@ -1021,7 +1040,7 @@ function wireWorker() {
 }
 
 function workerScriptFor(modelId) {
-  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=4" : "worker.js?v=7";
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=5" : "worker.js?v=7";
 }
 
 function spawnWorker(script = workerScriptFor(modelSel.value)) {
@@ -1054,7 +1073,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "16") throw new Error("Incomplete offline shell");
+  if (version !== "17") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -1158,11 +1177,106 @@ const termsKey = "sokhan-personal-terms";
 let preview = null;
 let dirty = false;
 
+let searchPreview = null;
+function clearSearchPreview() {
+  searchPreview = null;
+  $("apply-replace").disabled = true;
+  $("replace-note").textContent = "";
+}
+for (const id of ["look-for", "replace-by", "whole", "only-current"]) $(id).oninput = clearSearchPreview;
+$("check-replace").onclick = () => {
+  clearSearchPreview();
+  const note = $("replace-note");
+  const query = termKey($("look-for").value.trim());
+  if (!query || dirty) {
+    note.textContent = dirty ? "ابتدا پیش‌نویس را ثبت یا لغو کنید." : "عبارت جست‌وجو را بنویسید.";
+    return;
+  }
+  try {
+    const terms = new Map([[query, $("replace-by").value.trim()]]);
+    const selected = $("only-current").checked ? Number(cueIndex.value) : null;
+    searchPreview = previewTerms(lastResult.cues, terms, $("whole").checked, selected);
+    const {changes} = searchPreview;
+    note.textContent = changes.length ? `${faDigits(changes.length)} بخش تغییر می‌کند.\n` + changes.map(
+      item => `${faDigits(item.index + 1)} · ${item.before} ← ${item.after}`
+    ).join("\n") : "تغییری پیدا نشد.";
+    $("apply-replace").disabled = !changes.length;
+  } catch (error) {
+    note.textContent = error.message;
+  }
+};
+$("apply-replace").onclick = () => {
+  if (!searchPreview?.changes.length || dirty) return;
+  commitCues(searchPreview.updated, searchPreview.changes[0].index);
+  $("replace-note").textContent = "تغییرها ثبت شدند. برای لغو، «برگرداندن» را بزنید.";
+};
+
 function invalidatePreview() {
+  clearSearchPreview();
   preview = null;
   $("terms-apply").disabled = true;
   termsStatus.textContent = "";
 }
+
+let comparison = null;
+function stopComparison(message = "") {
+  comparison?.worker?.terminate();
+  comparison = null;
+  $("compare-packs").disabled = false;
+  $("stop-compare").hidden = true;
+  $("differences").replaceChildren();
+  $("compare-note").textContent = message;
+}
+$("stop-compare").onclick = () => stopComparison("بررسی لغو شد.");
+$("compare-packs").onclick = async () => {
+  if (busy || comparison || !mediaFile || !lastResult?.tiny) return;
+  if (dirty) return stopComparison("ابتدا پیش‌نویس را ثبت یا لغو کنید.");
+  if (rendering) return stopComparison("ابتدا ساخت ویدیو را تمام یا لغو کنید.");
+  const file = mediaFile;
+  if (file.size > FILE_CAP_MB * 1024 * 1024) return stopComparison("یک فایل کوتاه‌تر انتخاب کنید.");
+  stopComparison("در حال خواندن فایل…");
+  const job = {};
+  comparison = job;
+  $("compare-packs").disabled = true;
+  $("stop-compare").hidden = false;
+  try {
+    releaseEngine();
+    if (economy.checked) await checkBudget(file, false);
+    if (comparison !== job) return;
+    const bytes = await file.arrayBuffer();
+    if (comparison !== job) return;
+    const {audio} = await decodeTo16k(bytes);
+    if (comparison !== job) return;
+    job.worker = new Worker(workerScriptFor(TINYASR_MODEL), {type: "module"});
+    job.worker.onerror = () => {
+      if (comparison === job) stopComparison("مدل دوم اجرا نشد. مرورگر را به‌روزرسانی کنید.");
+    };
+    job.worker.onmessage = ({data}) => {
+      if (comparison !== job) return;
+      if (data.type === "error") return stopComparison(data.payload);
+      if (data.type === "status") $("compare-note").textContent = "در حال اجرای مدل دوم…";
+      if (data.type !== "result") return;
+      const changes = disagreements(lastResult.cues, data.payload.segments);
+      const same = reviewKey(lastResult.text) === reviewKey(data.payload.text);
+      stopComparison(`متن اولیه و مدل دوم ${same ? "هم‌خوان‌اند" : "تفاوت دارند"}. ${faDigits(changes.length)} بخش از متن فعلی برای بازشنوی؛ تفاوت زمان‌بندی هم می‌تواند هشدار بسازد.`);
+      for (const {index, alternative} of changes) {
+        const button = document.createElement("button");
+        button.textContent = `${faDigits(index + 1)} · ${lastResult.cues[index].line} ← ${alternative || "بدون واژهٔ هم‌زمان"}`;
+        button.onclick = () => {
+          if (dirty) return;
+          $("editor").open = true;
+          navigateCue(index);
+          cueText.focus();
+          void playFrom(lastResult.cues[index].from / 1000);
+        };
+        $("differences").append(button);
+      }
+    };
+    job.worker.postMessage({kind: "review", offlineOnly, audio}, [audio.buffer]);
+  } catch (error) {
+    if (comparison === job) stopComparison(error.message);
+  }
+};
 
 function updateReview() {
   const list = $("quality-list");
@@ -1207,7 +1321,7 @@ function clearReview() {
   frames = [];
   shownFrame = null;
   $("quality-list").replaceChildren();
-  $("video-style").hidden = $("quality").hidden = true;
+  $("replace-box").hidden = $("video-style").hidden = $("quality").hidden = true;
 }
 
 function paintTrim(from, to) {
@@ -1273,9 +1387,11 @@ for (const edge of ["from", "to"]) {
 }
 
 function chooseCue(index) {
+  clearSearchPreview();
   const cue = lastResult.cues[index];
   cueIndex.value = String(index);
   cueText.value = cue.line;
+  $("speaker").value = String(cue.speaker ?? 0);
   $("cue-from").value = String(cue.from / 1000);
   $("cue-to").value = String(cue.to / 1000);
   $("cue-cut").value = String(Math.floor((cue.from + cue.to) / 2) / 1000);
@@ -1283,6 +1399,8 @@ function chooseCue(index) {
   $("cue-undo").disabled = !lastResult.history.length;
   $("cue-reset").disabled = lastResult.cues === lastResult.original;
   $("cue-play").disabled = $("cue-loop").disabled = !recordingURL;
+  $("set-speaker").disabled = false;
+  $("channels").disabled = !stereo;
   $("cue-prev").disabled = index === 0;
   $("cue-next").disabled = index + 1 === lastResult.cues.length;
   refreshTrim();
@@ -1295,7 +1413,11 @@ function presentResult(index = 0) {
   invalidatePreview();
   $("save-project").disabled = false;
   $("relink-row").hidden = Boolean(recordingURL);
-  $("video-style").hidden = $("quality").hidden = !lastResult.cues.length;
+  stopComparison();
+  $("burn-panel").hidden = !recordingURL || player !== videoPlayer || !lastResult.cues.length;
+  $("second-pass").hidden = !lastResult.tiny || !mediaFile || !lastResult.cues.length;
+  $("replace-box").hidden = $("video-style").hidden = $("quality").hidden = !lastResult.cues.length;
+  saveLocal();
   useStyle(lastResult.style);
   renderTranscript();
   dlTxtBtn.style.display = copyBtn.style.display = "inline-block";
@@ -1331,7 +1453,7 @@ function commitCues(cues, index) {
 function markDraft() {
   dirty = true;
   cueIndex.disabled = true;
-  $("cue-prev").disabled = $("cue-next").disabled = true;
+  $("cue-prev").disabled = $("cue-next").disabled = $("set-speaker").disabled = $("channels").disabled = true;
   $("cue-undo").disabled = $("cue-reset").disabled = true;
   invalidatePreview();
   cueStatus.textContent = "پیش از تغییر بخش، ویرایش را ثبت یا لغو کنید.";
@@ -1344,6 +1466,44 @@ for (const field of [$("cue-from"), $("cue-to")]) {
     refreshTrim();
   };
 }
+
+$("snap").onclick = () => {
+  const index = Number(cueIndex.value);
+  const cues = lastResult.cues;
+  const {from, to} = draftRange();
+  const proposal = pauseEdges(currentPeaks, lastResult.duration, from, to,
+    cues[index - 1]?.to ?? 0, cues[index + 1]?.from ?? lastResult.duration);
+  if (!proposal) {
+    cueStatus.textContent = "مکث مناسبی نزدیک مرزها پیدا نشد. زمان را دستی تنظیم کنید.";
+    return;
+  }
+  $("cue-from").value = String(proposal.from / 1000);
+  $("cue-to").value = String(proposal.to / 1000);
+  clearLoop();
+  markDraft();
+  refreshTrim();
+  cueStatus.textContent = "زمان پیشنهادی در پیش‌نویس است. قبل از ثبت، آن را گوش کنید.";
+};
+$("set-speaker").onclick = () => {
+  if (dirty) return;
+  const index = Number(cueIndex.value);
+  const cues = lastResult.cues.slice();
+  const value = Number($("speaker").value);
+  if (value === (cues[index].speaker ?? 0)) return;
+  cues[index] = {...cues[index]};
+  if (value) cues[index].speaker = value;
+  else delete cues[index].speaker;
+  commitCues(cues, index);
+};
+$("channels").onclick = () => {
+  if (dirty || !stereo) return;
+  const cues = channelLabels(lastResult.cues, stereo);
+  const count = cues.filter((cue, i) => cue !== lastResult.cues[i]).length;
+  if (count && window.confirm(`برچسب پیشنهادی برای ${faDigits(count)} بخش ثبت شود؟`)) {
+    commitCues(cues, Number(cueIndex.value));
+    $("speaker-note").textContent = `${faDigits(count)} بخش برچسب گرفت. نتیجه را گوش کنید یا تغییر را برگردانید.`;
+  } else if (!count) $("speaker-note").textContent = "بخش بدون برچسب با کانال غالب پیدا نشد.";
+};
 
 function navigateCue(index) {
   if (dirty || !lastResult.cues[index]) return;
@@ -1503,6 +1663,7 @@ $("terms-clear").onclick = () => {
 };
 
 function resultText(result) {
+  if (result.cues.some(cue => cue.speaker)) return labelled(result.cues).map(cue => cue.line).join("\n");
   const sameText = result.cues === result.original || (result.cues.length === result.original.length
     && result.cues.every((cue, i) => cue.line === result.original[i].line));
   if (!result.imported && sameText) return restorePunctuationParagraph(polishTranscriptParagraph(result.text));
@@ -1565,7 +1726,7 @@ function finish(payload) {
   const segments = payload.segments || [];
   const cues = polishedCues(segments);
   lastResult = {
-    text: (payload.text || "").trim(), cues, original: cues, history: [],
+    text: (payload.text || "").trim(), cues, original: cues, history: [], tiny: modelSel.value === TINYASR_MODEL,
     duration: Math.round(lastAudioSeconds * 1000), style: { ...defaultStyle },
   };
   endRun();
@@ -1613,7 +1774,7 @@ function finish(payload) {
 function renderTranscript() {
   if (!lastResult) return;
   if (stampChk.checked && lastResult.cues.length) {
-    const lines = lastResult.cues.map(
+    const lines = labelled(lastResult.cues).map(
       ({ from, to, line }) => `[${mmss(from / 1000)}–${mmss(to / 1000)}] ${line}`
     );
     if (lines.length) {
@@ -1778,7 +1939,9 @@ async function decodeTo16k(arrayBuffer) {
   source.disconnect();
   // slice(): detach from the OfflineAudioContext's internal buffer so the
   // Float32Array's own buffer is transferable to the worker.
-  return { audio: rendered.getChannelData(0).slice(), seconds: decoded.duration };
+  const votes = decoded.numberOfChannels === 2
+    ? channelVotes(decoded.getChannelData(0), decoded.getChannelData(1), decoded.sampleRate) : null;
+  return { audio: rendered.getChannelData(0).slice(), seconds: decoded.duration, votes };
 }
 
 function tooLong(seconds) {
@@ -1820,7 +1983,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
   if (ref) currentName = sourceLabel;
   setStage(1);
   try {
-    const { audio, seconds } = await decodeTo16k(arrayBuffer);
+    const { audio, seconds, votes } = await decodeTo16k(arrayBuffer);
     if (id !== runId) return; // cancelled while decoding
     if (seconds < 0.3) {
       endRun();
@@ -1840,7 +2003,7 @@ async function transcribeRaw(arrayBuffer, sourceLabel, ref, blob) {
       return;
     }
     const skipPlayback = economy.checked && currentItem && batch.some(item => item.file);
-    if (!skipPlayback) openRecording(blob, audio);
+    if (!skipPlayback) openRecording(blob, audio, votes);
     setStage(3);
     setBaseStatus("در حال آماده‌سازی مدل روی این دستگاه …");
     // Transfer the buffer: the audio is not needed on this thread anymore.
@@ -2015,6 +2178,7 @@ function settleItem(status, result = null) {
   if (!currentItem) return;
   currentItem.status = status;
   currentItem.result = result;
+  if (result) saveLocal();
   nextBatchFile();
 }
 
@@ -2039,9 +2203,9 @@ function batchFiles() {
     entries.push({name: `${base}.txt`, text: resultText(result)});
     if (result.cues.length) {
       for (const format of ["srt", "vtt"]) {
-        entries.push({name: `${base}.${format}`, text: serializeCaptions(result.cues, format)});
+        entries.push({name: `${base}.${format}`, text: serializeCaptions(labelled(result.cues), format)});
       }
-      entries.push({name: `${base}.ass`, text: serializeAss(result.cues, result.style)});
+      entries.push({name: `${base}.ass`, text: serializeAss(labelled(result.cues), result.style)});
     }
   });
   return entries;
@@ -2153,7 +2317,7 @@ dlTxtBtn.onclick = () => {
 
 function exportCaptions(format) {
   if (!lastResult || !canExport()) return;
-  const text = serializeCaptions(lastResult.cues, format);
+  const text = serializeCaptions(labelled(lastResult.cues), format);
   if (!text) return;
   download(`sokhan-transcript.${format}`, text, format === "vtt" ? "text/vtt" : "text/plain");
 }
@@ -2162,7 +2326,49 @@ dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
 dlAssBtn.onclick = () => {
   if (lastResult?.cues.length && canExport()) {
-    download("sokhan-transcript.ass", serializeAss(lastResult.cues, lastResult.style));
+    download("sokhan-transcript.ass", serializeAss(labelled(lastResult.cues), lastResult.style));
+  }
+};
+
+let rendering = null;
+$("burn-cancel").onclick = () => rendering?.abort();
+$("burn-start").onclick = async () => {
+  if (rendering || busy || player !== videoPlayer || !recordingURL || !canExport()) return;
+  const status = $("burn-status");
+  if (comparison) {
+    status.textContent = "ابتدا بازشنوی مدل دوم را تمام یا لغو کنید.";
+    return;
+  }
+  if (economy.checked || lastAudioSeconds > 180) {
+    status.textContent = "برای ضبط، حالت کم‌حافظه را خاموش و ویدیوی حداکثر ۳ دقیقه‌ای انتخاب کنید.";
+    return;
+  }
+  const task = new AbortController();
+  rendering = task;
+  const url = recordingURL;
+  const timeline = frames;
+  const style = {...lastResult.style};
+  player.pause();
+  clearLoop();
+  $("burn-start").disabled = true;
+  $("burn-cancel").hidden = false;
+  status.textContent = "در حال آماده‌سازی تصویر…";
+  try {
+    const output = await burnVideo(url, style, seconds => timeline[cueAt(timeline, seconds * 1000)],
+      task.signal, (now, duration) => {
+        const message = `ضبط روی دستگاه: ${faDigits(Math.floor(now * 100 / duration))}٪`;
+        if (status.textContent !== message) status.textContent = message;
+      });
+    if (url === recordingURL && !task.signal.aborted) {
+      download("sokhan-captioned.webm", output);
+      status.textContent = "دریافت ویدیو درخواست شد. صدا و زمان زیرنویس را بازبینی کنید.";
+    }
+  } catch (error) {
+    status.textContent = url === recordingURL ? error.message : "";
+  } finally {
+    rendering = null;
+    $("burn-start").disabled = false;
+    $("burn-cancel").hidden = true;
   }
 };
 
@@ -2171,6 +2377,76 @@ function projectRows() {
   if (!lastResult || completed.some(item => item.result === lastResult)) return completed;
   return [{name: currentName, result: lastResult}];
 }
+
+const recoveryKey = "sokhan-recovery-v1";
+const autosave = $("autosave");
+const recoveryNote = $("recovery-note");
+let previousSnapshot = null;
+autosave.checked = false;
+
+function saveLocal() {
+  if (!autosave.checked || !lastResult || (currentItem && !currentItem.result)) return;
+  try {
+    if (localStorage.getItem(recoveryKey) !== previousSnapshot) {
+      previousSnapshot = null;
+      autosave.checked = false;
+      recoveryNote.textContent = "نسخهٔ محلی در صفحه‌ای دیگر تغییر کرده است. ذخیرهٔ خودکار متوقف شد.";
+      return;
+    }
+    const source = writeProject(projectRows(), lastResult);
+    if (source !== previousSnapshot) localStorage.setItem(recoveryKey, source);
+    previousSnapshot = source;
+    recoveryNote.textContent = "آخرین تغییرهای ثبت‌شده در این مرورگر ذخیره شدند.";
+  } catch {
+    autosave.checked = false;
+    recoveryNote.textContent = "ذخیرهٔ محلی ممکن نشد. پروژه را با دکمهٔ ذخیرهٔ پروژه دریافت کنید.";
+  }
+}
+
+autosave.onchange = () => {
+  if (!autosave.checked) {
+    previousSnapshot = null;
+    recoveryNote.textContent = "ذخیره متوقف شد. برای پاک‌کردن نسخهٔ موجود، حذف را بزنید.";
+    return;
+  }
+  try {
+    previousSnapshot = localStorage.getItem(recoveryKey);
+    if (previousSnapshot && !window.confirm("آخرین پروژه جای نسخهٔ محلی قبلی را بگیرد؟")) {
+      autosave.checked = false;
+      previousSnapshot = null;
+      return;
+    }
+    recoveryNote.textContent = "پس از ثبت نتیجه، یک نسخهٔ محلی نگه داشته می‌شود.";
+    saveLocal();
+  } catch {
+    autosave.checked = false;
+    recoveryNote.textContent = "مرورگر اجازهٔ ذخیرهٔ محلی نمی‌دهد.";
+  }
+};
+$("restore-local").onclick = async () => {
+  if (busy || recorder) return;
+  try {
+    const source = localStorage.getItem(recoveryKey);
+    if (!source) {
+      recoveryNote.textContent = "نسخه‌ای در این مرورگر پیدا نشد.";
+      return;
+    }
+    await openDocument(new Blob([source]), false);
+  } catch {
+    recoveryNote.textContent = "نسخهٔ مرورگر خوانده نشد. فایل پروژه را باز کنید.";
+  }
+};
+$("erase-local").onclick = () => {
+  if (!window.confirm("نسخهٔ ذخیره‌شده در این مرورگر پاک شود؟")) return;
+  autosave.checked = false;
+  previousSnapshot = null;
+  try {
+    localStorage.removeItem(recoveryKey);
+    recoveryNote.textContent = "نسخهٔ محلی پاک شد. ذخیرهٔ خودکار خاموش است.";
+  } catch {
+    recoveryNote.textContent = "مرورگر اجازهٔ حذف نداد. داده‌های این سایت را از تنظیمات مرورگر پاک کنید.";
+  }
+};
 
 $("save-project").onclick = () => {
   if (busy || !canExport()) return;
@@ -2197,11 +2473,14 @@ function subtitleProject(file, text) {
   return {results, selected: 0};
 }
 
-$("open-project").onchange = event => openDocument(event, false);
-$("open-subtitles").onchange = event => openDocument(event, true);
-async function openDocument(event, subtitles) {
-  const file = event.target.files[0];
-  event.target.value = "";
+for (const id of ["open-project", "open-subtitles"]) {
+  $(id).onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    return openDocument(file, id === "open-subtitles");
+  };
+}
+async function openDocument(file, subtitles) {
   if (!file || busy || recorder) return;
   if (file.size > PROJECT_LIMIT) {
     projectStatus.textContent = "فایل پروژه نباید بیشتر از ۴ مگابایت باشد.";

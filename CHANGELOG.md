@@ -15,6 +15,10 @@ Changed. No database migration.
 
 ### Added
 
+- Add opt-in local recovery, previewed phrase replacement, draft pause
+  boundaries and editable speaker tags for two-channel interviews.
+- Offer a separate TinyASR review pass and experimental on-device WebM
+  export. Neither runs during normal transcription.
 - Import SRT and WebVTT locally, shift a full track in one undoable edit,
   and trim or repeat a cue on the waveform without running recognition.
 - Export styled ASS subtitles, review reading speed and timing, and preview

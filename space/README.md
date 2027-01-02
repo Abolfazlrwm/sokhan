@@ -50,7 +50,17 @@ positive gap below 80 ms. Those last three limits are adjustable. Counts
 include spaces but not combining marks or format characters. These are
 editing prompts on the current cues, not a score or an automatic rewrite.
 
-No video is rendered or uploaded. Native fullscreen and picture-in-
+**ویدیو با زیرنویس چسبیده** records a separate WebM locally in real time
+(VP8 and Opus). It requires a browser with canvas capture, Web Audio and
+MediaRecorder support. Use an audible clip up to three minutes, leave the
+tab visible and disable low-memory mode. A hidden tab, cancellation, silence
+throughout or output over 80 MiB discards the recording. Export snapshots
+the current committed cues and style. Standard layout fits within 1280 by
+720 or its rotation; portrait crops to 720 by 1280. Mixed Latin or numeric
+lines may omit the active-word accent. Check sync before sharing: real-time
+recording may drop frames. No media is uploaded.
+
+Native fullscreen and picture-in-
 picture players may omit the overlay. If a container will not decode, use
 an audio copy for transcription and attach the playable video afterwards.
 
@@ -66,6 +76,14 @@ one second, not content identity. Playback does not re-run recognition. Choose *
 to decode the attached file locally for trimming. This reads the whole file
 into memory, so the usual 60 MiB limit (20 MiB in low-memory mode) applies.
 Playback and manual timing remain available if decoding fails.
+
+**ذخیرهٔ خودکار** is off on each page load. Opt in to keep one unencrypted
+project in this origin's local storage. The snapshot contains the same data
+as a project download. It survives closing the tab, not clearing browser
+data. Unsaved drafts, media and undo history are excluded. Turning it off
+stops writes; use **حذف نسخهٔ محلی** to erase it. Writes stop on quota or
+storage errors and when another tab has changed the saved copy. Download
+a separate project before switching jobs if both copies matter.
 
 **حالت کم‌حافظه** is opt-in. It checks the 20 MiB and five-minute limits
 before reading selected files into memory, retains four undo steps, limits
@@ -119,6 +137,29 @@ choose the split time, or merge with the next cue. New timings must fit the
 recording and cannot overlap adjacent cues. Undo retains the last 20 edits
 per result in normal mode; reset restores the original. The sample score always describes
 the first, unedited recognition.
+
+Use the pause button to propose start and end times in the draft. It looks
+for at least 120 ms below a peak amplitude of 0.012 within 350 ms of a
+boundary. Background noise can hide a pause. Listen before committing.
+Literal search can replace or delete a phrase across the track or in one
+cue. Preview first, then commit all replacements as one undo step.
+
+Speaker tags can be set manually. For stereo interviews with one person per
+channel, build the waveform and request channel labels. The heuristic needs
+at least ten active 20 ms frames and a channel with over four times the other
+channel's energy in at least 80% of active frames. Ambiguous cues and previous
+labels are left alone. It cannot separate a mono mix or identify a person.
+Speaker labels appear in exports as a prefix; tagged cues use full lines
+rather than word highlights. Removing a tag restores any retained word times.
+
+**بازشنوی پیشنهادی** is optional for a TinyASR result with attached media.
+It releases the first engine and runs a separate worker using the pinned
+`en-fa` pack (30,111,631 compressed bytes in addition to the shared VAD).
+The normal offline preparation does not fetch this pack. Offline review
+requires a previous cached download. The whole-file comparison ignores
+punctuation and spacing. For navigation, second-pass word midpoints are
+assigned to current cue intervals. Timing differences and manual edits can
+trigger flags. The second pass never replaces text or verifies correctness.
 
 The personal glossary accepts one `source = replacement` per line, up to
 100 rules. Preview works on the selected timed transcript only. Longer

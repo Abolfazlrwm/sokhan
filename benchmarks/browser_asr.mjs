@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { resolve, dirname, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { chromium } = createRequire(resolve(root, "web/package.json"))("playwright");
@@ -73,6 +74,41 @@ async function checkSubtitleTimeline(page, file) {
   }
 }
 
+// Test the actual WebM bytes after the accuracy artifact is frozen.
+async function checkBurnedVideo(page, dir) {
+  const source = resolve(dir, "tone.webm");
+  try {
+    execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=480x270:d=2",
+      "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libvpx", "-c:a", "libopus", source]);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    console.warn("::warning::No ffmpeg on runner; burned WebM audio and pixels not verified");
+    return;
+  }
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#open-subtitles").setInputFiles({
+    name: "title.srt", mimeType: "application/x-subrip",
+    buffer: Buffer.from("1\n00:00:00,100 --> 00:00:01,900\nزیرنویس فارسی\n"),
+  });
+  await page.locator("#relink-row").waitFor({state: "visible"});
+  await page.locator("#relink").setInputFiles(source);
+  await page.locator("#burn-panel summary").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", {timeout: 20000}), page.locator("#burn-start").click(),
+  ]);
+  const file = await download.path();
+  const frame = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-ss", "1", "-frames:v", "1",
+    "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"]);
+  if (frame.length !== 480 * 270 || !frame.some(pixel => pixel > 160)) {
+    throw new Error("Expected visible caption pixels on the black frame");
+  }
+  const audio = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-vn", "-ac", "1",
+    "-ar", "16000", "-f", "s16le", "pipe:1"]);
+  let peak = 0;
+  for (let i = 0; i + 1 < audio.length; i += 2) peak = Math.max(peak, Math.abs(audio.readInt16LE(i)));
+  if (audio.length < 48000 || peak < 200) throw new Error("Missing or truncated audio in WebM");
+}
+
 // A short local screen recording tests the video element independently of
 // audio decoding. No user media or benchmark references enter the project.
 async function checkVideoPreview(browser, page) {
@@ -118,6 +154,7 @@ async function checkVideoPreview(browser, page) {
     await overlay.waitFor({state: "hidden"});
     await page.locator("#clear-audio").click();
     if (await page.locator("#video").getAttribute("src")) throw new Error("Video URL still attached");
+    await checkBurnedVideo(page, dir);
   } finally {
     await rm(dir, {recursive: true, force: true});
   }
@@ -184,6 +221,16 @@ try {
   // Repeat the first input in a fresh document, outside the measured run.
   // The worker, WebAssembly and both model files must survive a cold page load.
   if (model === "tinyasr-fa" && process.env.TARGET === "checkout") {
+    if (await page.locator("#second-pass").isVisible()) {
+      await page.locator("#second-pass summary").click();
+      await page.locator("#compare-packs").click();
+      await page.locator("#stop-compare").waitFor({state: "hidden", timeout: 120000});
+      if (!(await page.locator("#compare-note").innerText()).includes("متن اولیه")) {
+        throw new Error(await page.locator("#compare-note").innerText());
+      }
+      const unchanged = await page.locator("#transcript").innerText();
+      if (unchanged !== rows.at(-1).hypothesis) throw new Error("Second pass replaced the transcript");
+    }
     await page.locator("#prepare").click();
     const link = page.locator("#offline-link");
     await link.waitFor({state: "visible", timeout: 90000});

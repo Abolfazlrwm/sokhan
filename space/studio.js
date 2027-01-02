@@ -65,6 +65,97 @@ export function shiftCues(cues, offset, duration) {
   });
 }
 
+export function reviewKey(text) {
+  return termKey(text.normalize("NFKC")).replace(/[۰-۹٠-٩]/gu, d => String(d.charCodeAt(0) & 15))
+    .replace(/[^\p{L}\p{N}]|ـ/gu, "");
+}
+
+export function disagreements(cues, other) {
+  const readings = cues.map(() => []);
+  for (const segment of other) {
+    const words = segment.words?.length ? segment.words : [segment];
+    for (const word of words) {
+      const middle = (word.start + word.end) * 500;
+      const index = cueAt(cues, middle);
+      if (index >= 0) readings[index].push(word.text);
+    }
+  }
+  const changes = [];
+  cues.forEach((cue, index) => {
+    const alternative = readings[index].join(" ");
+    if (reviewKey(cue.line) !== reviewKey(alternative)) changes.push({index, alternative});
+  });
+  return changes;
+}
+
+export function pauseEdges(peaks, duration, from, to, lower, upper) {
+  const step = duration / peaks.length;
+  const first = Math.max(0, Math.floor((from - 600) / step));
+  const last = Math.min(peaks.length, Math.ceil((to + 600) / step));
+  let start = from, end = to, nearestStart = 351, nearestEnd = 351;
+  let quiet = null;
+  for (let i = first; i <= last; i++) {
+    if (i < last && peaks[i] < 0.012) {
+      if (quiet === null) quiet = i;
+      continue;
+    }
+    if (quiet === null) continue;
+    if ((i - quiet) * step >= 120) {
+      const left = Math.round(quiet * step);
+      const right = Math.round(i * step);
+      if (i < last && right >= lower && Math.abs(right - from) < nearestStart) {
+        start = right;
+        nearestStart = Math.abs(right - from);
+      }
+      if (quiet > first && left <= upper && Math.abs(left - to) < nearestEnd) {
+        end = left;
+        nearestEnd = Math.abs(left - to);
+      }
+    }
+    quiet = null;
+  }
+  if (start >= end || start < lower || end > upper || (start === from && end === to)) return null;
+  return {from: start, to: end};
+}
+
+// One speaker per channel is a recording convention, not voice identification.
+export function channelVotes(left, right, rate) {
+  const size = rate / 50;
+  const votes = new Int8Array(Math.ceil(left.length / size));
+  for (let frame = 0; frame < votes.length; frame++) {
+    let a = 0, b = 0;
+    const stop = Math.min(Math.round((frame + 1) * size), left.length);
+    for (let i = Math.round(frame * size); i < stop; i++) {
+      a += left[i] ** 2;
+      b += right[i] ** 2;
+    }
+    if (Math.max(a, b) < size * 0.0001) continue;
+    votes[frame] = a > 4 * b ? 1 : b > 4 * a ? 2 : -1;
+  }
+  return votes;
+}
+
+export function channelLabels(cues, votes) {
+  return cues.map(cue => {
+    if (cue.speaker) return cue;
+    let voiced = 0, left = 0, right = 0;
+    const end = Math.min(votes.length, Math.ceil(cue.to / 20));
+    for (let i = Math.floor(cue.from / 20); i < end; i++) {
+      if (votes[i]) voiced++;
+      if (votes[i] === 1) left++;
+      if (votes[i] === 2) right++;
+    }
+    if (voiced < 10 || Math.max(left, right) < 0.8 * voiced) return cue;
+    return {...cue, speaker: left > right ? 1 : 2};
+  });
+}
+
+export function labelled(cues) {
+  return cues.map(cue => cue.speaker ? {
+    from: cue.from, to: cue.to, line: `گویندهٔ ${cue.speaker === 1 ? "۱" : "۲"}: ${cue.line}`,
+  } : cue);
+}
+
 export function editCues(cues, index, draft, duration, action) {
   const { from, to, text, cut, cursor } = draft;
   const previous = cues[index - 1];
@@ -81,6 +172,7 @@ export function editCues(cues, index, draft, duration, action) {
   const line = clean(text);
   if (!line) throw new Error("متن بخش نباید خالی باشد.");
   const result = cues.slice();
+  const speaker = cues[index].speaker ? {speaker: cues[index].speaker} : {};
   if (action === "split") {
     const left = clean(text.slice(0, cursor));
     const right = clean(text.slice(cursor));
@@ -90,21 +182,22 @@ export function editCues(cues, index, draft, duration, action) {
     if (!Number.isSafeInteger(cut) || cut <= from || cut >= to) {
       throw new Error("زمان تقسیم باید بین شروع و پایان باشد.");
     }
-    result.splice(index, 1, { from, to: cut, line: left }, { from: cut, to, line: right });
+    result.splice(index, 1, { from, to: cut, line: left, ...speaker }, { from: cut, to, line: right, ...speaker });
   } else if (action === "merge") {
     if (!next || from >= next.from) throw new Error("برای ادغام، شروع بخش بعدی را بررسی کنید.");
-    result.splice(index, 2, { from, to: end, line: `${line} ${next.line}` });
+    if (next.speaker !== cues[index].speaker) throw new Error("پیش از ادغام، گویندهٔ هر دو بخش را یکسان کنید.");
+    result.splice(index, 2, { from, to: end, line: `${line} ${next.line}`, ...speaker });
   } else {
     const current = cues[index];
     if (from !== current.from || to !== current.to || line !== current.line) {
-      result[index] = { from, to, line };
+      result[index] = { from, to, line, ...speaker };
     }
   }
   if (result[index].line.length > 4000) throw new Error("متن این بخش بیش از ۴۰۰۰ نویسه است.");
   return result;
 }
 
-function termKey(text) {
+export function termKey(text) {
   return text.replace(/[يى]/gu, "ی").replace(/ك/gu, "ک").toLowerCase();
 }
 
@@ -125,19 +218,26 @@ export function parseTerms(text) {
   return terms;
 }
 
-export function previewTerms(cues, terms) {
+export function previewTerms(cues, terms, whole = true, selected = null) {
   const alternatives = [...terms.keys()].sort((a, b) => b.length - a.length)
     .map(key => key.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/ی/gu, "[یيى]").replace(/ک/gu, "[کك]"));
   const boundary = "[^\\p{L}\\p{M}\\p{N}\\u200c_]";
-  const pattern = new RegExp(`(^|${boundary})(${alternatives.join("|")})(?=$|${boundary})`, "giu");
+  const pattern = whole
+    ? new RegExp(`(^|${boundary})(${alternatives.join("|")})(?=$|${boundary})`, "giu")
+    : new RegExp(`()(${alternatives.join("|")})`, "giu");
   const changes = [];
   const updated = cues.map((cue, index) => {
+    if (selected !== null && index !== selected) return cue;
     // One pass over the original: a replacement cannot trigger another rule.
-    const line = cue.line.replace(pattern, (_, before, match) => before + (terms.get(termKey(match)) ?? match));
+    const line = cue.line.replace(pattern, (_, before, match) => before + (terms.get(termKey(match)) ?? match))
+      .replace(/\s+/gu, " ").trim();
+    if (!line) throw new Error("جایگزینی متن یک بخش را خالی می‌کند. عبارت دیگری انتخاب کنید.");
     if (line === cue.line) return cue;
     if (line.length > 4000) throw new Error("پس از جایگزینی، متن یک بخش بیش از ۴۰۰۰ نویسه می‌شود.");
     changes.push({ index, before: cue.line, after: line });
-    return { from: cue.from, to: cue.to, line };
+    const updatedCue = { from: cue.from, to: cue.to, line };
+    if (cue.speaker) updatedCue.speaker = cue.speaker;
+    return updatedCue;
   });
   return { updated, changes };
 }
@@ -217,6 +317,10 @@ function readCues(cues, duration) {
     // Keep model overlaps intact. Manual boundary edits still check both neighbours.
     start = from;
     const restored = { from, to, line };
+    if (cue.speaker !== undefined) {
+      requireField(cue.speaker === 1 || cue.speaker === 2);
+      restored.speaker = cue.speaker;
+    }
     if (cue.words !== undefined) {
       requireField(Array.isArray(cue.words) && cue.words.length > 0);
       let previous = from;
@@ -254,7 +358,7 @@ export function readProject(source) {
       requireField(options.includes(value));
       appearance[key] = value;
     }
-    return { name, status: "بازیابی شد", result: { text, original, cues, duration, imported, style: appearance, history: [] } };
+    return { name, status: "بازیابی شد", result: { text, original, cues, duration, imported, tiny: item.tiny === true, style: appearance, history: [] } };
   });
   return { results, selected };
 }
@@ -265,7 +369,7 @@ export function writeProject(rows, current) {
   const items = completed.map(({ name, result }) => ({
     name, duration: result.duration, text: result.text, original: result.original,
     edited: result.original === result.cues ? null : result.cues,
-    style: result.style, imported: result.imported || undefined,
+    style: result.style, imported: result.imported || undefined, tiny: result.tiny || undefined,
   }));
   const json = JSON.stringify({ format: "sokhan", version: 1, selected: Math.max(0, selected), items });
   if (new Blob([json]).size > PROJECT_LIMIT) throw new Error("حجم پروژه بیشتر از ۴ مگابایت است. خروجی متن یا زیرنویس را بگیرید.");

@@ -98,8 +98,8 @@
   #screen[data-layout="portrait"] #subtitles { inset-inline: 8%; }
   #caption mark { background: transparent; color: var(--word-accent); }
   #quality-count { color: var(--accent); }
-  #quality-list { max-height: 240px; overflow: auto; display: grid; gap: 6px; padding: 3px; }
-  #quality-list button { font-size: .86rem; text-align: start; }
+  #quality-list, #differences { max-height: 240px; overflow: auto; display: grid; gap: 6px; padding: 3px; }
+  #quality-list button, #differences button { font-size: .86rem; text-align: start; }
   #subtitles { position: absolute; inset-inline: 6%; text-align: center; pointer-events: none; font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
   #subtitles span { background: rgba(0,0,0,.8); padding: .08em .42em; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   #subtitles[data-position=bottom] { bottom: max(14%,54px); }
@@ -173,6 +173,16 @@
       <button class="mini" id="theme" aria-pressed="false">حالت تاریک</button>
     </div>
   </header>
+  <details class="recovery">
+    <summary>ذخیرهٔ خودکار و بازیابی روی همین دستگاه</summary>
+    <p>در این صفحه، فقط آخرین پروژه و تغییرهای ثبت‌شده ذخیره می‌شوند؛ نه صدا، ویدیو یا پیش‌نویس. متن رمزگذاری نمی‌شود. روی دستگاه مشترک فعال نکنید.</p>
+    <div class="row">
+      <label class="chk"><input type="checkbox" autocomplete="off" id="autosave">ذخیرهٔ خودکار تا بستن صفحه</label>
+      <button class="mini" id="restore-local">بازیابی نسخهٔ محلی</button>
+      <button class="mini" id="erase-local">حذف نسخهٔ محلی</button>
+    </div>
+    <p id="recovery-note" role="status"></p>
+  </details>
   <p id="project-status" role="status"></p>
   <main class="workspace">
     <aside class="card live" aria-label="ورودی و پردازش">
@@ -295,7 +305,26 @@
           <label>جای متن<select id="caption-position"><option value="bottom">پایین</option><option value="middle">میانه</option><option value="top">بالا</option></select></label>
         </div>
         <p id="timing-note" role="status"></p>
-        <p>قالب عمودی فقط پیش‌نمایش را از وسط برش می‌دهد. ویدیو تغییر نمی‌کند. برای نگه‌داشتن سبک، ASS بگیرید و قلم انتخابی را در پخش‌کننده نصب کنید.</p>
+        <p>قالب عمودی پیش‌نمایش و نسخهٔ WebM را از وسط برش می‌دهد. فایل اصلی تغییر نمی‌کند. برای نگه‌داشتن سبک، ASS بگیرید و قلم انتخابی را در پخش‌کننده نصب کنید.</p>
+      </details>
+      <details id="burn-panel" hidden>
+        <summary>ویدیو با زیرنویس چسبیده · آزمایشی</summary>
+        <p>خروجی WebM با صدا، تا ۳ دقیقه. ضبط به اندازهٔ پخش ویدیو طول می‌کشد. هنگام ضبط به برگهٔ دیگری نروید. متن و سبک لحظهٔ شروع ثبت می‌شوند؛ قالب عمودی تصویر را از وسط برش می‌دهد.</p>
+        <div class="row">
+          <button class="mini" id="burn-start">ساخت ویدیو روی دستگاه</button>
+          <button class="mini" id="burn-cancel" hidden>لغو ساخت</button>
+        </div>
+        <p id="burn-status" role="status"></p>
+      </details>
+      <details id="second-pass" hidden>
+        <summary>بازشنوی پیشنهادی با مدل دوم</summary>
+        <p>بستهٔ دوزبانهٔ TinyASR فقط به درخواست شما دریافت می‌شود (۳۰٬۱۱۱٬۶۳۱ بایت، جدا از فایل مشترک تشخیص سکوت). صدا روی دستگاه می‌ماند. تفاوت دو مدل نشانهٔ احتمالی خطاست، نه دلیل قطعی؛ خطای مشترک و واژه‌های بیرون بازه ممکن است دیده نشوند.</p>
+        <div class="row">
+          <button class="mini" id="compare-packs">اجرای مدل دوم روی این فایل</button>
+          <button class="mini" id="stop-compare" hidden>لغو بررسی</button>
+        </div>
+        <p id="compare-note" role="status"></p>
+        <div id="differences"></div>
       </details>
       <details id="quality" hidden>
         <summary>کنترل کیفیت زیرنویس · <span id="quality-count"></span></summary>
@@ -320,6 +349,7 @@
           </div>
           <div id="trim" hidden>
             <div class="trow"><strong>برش روی موج</strong><output id="trim-time" dir="ltr"></output></div>
+            <button class="mini" id="snap">پیشنهاد مرز از روی مکث</button>
             <div id="cut-track" dir="ltr">
               <canvas id="cut-peaks" width="1200" height="144" aria-hidden="true"></canvas>
               <span id="cut-region"></span>
@@ -332,6 +362,16 @@
             <label>شروع (ثانیه)<input id="cue-from" inputmode="decimal" dir="ltr" maxlength="16"></label>
             <label>پایان (ثانیه)<input id="cue-to" inputmode="decimal" dir="ltr" maxlength="16"></label>
           </div>
+          <details>
+            <summary>گویندهٔ این بخش و تفکیک استریو</summary>
+            <div class="row">
+              <label>گوینده<select id="speaker"><option value="0">بدون برچسب</option><option value="1">گویندهٔ ۱</option><option value="2">گویندهٔ ۲</option></select></label>
+              <button class="mini" id="set-speaker">ثبت گوینده</button>
+            </div>
+            <p>فقط اگر هر نفر در یک کانال ضبط شده است: چپ برای گویندهٔ ۱ و راست برای گویندهٔ ۲. بخش‌های مبهم و برچسب‌های قبلی دست‌نخورده می‌مانند. این روش هویت افراد را تشخیص نمی‌دهد.</p>
+            <button class="mini" id="channels" disabled>پیشنهاد برچسب از استریو</button>
+            <p id="speaker-note" role="status"></p>
+          </details>
           <label for="cue-line">متن بخش</label>
           <textarea id="cue-line" dir="auto" rows="2" maxlength="4000" spellcheck="false"></textarea>
           <div class="row">
@@ -360,6 +400,23 @@
           </details>
           <p id="cue-status" role="status"></p>
         </div>
+      </details>
+      <details id="replace-box" hidden>
+        <summary>جست‌وجو و جایگزینی</summary>
+        <div class="row">
+          <label>عبارت<input id="look-for" maxlength="120" dir="auto" autocomplete="off"></label>
+          <label>جایگزین<input id="replace-by" maxlength="120" dir="auto" autocomplete="off"></label>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="whole" checked>فقط واژهٔ کامل</label>
+          <label class="chk"><input type="checkbox" id="only-current">فقط بخش انتخاب‌شده</label>
+        </div>
+        <p>ی و ک عربی و فارسی یکسان‌اند. برای حذف، جایگزین را خالی بگذارید.</p>
+        <div class="row">
+          <button class="mini" id="check-replace">پیش‌نمایش تغییرها</button>
+          <button class="mini" id="apply-replace" disabled>اعمال و ثبت</button>
+        </div>
+        <div id="replace-note" class="notice" role="status"></div>
       </details>
       <details id="dictionary">
         <summary>واژه‌نامهٔ شخصی</summary>
@@ -427,6 +484,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=16"></script>
+<script type="module" src="demo.js?v=17"></script>
 </body>
 </html>

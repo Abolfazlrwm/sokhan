@@ -745,6 +745,101 @@ assert.equal(worker, null, "the last low-memory job releases the engine");
   assert.equal(currentPeaks, null);
   assert.equal($("trim").hidden, true);
 }
+{
+  const silent = new Float32Array(50);
+  silent.fill(0.2, 10, 40);
+  assert.deepEqual(pauseEdges(silent, 1000, 170, 850, 0, 1000), {from: 200, to: 800});
+  assert.equal(pauseEdges(silent, 1000, 170, 850, 0, 700), null);
+  assert.equal(pauseEdges(new Float32Array(100), 1000, 100, 900, 0, 1000), null);
+  assert.equal(pauseEdges(new Float32Array(100).fill(0.1), 1000, 100, 900, 0, 1000), null);
+  const a = new Float32Array(32000);
+  const b = new Float32Array(32000);
+  a.fill(0.2, 0, 16000);
+  b.fill(0.2, 16000);
+  const votes = channelVotes(a, b, 16000);
+  const cues = [{from: 0, to: 1000, line: "الف"}, {from: 1000, to: 2000, line: "ب"}];
+  const speakers = channelLabels(cues, votes);
+  assert.deepEqual(speakers.map(cue => cue.speaker), [1, 2]);
+  assert.equal(cues[0].speaker, undefined);
+  assert.equal(channelLabels([{from: 0, to: 2000}], votes)[0].speaker, undefined);
+  assert.deepEqual(channelLabels(cues, channelVotes(a, a, 16000)), cues);
+  assert.equal(channelLabels([{...cues[0], speaker: 2}], votes)[0].speaker, 2);
+  assert.equal(labelled(speakers)[0].line, "گویندهٔ ۱: الف");
+  assert.throws(() => editCues(speakers, 0, {from: 0, to: 1000, text: "الف"}, 2100, "merge"));
+  assert.equal(previewTerms(speakers, parseTerms("الف=اول")).updated[0].speaker, 1);
+  const terms = new Map([["کی", "X$1"]]);
+  const phrases = [{line: "كي کیک", from: 0, to: 10}, {line: "کی", from: 20, to: 30}];
+  assert.equal(previewTerms(phrases, terms).updated[0].line, "X$1 کیک");
+  assert.deepEqual(previewTerms(phrases, terms, false, 0).updated.map(cue => cue.line), ["X$1 X$1ک", "کی"]);
+  assert.throws(() => previewTerms(phrases, new Map([["کی", ""]])));
+  assert.equal(reviewKey("كی، ۲۳؟"), reviewKey("کي 23"));
+  assert.deepEqual(disagreements(cues, [{words: [
+    {text: "الف!", start: 0.1, end: 0.3}, {text: "پ", start: 1.1, end: 1.5},
+  ]}]), [{index: 1, alternative: "پ"}]);
+  assert.equal(disagreements(cues, []).length, 2);
+  const beforeReview = lastResult.cues;
+  const originalTiny = lastResult.tiny;
+  lastResult.tiny = true;
+  economy.checked = false;
+  openRecording(new Blob([voice]), voice);
+  await $("compare-packs").onclick();
+  const reviewWorker = comparison.worker;
+  reviewWorker.onmessage({data: {type: "result", payload: {text: "دیگر", segments: []}}});
+  assert.equal(comparison, null);
+  assert.equal($("differences").children.length, beforeReview.length);
+  assert.equal(lastResult.cues, beforeReview);
+  await $("compare-packs").onclick();
+  const stale = comparison.worker;
+  $("stop-compare").onclick();
+  stale.onmessage({data: {type: "result", payload: {text: "نامرتبط", segments: []}}});
+  assert.equal($("differences").children.length, 0);
+  closeRecording();
+  lastResult.tiny = originalTiny;
+  assert.deepEqual(canvasSize(1920, 1080, false), [1280, 720]);
+  assert.deepEqual(canvasSize(480, 270, true), [720, 1280]);
+  assert.deepEqual(wrapLines({measureText: t => ({width: t.length})}, "یک دو سه", 5), ["یک دو", "سه"]);
+  const cache = new Map();
+  localStorage.getItem = key => cache.get(key) ?? null;
+  localStorage.setItem = (key, value) => cache.set(key, value);
+  localStorage.removeItem = key => cache.delete(key);
+  saveLocal();
+  assert.equal(cache.size, 0);
+  autosave.checked = true;
+  autosave.onchange();
+  assert.equal(cache.size, 1);
+  $("speaker").value = "1";
+  $("set-speaker").onclick();
+  const snapshot = cache.get(recoveryKey);
+  assert.equal(readProject(snapshot).results[0].result.cues[Number(cueIndex.value)].speaker, 1);
+  assert.ok(!snapshot.includes("blob:") && !snapshot.includes("history"));
+  $("look-for").value = "دنیا";
+  $("replace-by").value = "ایران";
+  $("whole").checked = true;
+  $("check-replace").onclick();
+  assert.equal(cache.get(recoveryKey), snapshot);
+  assert.equal($("apply-replace").disabled, false);
+  $("apply-replace").onclick();
+  assert.equal(lastResult.cues[0].line, "سلام ایران");
+  assert.notEqual(cache.get(recoveryKey), snapshot);
+  autosave.checked = false;
+  autosave.onchange();
+  $("cue-undo").onclick();
+  assert.equal(lastResult.cues[0].line, "سلام دنیا");
+  await $("restore-local").onclick();
+  assert.equal(lastResult.cues[0].line, "سلام ایران");
+  autosave.checked = true;
+  autosave.onchange();
+  cache.set(recoveryKey, "other tab");
+  saveLocal();
+  assert.equal(autosave.checked, false);
+  assert.equal(cache.get(recoveryKey), "other tab");
+  $("erase-local").onclick();
+  assert.equal(cache.size, 0);
+  localStorage.setItem = () => { throw new Error("out of space"); };
+  autosave.checked = true;
+  autosave.onchange();
+  assert.equal(autosave.checked, false);
+}
 console.log("all demo UI checks passed");
 `;
 
@@ -784,6 +879,7 @@ function makeEl(value) {
 
 const harness = `
 import { srtTime } from "./captions.mjs";
+import { canvasSize, wrapLines } from "./burn.mjs";
 const SAVED_BENCHMARK = ${fs.readFileSync(
   path.join(__dirname, "..", "benchmarks", "results", "browser-37-2027-01-01.json"), "utf8"
 )};
@@ -806,7 +902,8 @@ globalThis.__run()
 
 const sourceUnderTest = source
   .replace("./captions.js?v=2", "./captions.mjs")
-  .replace("./studio.js?v=4", "./studio.mjs")
+  .replace("./burn.js?v=1", "./burn.mjs")
+  .replace("./studio.js?v=5", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -816,6 +913,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sokhan-demo-ui-"));
 const tmp = path.join(tmpDir, "check.mjs");
 try {
   fs.copyFileSync(path.join(__dirname, "captions.js"), path.join(tmpDir, "captions.mjs"));
+  fs.copyFileSync(path.join(__dirname, "burn.js"), path.join(tmpDir, "burn.mjs"));
   fs.copyFileSync(path.join(__dirname, "studio.js"), path.join(tmpDir, "studio.mjs"));
   fs.writeFileSync(tmp, code, { mode: 0o600 });
   execSync(`node "${tmp}"`, { stdio: "inherit" });
@@ -908,7 +1006,7 @@ const pins = vm.runInContext("({ revision: TINYASR_REVISION, files: TINYASR_FILE
 if (pins.revision !== /^PINNED_REVISION = "([0-9a-f]{40})"/m.exec(serverEngine)[1]) {
   failTiny("the Hub commit differs from the server's PINNED_REVISION");
 }
-for (const file of Object.values(pins.files)) {
+for (const file of [...Object.values(pins.files), vm.runInContext("REVIEW_PACK", tinyScope)]) {
   const pinned = new RegExp(`"${file.name}": "([0-9a-f]{64})"`).exec(serverEngine);
   if (!pinned || pinned[1] !== file.sha256) failTiny(`${file.name}: SHA-256 differs from the server's`);
 }
@@ -1026,7 +1124,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("studio.js?v=4", "app.webmanifest");
+  scripts.push("burn.js?v=1", "studio.js?v=5", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -1043,7 +1141,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "16");
+  assert.equal(version, "17");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };

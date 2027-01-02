@@ -23,6 +23,11 @@ const TINYASR_FILES = {
     bytes: 1936861,
   },
 };
+const REVIEW_PACK = {
+  name: "models/en-fa.tzf.gz",
+  sha256: "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411",
+  bytes: 30111631,
+};
 const HUB = `https://huggingface.co/TelegramMessenger/TinyASR/resolve/${TINYASR_REVISION}/`;
 const CACHE_NAME = `sokhan-tinyasr-${TINYASR_REVISION.slice(0, 7)}`;
 // The server's beam (sokhan.core.tinyasr.BEAM), so the page decodes as the product does.
@@ -147,16 +152,16 @@ async function verifyStoredModel() {
   }
 }
 
-async function load(offlineOnly) {
+async function load(offlineOnly, pack = TINYASR_FILES.model) {
   if (models) return;
   if (typeof DecompressionStream === "undefined") {
     throw new Error("این مرورگر فایل فشردهٔ مدل را باز نمی‌کند؛ نسخهٔ تازه‌تری از مرورگر را امتحان کنید.");
   }
-  post("status", "در حال بارگذاری بستهٔ فارسی TinyASR …");
+  post("status", pack === REVIEW_PACK ? "در حال بارگذاری مدل دوم…" : "در حال بارگذاری بستهٔ فارسی TinyASR …");
   tiny = tiny || (await instantiate());
   const report = (file) => (loaded, total) => post("progress", { file, loaded, total });
   const [model, vad] = await Promise.all([
-    download(TINYASR_FILES.model, report("fa.tzf.gz"), offlineOnly),
+    download(pack, report(pack.name.slice(7)), offlineOnly),
     download(TINYASR_FILES.vad, report("silero_vad.onnx.gz"), offlineOnly),
   ]);
   const modelPointer = copyIn(model);
@@ -239,11 +244,12 @@ self.onmessage = async (event) => {
   if (event.origin && event.origin !== self.location.origin) return;
   const { kind, audio } = event.data;
   try {
-    await load(event.data.offlineOnly);
+    if (kind === "review" && models) throw new Error("بازبینی باید در پردازشگر مجزا اجرا شود.");
+    await load(event.data.offlineOnly, kind === "review" ? REVIEW_PACK : TINYASR_FILES.model);
     if (kind === "prepare") {
       await verifyStoredModel();
       post("stored", true);
-    } else if (kind === "transcribe") transcribe(audio);
+    } else if (kind === "transcribe" || kind === "review") transcribe(audio);
   } catch (error) {
     console.error(error);
     post("error", String(error && error.message ? error.message : error));
