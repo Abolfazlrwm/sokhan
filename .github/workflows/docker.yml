@@ -11,7 +11,6 @@ name: Docker
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths-ignore:
       - "**.md"
       - "docs/**"
@@ -19,6 +18,7 @@ on:
       - "training/**"
       - "space/**"
   workflow_dispatch:
+  workflow_call:
 
 # Least privilege: read-only by default, write scopes only on the job.
 permissions:
@@ -30,6 +30,8 @@ env:
 
 jobs:
   publish:
+    # Version tags enter only through the gated release workflow.
+    if: github.event_name != 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:

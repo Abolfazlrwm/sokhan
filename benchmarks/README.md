@@ -192,6 +192,20 @@ more per minute of audio than one long file. TinyASR decoded on the 4 vCPUs
     TINYASR_LIBRARY=/tmp/tinyasr/target/release/libtinyasr.so python benchmarks/speed.py run \
         --model tinyasr:fa@0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239 --out /tmp/speed-tinyasr.json
 
+## Release gate
+
+A version tag runs the held-out workflow before publishing GitHub Release
+assets or tagged container images. The main-branch image and weekly smoke
+check are separate. Every baseline engine must run on the tagged commit,
+using the same fixture, normalization, language and model revision. A changed
+revision needs a reviewed baseline. Each raw transcript is re-scored.
+
+Block a WER increase over one percentage point or a WER or CER increase
+whose paired 95% bootstrap interval lies entirely above zero. Sampling uses
+whole clips with the existing seed and iteration count. Small uncertain
+changes can pass; this is not proof of identical quality. Recheck an artifact
+with `python benchmarks/regression.py heldout-session.json --commit COMMIT`.
+
 ## History and mono speaker attribution
 
 `python benchmarks/history.py` builds the Pages history from dated CI sessions.

@@ -18,7 +18,17 @@ permissions:
   contents: read
 
 jobs:
+  accuracy:
+    uses: ./.github/workflows/benchmark-heldout.yml
+  images:
+    needs: accuracy
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    uses: ./.github/workflows/docker.yml
   release:
+    needs: accuracy
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

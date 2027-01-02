@@ -1,7 +1,10 @@
 """The WER regression gate: pure logic, no model downloads."""
 
+import copy
 import os
 import sys
+
+import pytest
 
 BENCHMARKS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "benchmarks"))
 if BENCHMARKS_DIR not in sys.path:
@@ -56,3 +59,41 @@ def test_load_baseline_reads_the_committed_file():
         "Abol0pati/whisper-large-v3-turbo-persian-ct2@88ba02d39520c5aa3c4bf1c1b179dd1b5ab91afe"
     )
     assert abs(baseline[default_engine] - 0.0989) < 1e-9
+
+
+def test_release_gate_checks_all_clips_and_refuses_stale_or_missing_engines():
+    import scoring
+
+    refs = {str(i): "سلام دنیا" for i in range(500)}
+    clips = [
+        {"audio": key, "raw_hypothesis": text, **scoring.score_clip(text, text)}
+        for key, text in refs.items()
+    ]
+    provenance = {"fixture_sha256": "fixture", "git_commit": "head"}
+    baseline = {
+        "normalization": scoring.NORMALIZATION,
+        "provenance": provenance,
+        "runs": [
+            {
+                "model": "test",
+                "language": "fa",
+                "model_revision": "abc",
+                "per_clip": clips,
+                "clips": 500,
+                "provenance": provenance,
+            }
+        ],
+    }
+    candidate = copy.deepcopy(baseline)
+    assert regression.check_release(baseline, candidate, refs, "head") == []
+    with pytest.raises(ValueError, match="commit"):
+        regression.check_release(baseline, candidate, refs, "other")
+    with pytest.raises(ValueError, match="engines"):
+        regression.check_release(baseline, {**candidate, "runs": []}, refs, "head")
+    for row in candidate["runs"][0]["per_clip"][:20]:
+        row.update(raw_hypothesis="سلام", **scoring.score_clip("سلام دنیا", "سلام"))
+    problems = regression.check_release(baseline, candidate, refs, "head")
+    assert len(problems) == 2 and "WER" in problems[0] and "CER" in problems[1]
+    candidate["runs"][0]["per_clip"].pop()
+    with pytest.raises(ValueError, match="manifest"):
+        regression.check_release(baseline, candidate, refs, "head")
