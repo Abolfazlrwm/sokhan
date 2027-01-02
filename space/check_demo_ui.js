@@ -959,6 +959,7 @@ globalThis.__run()
 
 const sourceUnderTest = source
   .replace("./captions.js?v=3", "./captions.mjs")
+  .replace("./portable.js?v=1", "./portable.mjs")
   .replace("./burn.js?v=2", "./burn.mjs")
   .replace("./studio.js?v=6", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
@@ -970,6 +971,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sokhan-demo-ui-"));
 const tmp = path.join(tmpDir, "check.mjs");
 try {
   fs.copyFileSync(path.join(__dirname, "captions.js"), path.join(tmpDir, "captions.mjs"));
+  fs.copyFileSync(path.join(__dirname, "portable.js"), path.join(tmpDir, "portable.mjs"));
   fs.copyFileSync(path.join(__dirname, "burn.js"), path.join(tmpDir, "burn.mjs"));
   fs.copyFileSync(path.join(__dirname, "studio.js"), path.join(tmpDir, "studio.mjs"));
   fs.writeFileSync(tmp, code, { mode: 0o600 });
@@ -1181,7 +1183,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("burn.js?v=2", "studio.js?v=6", "app.webmanifest");
+  scripts.push("portable.js?v=1", "burn.js?v=2", "studio.js?v=6", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -1193,12 +1195,39 @@ async function checkOffline() {
   assert.equal(intercept(base + "clip.wav", "cors"), undefined);
   assert.equal(intercept(base + "index.html", "navigate", "POST"), undefined);
   assert.equal(intercept("https://external.example/index.html", "navigate"), undefined);
+  const moduleText = fs.readFileSync(path.join(__dirname, "portable.js")).toString("base64");
+  const {assembleDesktop, offlineWorker} = await import(`data:text/javascript;base64,${moduleText}`);
+  const fake = Buffer.alloc(24579, 123);
+  const digest = require("node:crypto").createHash("sha256").update(fake).digest("hex");
+  const info = {hub: base, files: [{name: "fixture.gz", sha256: digest}]};
+  const cached = {match: name => cache.match(base + name)};
+  const packed = {match: async url => url === base + "fixture.gz" ? new Response(fake) : undefined};
+  const bundle = await assembleDesktop(cached, packed, info);
+  const page = await bundle.text();
+  assert.ok(page.includes("connect-src 'none'"));
+  assert.ok(!page.includes('rel="manifest"') && !page.includes('src="demo.js'));
+  const encoded = page.match(/<script type="module" src="data:text\/javascript;base64,([^"]+)"/u)[1];
+  const main = Buffer.from(encoded, "base64").toString();
+  assert.ok(!main.includes('from "./'));
+  assert.equal(main.match(/from "data:text\/javascript;base64,/gu).length, 4);
+  const payload = page.match(/id="desktop-files" type="application\/json">([^<]+)</u)[1];
+  assert.deepEqual(Buffer.from(JSON.parse(payload)["fixture.gz"], "base64"), fake);
+  const embeddedURL = offlineWorker({textContent: payload});
+  const code = await (await fetch(embeddedURL)).text();
+  URL.revokeObjectURL(embeddedURL);
+  const isolated = vm.createContext({self: {}, atob});
+  vm.runInContext(code, isolated);
+  const embedded = vm.runInContext('unpackLocal(self.localPack["fixture.gz"])', isolated);
+  assert.deepEqual(Buffer.from(embedded), fake);
+  await assert.rejects(assembleDesktop(cached, {match: async () => new Response("changed")}, info));
+  await assert.rejects(assembleDesktop({match: async () => undefined}, packed, info));
+  console.log("check_demo_ui: portable shell, module imports and embedded worker OK");
   store.delete(base + scripts[0]);
   let version;
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "18");
+  assert.equal(version, "19");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };

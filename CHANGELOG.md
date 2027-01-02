@@ -15,6 +15,8 @@ Changed. No database migration.
 
 ### Added
 
+- Build an experimental standalone HTML copy from the verified offline
+  cache without embedding projects, recordings or alternate language packs.
 - Move ranges on a zoomable timeline, correct linear drift with two anchors,
   and export bilingual cues with named speakers and editable style presets.
 - Add opt-in local recovery, previewed phrase replacement, draft pause

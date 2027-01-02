@@ -1,3 +1,4 @@
+import { assembleDesktop, offlineWorker } from "./portable.js?v=1";
 import { burnVideo } from "./burn.js?v=2";
 import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=3";
 import {
@@ -68,7 +69,8 @@ const ABS_MAX_SECONDS = 1800; // hard ceiling even on WebGPU (30 min)
 const DECODE_TIMEOUT_MS = 45000; // watchdog: decodeAudioData must resolve
 
 const $ = (id) => document.getElementById(id);
-const offlineOnly = globalThis.location?.search === "?offline=1" || navigator.onLine === false;
+const desktopFiles = globalThis.document?.getElementById("desktop-files");
+const offlineOnly = Boolean(desktopFiles) || globalThis.location?.search === "?offline=1" || navigator.onLine === false;
 const prepare = $("prepare");
 const offlineState = $("offline-state");
 const modelSel = $("model");
@@ -419,6 +421,10 @@ let modelChoiceRevision = 0;
 async function applyDefaultModel() {
   if (offlineOnly) {
     $("status").textContent = "برای شروع، یک فایل محلی انتخاب کنید یا صدا ضبط کنید.";
+    if (desktopFiles) {
+      $("standalone").hidden = $("prepare").hidden = $("install-help").hidden = true;
+      $("model-hint").textContent = "نسخهٔ قابل‌حمل · مدل فارسی داخل همین فایل است.";
+    }
     modelSel.value = TINYASR_MODEL;
     modelSel.disabled = sampleBtn.disabled = prepare.disabled = true;
     offlineState.textContent = "حالت آفلاین · یک فایل محلی انتخاب کنید یا صدا ضبط کنید. نمونه‌های اینترنتی و مدل‌های دیگر غیرفعال‌اند.";
@@ -1045,8 +1051,13 @@ function wireWorker() {
   };
 }
 
+let localWorkerURL = null;
 function workerScriptFor(modelId) {
-  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=5" : "worker.js?v=7";
+  if (desktopFiles) {
+    localWorkerURL ??= offlineWorker(desktopFiles);
+    return localWorkerURL;
+  }
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=6" : "worker.js?v=7";
 }
 
 function spawnWorker(script = workerScriptFor(modelSel.value)) {
@@ -1079,7 +1090,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "18") throw new Error("Incomplete offline shell");
+  if (version !== "19") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -1091,7 +1102,7 @@ prepare.onclick = async () => {
   busy = true;
   lock();
   const id = ++runId;
-  $("offline-link").hidden = true;
+  $("portable").hidden = $("offline-link").hidden = true;
   cancelBtn.style.display = "inline-block";
   offlineState.textContent = "در حال ذخیرهٔ برنامه و بررسی فایل‌های موتور…";
   let preparing;
@@ -1113,7 +1124,7 @@ prepare.onclick = async () => {
     const storing = new Promise((resolve, reject) => {
       preparing.onmessage = ({ data }) => {
         if (signal.aborted || id !== runId) return;
-        if (data.type === "stored") resolve();
+        if (data.type === "stored") resolve(data.payload);
         if (data.type === "error") reject(new Error(data.payload));
         if (data.type === "progress") {
           const { loaded, total, file } = data.payload;
@@ -1123,9 +1134,28 @@ prepare.onclick = async () => {
       preparing.onerror = () => reject(new Error("Worker failed"));
       preparing.postMessage({ kind: "prepare" });
     });
-    await Promise.race([storing, interrupted]);
+    const info = await Promise.race([storing, interrupted]);
     if (id !== runId) return;
     $("offline-link").hidden = false;
+    $("portable").hidden = !info?.files;
+    $("portable").onclick = async () => {
+      if (busy || recorder || desktopFiles) return;
+      if (!window.confirm("یک فایل محلی بزرگ‌تر از ۵۰ مگابایت از حافظهٔ همین مرورگر ساخته شود؟ متن و رسانهٔ شما در فایل قرار نمی‌گیرد.")) return;
+      $("portable").disabled = true;
+      offlineState.textContent = "در حال ساخت نسخهٔ قابل‌حمل از فایل‌های ذخیره‌شده…";
+      try {
+        const scope = new URL("./", location.href).href;
+        const shell = await caches.open(`sokhan-shell:${scope}:19`);
+        const packed = await caches.open(info.cache);
+        const output = await assembleDesktop(shell, packed, info);
+        download("sokhan-offline.html", output);
+        offlineState.textContent = "فایل را در Chrome یا Edge باز و بدون اینترنت آزمایش کنید. این نسخه فقط مدل فارسی را دارد.";
+      } catch (error) {
+        offlineState.textContent = error.message;
+      } finally {
+        $("portable").disabled = false;
+      }
+    };
     offlineState.textContent = "نسخهٔ آفلاین آماده است. پیوند آن را نشانک‌گذاری کنید. پاک‌کردن داده‌های مرورگر این نسخه را حذف می‌کند.";
   } catch {
     if (id !== runId) return;
@@ -1559,7 +1589,7 @@ function presentResult(index = 0) {
   $("relink-row").hidden = Boolean(recordingURL);
   stopComparison();
   $("burn-panel").hidden = !recordingURL || player !== videoPlayer || !lastResult.cues.length;
-  $("second-pass").hidden = !lastResult.tiny || !mediaFile || !lastResult.cues.length;
+  $("second-pass").hidden = Boolean(desktopFiles) || !lastResult.tiny || !mediaFile || !lastResult.cues.length;
   $("replace-box").hidden = $("video-style").hidden = $("quality").hidden = !lastResult.cues.length;
   saveLocal();
   $("speaker-one").value = lastResult.names?.[0] ?? "";

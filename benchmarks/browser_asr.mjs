@@ -7,7 +7,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { resolve, dirname, relative, isAbsolute, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
@@ -44,6 +44,36 @@ function edits(reference, hypothesis) {
   }
   return row[hypothesis.length];
 }
+// A fresh profile cannot borrow the original page's model cache or service worker.
+async function checkPortable(browser, page, row) {
+  const dir = await mkdtemp(resolve(tmpdir(), "sokhan-portable-"));
+  const isolated = await browser.newContext({offline: true, serviceWorkers: "block"});
+  try {
+    page.once("dialog", dialog => dialog.accept());
+    const [download] = await Promise.all([
+      page.waitForEvent("download", {timeout: 90000}), page.locator("#portable").click(),
+    ]);
+    const path = resolve(dir, "sokhan-offline.html");
+    await download.saveAs(path);
+    const app = await isolated.newPage();
+    const external = [];
+    isolated.on("request", request => {
+      if (/^https?:/u.test(request.url())) external.push(request.url());
+    });
+    await app.goto(pathToFileURL(path).href, {waitUntil: "domcontentloaded"});
+    await app.waitForFunction(() => document.querySelector("#model").disabled);
+    await app.locator("#file").setInputFiles(resolve(data, row.audio));
+    await app.locator("#dl-txt").waitFor({state: "visible", timeout: 120000});
+    if ((await app.locator("#transcript").innerText()) !== row.hypothesis) {
+      throw new Error("Portable transcript differed from the online run");
+    }
+    if (external.length) throw new Error("Portable page attempted a network request");
+  } finally {
+    await isolated.close();
+    await rm(dir, {recursive: true, force: true});
+  }
+}
+
 // Keep synthetic cue text and edits outside the measured recognition run.
 async function checkSubtitleTimeline(page, file) {
   await page.reload({waitUntil: "domcontentloaded"});
@@ -239,6 +269,7 @@ try {
     await page.locator("#prepare").click();
     const link = page.locator("#offline-link");
     await link.waitFor({state: "visible", timeout: 90000});
+    await checkPortable(browser, page, rows[0]);
     const offlineURL = new URL(await link.getAttribute("href"), page.url());
     await page.context().setOffline(true);
     const response = await page.goto(offlineURL.href, {waitUntil: "domcontentloaded"});

@@ -184,6 +184,23 @@ phrases take precedence, replacements never cascade, and nothing is applied
 without confirmation. Only **ذخیره روی دستگاه** persists the rules in this
 browser. **پاک کردن واژه‌نامه** removes them without rewriting transcripts.
 
+## Portable desktop copy
+
+After offline preparation on the standalone page, choose **ساخت نسخهٔ قابل‌حمل دسکتاپ**.
+Confirm only if you want a local HTML file larger than 50 MB. This experimental
+copy runs in a desktop browser, not a native installer. It packages the cached
+page, scripts, icon, WASM and pinned Persian and VAD files. It reads neither
+the live transcript nor the recovery store. No bilingual or Whisper weights
+are bundled. Model hashes are checked at assembly and again at load time.
+
+Open the file in a recent desktop Chrome or Edge. It uses local media and
+has no network fallback. Local file permissions, microphone access and
+browser storage vary; keep separate project downloads. The bundle is a
+snapshot: rebuild it to receive updates. It is not a public redistribution
+artifact. The checkout browser test opens it in a fresh offline context,
+blocks service workers and compares the first fixture transcript to the
+online result. Only the test result is retained, not the generated bundle.
+
 ## Local review and offline use
 
 Open the [standalone page](https://abol0pati-sokhan-fa-demo.static.hf.space/index.html)

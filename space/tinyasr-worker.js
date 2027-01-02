@@ -102,12 +102,14 @@ async function fetchPacked(file, onProgress) {
 /** A file of the pinned Hub commit, checked against its SHA-256 and unzipped. */
 async function download(file, onProgress, offlineOnly) {
   const url = HUB + file.name;
-  const cache = await openCache();
+  const cache = self.localPack ? null : await openCache();
+  const embedded = self.localPack?.[file.name];
   const cached = cache ? await cache.match(url) : undefined;
-  if (offlineOnly && !cached) {
+  if ((offlineOnly || self.localPack) && !cached && !embedded) {
     throw new Error("مدل از حافظهٔ مرورگر پاک شده است. با اینترنت دوباره آماده‌سازی کنید.");
   }
-  const packed = cached ? await cached.arrayBuffer() : await fetchPacked(file, onProgress);
+  const packed = embedded ? unpackLocal(embedded).buffer
+    : cached ? await cached.arrayBuffer() : await fetchPacked(file, onProgress);
   if (hex(await crypto.subtle.digest("SHA-256", packed)) !== file.sha256) {
     if (cache) await cache.delete(url);
     throw new Error(
@@ -126,12 +128,25 @@ async function download(file, onProgress, offlineOnly) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+function unpackLocal(encoded) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
+  const raw = atob(encoded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
 async function instantiate() {
   // The relaxed-SIMD build where the browser has it (the same results, faster), else SIMD128.
   for (const name of ["tinyasr-relaxed.wasm", "tinyasr.wasm"]) {
-    const response = await fetch(new URL(`tinyasr/${name}`, self.location.href));
-    if (!response.ok) throw new Error(`فایل ${name} روی این صفحه نیست (HTTP ${response.status}).`);
-    const binary = await response.arrayBuffer();
+    let binary;
+    if (self.localPack) {
+      binary = unpackLocal(self.localPack[name]);
+    } else {
+      const response = await fetch(new URL(`tinyasr/${name}`, self.location.href));
+      if (!response.ok) throw new Error(`فایل ${name} روی این صفحه نیست (HTTP ${response.status}).`);
+      binary = await response.arrayBuffer();
+    }
     if (!WebAssembly.validate(binary)) continue;
     const imports = { env: { now: () => performance.now() / 1000 } };
     return (await WebAssembly.instantiate(binary, imports)).instance.exports;
@@ -248,7 +263,7 @@ self.onmessage = async (event) => {
     await load(event.data.offlineOnly, kind === "review" ? REVIEW_PACK : TINYASR_FILES.model);
     if (kind === "prepare") {
       await verifyStoredModel();
-      post("stored", true);
+      post("stored", {cache: CACHE_NAME, hub: HUB, files: Object.values(TINYASR_FILES)});
     } else if (kind === "transcribe" || kind === "review") transcribe(audio);
   } catch (error) {
     console.error(error);
