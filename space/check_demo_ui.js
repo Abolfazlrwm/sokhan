@@ -17,7 +17,8 @@ function makeEl(value) {
     value: value || "",
     textContent: "",
     innerHTML: "",
-    style: {},
+    style: { setProperty(key, value) { this[key] = value; } },
+    checkValidity() { return true; },
     dataset: {},
     disabled: false,
     options: [],
@@ -62,6 +63,7 @@ const staticChecks = [
   [/<select id="sample">[\s\S]*?<\/option>[\s\S]*?<\/option>[\s\S]*?<\/option>/, "sample picker has 3 options"],
   [/id="dl-txt"/, "TXT download button present"],
   [/id="dl-srt"/, "SRT download button present"],
+  [/id="dl-ass"/, "ASS download button present"],
   [/id="dl-vtt"/, "WebVTT download button present"],
   [/id="preview-ref"/, "recorded example has its own reference"],
   [/id="sample-run"/, "sample run button id"],
@@ -88,6 +90,9 @@ if (!/whisper-small-fa-sokhan-web[\s\S]*?decoder_model_merged: "q8"/.test(worker
 
 const tests = `
 const { strict: assert } = await import("node:assert");
+$("qc-rate").value = "17";
+$("qc-length").value = "42";
+$("qc-gap").value = "80";
 
 // Preserve speech when near-identical stereo channels have opposite polarity.
 const voice = Float32Array.from({ length: 48000 }, (_, i) => 0.3 * Math.sin(i * 0.05));
@@ -496,18 +501,20 @@ assert.equal(currentItem, null);
 assert.equal(batch[4].status, "لغو شد");
 assert.equal(batch[5].status, "لغو شد");
 assert.ok(!opened.includes("cancelled"));
-assert.equal(batchFiles().length, 6);
+assert.equal(batchFiles().length, 8);
 assert.equal(batchFiles()[0].name, "01-درس.txt");
-assert.equal(batchFiles()[3].name, "03-درس.txt");
+assert.equal(batchFiles()[4].name, "03-درس.txt");
 $("batch-list").children[0].children[2].onclick();
 cueText.value = "اصلاح";
 $("cue-save").onclick();
 assert.equal(batchFiles()[0].text, "اصلاح");
 assert.ok(batchFiles()[1].text.includes("اصلاح"));
-assert.ok(!batchFiles()[4].text.includes("اصلاح"));
+assert.ok(!batchFiles()[5].text.includes("اصلاح"));
+assert.equal(batchFiles()[3].name, "01-درس.ass");
+assert.ok(batchFiles()[3].text.includes("اصلاح"));
 const zip = new DataView(await batchArchive(batchFiles()).arrayBuffer());
 assert.equal(zip.getUint32(0, true), 0x04034b50);
-assert.equal(zip.getUint16(zip.byteLength - 12, true), 6);
+assert.equal(zip.getUint16(zip.byteLength - 12, true), 8);
 assert.equal(zip.getUint32(zip.byteLength - 22, true), 0x06054b50);
 const projectJSON = writeProject(projectRows(), lastResult);
 const recovered = readProject(projectJSON);
@@ -582,6 +589,63 @@ closeRecording();
 spawnWorker();
 endRun();
 assert.equal(worker, null, "the last low-memory job releases the engine");
+{
+  const segment = { start: 0, end: 2, text: "سلام، خوبی امروز اینجا", words: [
+    {text: "سلام", start: 0.1, end: 0.4}, {text: "،", start: 0.4, end: 0.4},
+    {text: "خوبي", start: 0.5, end: 0.8}, {text: "امروز", start: 0.8, end: 1.2},
+    {text: "اینجا", start: 1.3, end: 1.8},
+  ] };
+  const build = source => captionCues([source], text => text);
+  const cues = build(segment);
+  const cue = cues[0];
+  assert.equal(cue.words.length, 4);
+  assert.equal(captionFrames(cues, false), cues);
+  const portrait = captionFrames(cues, true);
+  assert.deepEqual(portrait.map(frame => frame.highlight), [-1, 0, -1, 1, 2, -1, 0, -1]);
+  assert.equal(portrait[1].line, "سلام، خوبی امروز");
+  assert.equal(portrait[6].line, "اینجا");
+  assert.equal(portrait[cueAt(portrait, 400)].highlight, -1);
+  assert.equal(portrait[cueAt(portrait, 500)].highlight, 1);
+  assert.equal(captionFrames([cue, {from: 800, to: 2200, line: "دیگر"}], true)[0], cue);
+  for (const invalid of [null, {text: "سلام", start: null, end: 0.4},
+      {text: "سلام", start: 0.1, end: 0.6}, {text: "درود", start: 0.1, end: 0.4}]) {
+    const fallback = build({...segment, words: [invalid, ...segment.words.slice(1)]});
+    assert.equal(fallback[0].words, undefined);
+    assert.deepEqual(captionFrames(fallback, true), fallback);
+  }
+  const draft = {from: 0, to: 2000, text: cue.line};
+  assert.equal(editCues(cues, 0, draft, 2000, "save")[0].words, cue.words);
+  assert.equal(editCues(cues, 0, {...draft, to: 1900}, 2000, "save")[0].words, undefined);
+  assert.equal(previewTerms(cues, parseTerms("امروز=فردا")).updated[0].words, undefined);
+  const style = {...defaultStyle, layout: "portrait", color: "gold", position: "top"};
+  const result = {text: cue.line, original: cues, cues, style, duration: 2000};
+  const stored = JSON.parse(writeProject([{name: "clip", result}], result));
+  const restore = () => readProject(JSON.stringify(stored)).results[0].result;
+  assert.deepEqual(restore().cues, cues);
+  assert.deepEqual(restore().style, style);
+  delete stored.items[0].style.layout;
+  assert.equal(restore().style.layout, "standard");
+  stored.items[0].original[0].words[0].text = "دیگر";
+  assert.throws(restore);
+  const ass = serializeAss(cues, style);
+  const slash = String.fromCharCode(92);
+  assert.ok(ass.includes("PlayResX: 1080") && ass.includes("PlayResY: 1920"));
+  assert.ok(ass.includes("Vazirmatn,72,&H007AE2FF") && ass.includes(",8,64,64,134,1"));
+  assert.ok(ass.includes("0:00:00.10,0:00:00.40"));
+  assert.ok(ass.includes("{" + slash + "1c&HE4FFA4&}سلام،{" + slash + "r}"));
+  assert.equal(ass.split("Dialogue:").length - 1, portrait.length);
+  const literal = serializeAss([{from: 3599998, to: 3600001, line: "{" + slash + "b1}الف"}], defaultStyle);
+  assert.ok(literal.includes("1:00:00.00,1:00:00.01") && literal.includes("｛＼b1｝الف"));
+  assert.equal(serializeAss([], style), "");
+  const limits = {rate: 4, length: 4, gap: 80};
+  assert.deepEqual(reviewCues([
+    {from: 0, to: 1000, line: "می‌رَم"}, {from: 1020, to: 1520, line: "امروز"},
+    {from: 1400, to: 9000, line: "الف"}, {from: 9080, to: 10080, line: "ب"},
+  ], limits), [
+    {index: 1, reasons: ["فاصلهٔ کوتاه", "متن بلند", "خواندن سریع", "نمایش کوتاه"]},
+    {index: 2, reasons: ["هم‌پوشانی", "نمایش طولانی"]},
+  ]);
+}
 console.log("all demo UI checks passed");
 `;
 
@@ -642,8 +706,8 @@ globalThis.__run()
 `;
 
 const sourceUnderTest = source
-  .replace("./captions.js?v=1", "./captions.mjs")
-  .replace("./studio.js?v=2", "./studio.mjs")
+  .replace("./captions.js?v=2", "./captions.mjs")
+  .replace("./studio.js?v=3", "./studio.mjs")
   .replace(/\napplyDefaultModel\(\);\s*$/, "\n");
 const code = `${prelude}\n${sourceUnderTest}\n${harness}`;
 
@@ -811,8 +875,11 @@ if (
   reply.payload.text !== "سلام، خوبی بله" ||
   JSON.stringify(reply.payload.segments) !==
     JSON.stringify([
-      { start: 0.5, end: 1.4, text: "سلام، خوبی" },
-      { start: 6, end: 6.3, text: "بله" },
+      { start: 0.5, end: 1.4, text: "سلام، خوبی", words: [
+        { start: 0.5, end: 0.9, text: "سلام" }, { start: 0.9, end: 0.9, text: "،" },
+        { start: 1, end: 1.4, text: "خوبی" },
+      ] },
+      { start: 6, end: 6.3, text: "بله", words: [{ start: 6, end: 6.3, text: "بله" }] },
     ])
 ) {
   failTiny("the result: one segment per piece, joined words, the page's device name");
@@ -860,7 +927,7 @@ async function checkOffline() {
   assert.equal(await (await intercept(offlineUrl, "navigate")).text(), indexHtml);
   const scripts = [indexHtml.match(/src="(demo.js[^"]+)"/)[1],
     source.match(/"(tinyasr-worker.js[^"]+)"/)[1], source.match(/"\.\/(captions.js[^"]+)"/)[1]];
-  scripts.push("studio.js?v=2", "app.webmanifest");
+  scripts.push("studio.js?v=3", "app.webmanifest");
   for (const script of scripts) assert.ok(store.has(base + script), script);
   const manifest = await store.get(base + "app.webmanifest").clone().json();
   assert.equal(manifest.display, "standalone");
@@ -877,7 +944,7 @@ async function checkOffline() {
   handlers.message({data: "verify-shell", ports: [{postMessage(value) { version = value; }}], waitUntil});
   await done;
   assert.ok(store.has(base + scripts[0]));
-  assert.equal(version, "14");
+  assert.equal(version, "15");
 
   let downloads = 0;
   tinyScope.fetch = () => { downloads++; throw new Error("network not allowed"); };

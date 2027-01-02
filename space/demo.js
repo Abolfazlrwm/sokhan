@@ -1,8 +1,8 @@
-import { captionCues, serializeCaptions } from "./captions.js?v=1";
+import { captionCues, serializeCaptions, canHighlight, captionFrames, reviewCues, serializeAss } from "./captions.js?v=2";
 import {
   milliseconds, editCues, parseTerms, previewTerms, batchArchive,
   PROJECT_LIMIT, defaultStyle, readProject, writeProject, cueAt,
-} from "./studio.js?v=2";
+} from "./studio.js?v=3";
 
 // Sokhan demo UI wiring — audio capture (mic / file / bundled sample),
 // resampling to 16 kHz mono, and talking to the worker of the chosen model:
@@ -87,6 +87,7 @@ const copyBtn = $("copy");
 const dlTxtBtn = $("dl-txt");
 const dlSrtBtn = $("dl-srt");
 const dlVttBtn = $("dl-vtt");
+const dlAssBtn = $("dl-ass");
 const stageEls = [...document.querySelectorAll("#stages span")];
 
 // Subset of benchmarks/results/browser-37-2027-01-01.json. Never treat a
@@ -501,7 +502,7 @@ function sampleWer(hypText, refText) {
   return Math.round((wordLev(ref, hyp) / ref.length) * 100);
 }
 
-// Transcript downloads (TXT / SRT / WebVTT)
+// Transcript downloads
 function polishedCues(segments) {
   return captionCues(segments, text => restorePunctuation(polishTranscript(text)));
 }
@@ -531,7 +532,7 @@ const videoPlayer = $("video");
 let player = audioPlayer;
 const economy = $("economy");
 const projectStatus = $("project-status");
-const styleFields = { typeface: $("typeface"), size: $("caption-size"), color: $("caption-color"), position: $("caption-position") };
+const styleFields = { layout: $("layout"), typeface: $("typeface"), size: $("caption-size"), color: $("caption-color"), position: $("caption-position") };
 let activeHit = -1;
 let firstHit = 0;
 let videoFrame = null;
@@ -544,10 +545,23 @@ function setTheme(dark) {
   if (recordingURL) drawWave();
 }
 
+let frames = [];
+let shownFrame = null;
+
 function useStyle(style) {
+  const portrait = style.layout === "portrait";
+  frames = captionFrames(lastResult.cues, portrait);
+  shownFrame = null;
+  $("screen").dataset.layout = style.layout;
+  const timed = lastResult.cues.filter(canHighlight).length;
+  $("timing-note").textContent = portrait
+    ? `${faDigits(timed)} از ${faDigits(lastResult.cues.length)} بخش برای برجسته‌سازی واژه‌ها آماده‌اند. حداکثر ۳ واژه با هم نمایش داده می‌شوند. بخش‌های بدون زمان معتبر، کامل و بدون تأکید می‌مانند.`
+    : "نمایش جملهٔ کامل؛ رنگ، قلم و جای متن در خروجی ASS ثبت می‌شود.";
   for (const [key, field] of Object.entries(styleFields)) field.value = style[key];
   const overlay = $("subtitles");
   overlay.dataset.position = style.position;
+  overlay.style.setProperty("--word-accent", style.color === "gold" ? "#a4ffe4" : "#ffe27a");
+  if (recordingURL) paintSubtitle(player.currentTime);
   overlay.style.color = { white: "#fff", gold: "#ffe27a", mint: "#a4ffe4" }[style.color];
   overlay.style.fontFamily = { fa: "Vazirmatn, Tahoma, sans-serif", sans: "system-ui, sans-serif", serif: "serif" }[style.typeface];
   overlay.style.fontSize = { small: "clamp(12px,3cqw,24px)", medium: "clamp(15px,4cqw,32px)", large: "clamp(18px,5cqw,42px)" }[style.size];
@@ -563,10 +577,24 @@ for (const [key, field] of Object.entries(styleFields)) {
 
 function paintSubtitle(time) {
   if (player !== videoPlayer || !lastResult) return;
-  const index = cueAt(lastResult.cues, time * 1000);
-  const line = index < 0 ? "" : lastResult.cues[index].line;
-  if ($("caption").textContent !== line) $("caption").textContent = line;
-  $("subtitles").hidden = !line;
+  const frame = frames[cueAt(frames, time * 1000)];
+  if (shownFrame === frame) return;
+  shownFrame = frame;
+  const label = $("caption");
+  $("subtitles").hidden = !frame;
+  if (!frame || !(frame.highlight >= 0)) {
+    label.textContent = frame?.line ?? "";
+    return;
+  }
+  label.replaceChildren();
+  frame.line.split(" ").forEach((word, index) => {
+    if (index) label.append(document.createTextNode(" "));
+    if (index === frame.highlight) {
+      const mark = document.createElement("mark");
+      mark.textContent = word;
+      label.append(mark);
+    } else label.append(document.createTextNode(word));
+  });
 }
 
 function watchVideo() {
@@ -671,7 +699,8 @@ function closeRecording() {
   if (videoFrame !== null) videoPlayer.cancelVideoFrameCallback(videoFrame);
   videoFrame = null;
   $("caption").textContent = "";
-  $("screen").hidden = $("subtitles").hidden = $("video-style").hidden = true;
+  shownFrame = null;
+  $("screen").hidden = $("subtitles").hidden = true;
   player.pause();
   player.removeAttribute("src");
   player.load();
@@ -811,7 +840,10 @@ for (const media of [audioPlayer, videoPlayer]) {
   media.onended = () => {
     if (player !== media || !recordingURL) return;
     if (loopEnd !== null) void playFrom(loopStart);
-    else $("subtitles").hidden = true;
+    else {
+      shownFrame = null;
+      $("subtitles").hidden = true;
+    }
   };
   media.onseeked = () => {
     if (!recordingURL || media !== player) return;
@@ -930,7 +962,7 @@ function wireWorker() {
 }
 
 function workerScriptFor(modelId) {
-  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=3" : "worker.js?v=7";
+  return modelId === TINYASR_MODEL ? "tinyasr-worker.js?v=4" : "worker.js?v=7";
 }
 
 function spawnWorker(script = workerScriptFor(modelSel.value)) {
@@ -963,7 +995,7 @@ async function prepareShell() {
     service.postMessage("verify-shell", [channel.port2]);
   });
   channel.port1.close();
-  if (version !== "14") throw new Error("Incomplete offline shell");
+  if (version !== "15") throw new Error("Incomplete offline shell");
 }
 
 prepare.onclick = async () => {
@@ -1073,6 +1105,52 @@ function invalidatePreview() {
   termsStatus.textContent = "";
 }
 
+function updateReview() {
+  const list = $("quality-list");
+  list.replaceChildren();
+  if (!lastResult?.cues.length) return;
+  const limits = {};
+  for (const key of ["rate", "length", "gap"]) {
+    const field = $("qc-" + key);
+    if (!field.value || !field.checkValidity()) {
+      $("quality-count").textContent = "حد نامعتبر";
+      $("quality-status").textContent = "برای هر معیار عددی در محدودهٔ مجاز وارد کنید.";
+      return;
+    }
+    limits[key] = Number(field.value);
+  }
+  const issues = reviewCues(lastResult.cues, limits);
+  $("quality-count").textContent = `${faDigits(issues.length)} بخش`;
+  $("quality-status").textContent = issues.length
+    ? "هم‌پوشانی و زمان نمایش کمتر از ۰٫۷ یا بیشتر از ۷ ثانیه هم بررسی می‌شوند."
+    : "با این حدود هشداری پیدا نشد.";
+  for (const {index, reasons} of issues) {
+    const button = document.createElement("button");
+    const cue = lastResult.cues[index];
+    button.textContent = `${faDigits(index + 1)} · ${mmss(cue.from / 1000)} · ${reasons.join("، ")}`;
+    button.onclick = () => {
+      if (!canLeaveDraft()) return;
+      $("editor").open = true;
+      chooseCue(index);
+      if (recordingURL) {
+        clearLoop();
+        player.pause();
+        player.currentTime = cue.from / 1000;
+      }
+      cueText.focus();
+    };
+    list.append(button);
+  }
+}
+for (const key of ["rate", "length", "gap"]) $("qc-" + key).oninput = updateReview;
+
+function clearReview() {
+  frames = [];
+  shownFrame = null;
+  $("quality-list").replaceChildren();
+  $("video-style").hidden = $("quality").hidden = true;
+}
+
 function chooseCue(index) {
   const cue = lastResult.cues[index];
   cueIndex.value = String(index);
@@ -1093,13 +1171,13 @@ function presentResult(index = 0) {
   invalidatePreview();
   $("save-project").disabled = false;
   $("relink-row").hidden = Boolean(recordingURL);
-  $("video-style").hidden = !recordingURL || player !== videoPlayer || !lastResult.cues.length;
+  $("video-style").hidden = $("quality").hidden = !lastResult.cues.length;
   useStyle(lastResult.style);
   renderTranscript();
   dlTxtBtn.style.display = copyBtn.style.display = "inline-block";
   const cues = lastResult.cues;
   $("editor").hidden = !cues.length;
-  dlSrtBtn.style.display = dlVttBtn.style.display = cues.length ? "inline-block" : "none";
+  dlSrtBtn.style.display = dlVttBtn.style.display = dlAssBtn.style.display = cues.length ? "inline-block" : "none";
   if (!cues.length) return;
   cueIndex.replaceChildren();
   cues.forEach((cue, i) => {
@@ -1109,6 +1187,7 @@ function presentResult(index = 0) {
     cueIndex.append(option);
   });
   chooseCue(Math.min(index, cues.length - 1));
+  updateReview();
   if (recordingURL) {
     timedLines = cues.map(cue => ({ ...cue, key: searchKey(cue.line) }));
     $("lookup").hidden = false;
@@ -1228,6 +1307,7 @@ function resultText(result) {
 }
 
 function startWork(message) {
+  clearReview();
   invalidatePreview();
   dirty = false;
   $("editor").hidden = true;
@@ -1249,7 +1329,7 @@ function startWork(message) {
   copyBtn.style.display = "none";
   dlTxtBtn.style.display = "none";
   dlSrtBtn.style.display = "none";
-  dlVttBtn.style.display = "none";
+  dlVttBtn.style.display = dlAssBtn.style.display = "none";
   lastAudioSeconds = 0;
   lastResult = null;
   sampleRef = null;
@@ -1758,6 +1838,7 @@ function batchFiles() {
       for (const format of ["srt", "vtt"]) {
         entries.push({name: `${base}.${format}`, text: serializeCaptions(result.cues, format)});
       }
+      entries.push({name: `${base}.ass`, text: serializeAss(result.cues, result.style)});
     }
   });
   return entries;
@@ -1772,13 +1853,14 @@ $("batch-clear").onclick = () => {
   if (busy || !window.confirm("فهرست و متن‌های آن از این صفحه پاک شوند؟")) return;
   if (lastResult && batch.some(item => item.result === lastResult)) {
     closeRecording();
+    clearReview();
     invalidatePreview();
     lastResult = null;
     dirty = false;
     cueIndex.replaceChildren();
     cueText.value = "";
     $("editor").hidden = true;
-    for (const button of [copyBtn, dlTxtBtn, dlSrtBtn, dlVttBtn]) button.style.display = "none";
+    for (const button of [copyBtn, dlTxtBtn, dlSrtBtn, dlVttBtn, dlAssBtn]) button.style.display = "none";
     transcriptEl.setAttribute("data-empty", "");
     transcriptEl.textContent = "متن پس از رونویسی اینجا نمایش داده می‌شود.";
     metaEl.textContent = "";
@@ -1875,6 +1957,11 @@ function exportCaptions(format) {
 
 dlSrtBtn.onclick = () => exportCaptions("srt");
 dlVttBtn.onclick = () => exportCaptions("vtt");
+dlAssBtn.onclick = () => {
+  if (lastResult?.cues.length && canExport()) {
+    download("sokhan-transcript.ass", serializeAss(lastResult.cues, lastResult.style));
+  }
+};
 
 function projectRows() {
   const completed = batch.filter(item => item.result);

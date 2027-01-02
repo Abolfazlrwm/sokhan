@@ -36,7 +36,10 @@ export function editCues(cues, index, draft, duration, action) {
     if (!next || from >= next.from) throw new Error("برای ادغام، شروع بخش بعدی را بررسی کنید.");
     result.splice(index, 2, { from, to: end, line: `${line} ${next.line}` });
   } else {
-    result[index] = { from, to, line };
+    const current = cues[index];
+    if (from !== current.from || to !== current.to || line !== current.line) {
+      result[index] = { from, to, line };
+    }
   }
   if (result[index].line.length > 4000) throw new Error("متن این بخش بیش از ۴۰۰۰ نویسه است.");
   return result;
@@ -75,7 +78,7 @@ export function previewTerms(cues, terms) {
     if (line === cue.line) return cue;
     if (line.length > 4000) throw new Error("پس از جایگزینی، متن یک بخش بیش از ۴۰۰۰ نویسه می‌شود.");
     changes.push({ index, before: cue.line, after: line });
-    return { ...cue, line };
+    return { from: cue.from, to: cue.to, line };
   });
   return { updated, changes };
 }
@@ -133,8 +136,9 @@ export function batchArchive(entries) {
 }
 
 export const PROJECT_LIMIT = 4 * 1024 * 1024;
-export const defaultStyle = { typeface: "fa", size: "medium", color: "white", position: "bottom" };
+export const defaultStyle = { layout: "standard", typeface: "fa", size: "medium", color: "white", position: "bottom" };
 const choices = {
+  layout: ["standard", "portrait"],
   typeface: ["fa", "sans", "serif"], size: ["small", "medium", "large"],
   color: ["white", "gold", "mint"], position: ["bottom", "middle", "top"],
 };
@@ -153,7 +157,20 @@ function readCues(cues, duration) {
     requireField(typeof line === "string" && line.trim() && line.length <= 32000 && !/[\n\r\0]/u.test(line));
     // Keep model overlaps intact. Manual boundary edits still check both neighbours.
     start = from;
-    return { from, to, line };
+    const restored = { from, to, line };
+    if (cue.words !== undefined) {
+      requireField(Array.isArray(cue.words) && cue.words.length > 0);
+      let previous = from;
+      restored.words = cue.words.map(word => {
+        requireField(word && typeof word.text === "string" && !/\s/u.test(word.text) && word.text);
+        requireField(Number.isSafeInteger(word.from) && Number.isSafeInteger(word.to));
+        requireField(previous <= word.from && word.from < word.to && word.to <= to);
+        previous = word.to;
+        return { text: word.text, from: word.from, to: word.to };
+      });
+      requireField(restored.words.map(word => word.text).join(" ") === line);
+    }
+    return restored;
   });
 }
 
@@ -173,8 +190,9 @@ export function readProject(source) {
     requireField(Boolean(original.length) === Boolean(cues.length));
     const appearance = {};
     for (const [key, options] of Object.entries(choices)) {
-      requireField(options.includes(style?.[key]));
-      appearance[key] = style[key];
+      const value = key === "layout" && style?.layout === undefined ? "standard" : style?.[key];
+      requireField(options.includes(value));
+      appearance[key] = value;
     }
     return { name, status: "بازیابی شد", result: { text, original, cues, duration, style: appearance, history: [] } };
   });

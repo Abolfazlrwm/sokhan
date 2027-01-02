@@ -93,6 +93,13 @@
   #player { display: block; width: 100%; margin-block: 10px; }
   #screen { position: relative; background: #070b0c; border-radius: 12px; overflow: hidden; margin-block: 12px; container-type: inline-size; }
   #video { display: block; width: 100%; max-height: 58vh; object-fit: contain; }
+  #screen[data-layout="portrait"] { aspect-ratio: 9 / 16; width: min(100%, 36vh); margin-inline: auto; }
+  #screen[data-layout="portrait"] video { height: 100%; max-height: none; object-fit: cover; }
+  #screen[data-layout="portrait"] #subtitles { inset-inline: 8%; }
+  #caption mark { background: transparent; color: var(--word-accent); }
+  #quality-count { color: var(--accent); }
+  #quality-list { max-height: 240px; overflow: auto; display: grid; gap: 6px; padding: 3px; }
+  #quality-list button { font-size: .86rem; text-align: start; }
   #subtitles { position: absolute; inset-inline: 6%; text-align: center; pointer-events: none; font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
   #subtitles span { background: rgba(0,0,0,.8); padding: .08em .42em; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   #subtitles[data-position=bottom] { bottom: max(14%,54px); }
@@ -219,6 +226,7 @@
         <button class="mini" id="dl-txt" style="display:none">TXT</button>
         <button class="mini" id="dl-srt" style="display:none">SRT</button>
         <button class="mini" id="dl-vtt" style="display:none">WebVTT</button>
+        <button class="mini" id="dl-ass" style="display:none">ASS</button>
       </div>
     </div>
     <div class="row" id="relink-row" hidden>
@@ -235,15 +243,6 @@
       <div id="screen" hidden>
         <video id="video" controls playsinline preload="metadata" aria-label="پیش‌نمایش ویدیو" dir="ltr"></video>
         <div id="subtitles" data-position="bottom" hidden><span dir="auto" id="caption"></span></div>
-      </div>
-      <div id="video-style" class="studio" hidden>
-        <div class="row">
-          <label>قلم<select id="typeface"><option value="fa">وزیرمتن</option><option value="sans">ساده</option><option value="serif">سریف</option></select></label>
-          <label>اندازه<select id="caption-size"><option value="small">کوچک</option><option value="medium" selected>متوسط</option><option value="large">بزرگ</option></select></label>
-          <label>رنگ<select id="caption-color"><option value="white">سفید</option><option value="gold">زرد</option><option value="mint">نعنایی</option></select></label>
-          <label>جای متن<select id="caption-position"><option value="bottom">پایین</option><option value="middle">میانه</option><option value="top">بالا</option></select></label>
-        </div>
-        <p>سبک فقط در پیش‌نمایش داخل صفحه و فایل پروژه می‌ماند. ویدیو و فایل‌های زیرنویس ساده تغییر نمی‌کنند.</p>
       </div>
       <div class="wave" id="waveform" dir="ltr">
         <canvas id="peaks" width="1200" height="120" aria-hidden="true"></canvas>
@@ -272,6 +271,30 @@
     </section>
     <div id="transcript" data-empty dir="rtl" role="region" aria-labelledby="live-result" tabindex="0">متن پس از رونویسی اینجا نمایش داده می‌شود.</div>
     <div class="studio local-tools">
+      <details id="video-style" hidden>
+        <summary>قالب و رنگ زیرنویس · ASS</summary>
+        <label for="layout">قالب نمایش</label>
+        <select id="layout"><option value="standard">استاندارد · جملهٔ کامل</option><option value="portrait">عمودی ۹:۱۶ · ریلز و شورتز</option></select>
+        <div class="row">
+          <label>قلم<select id="typeface"><option value="fa">وزیرمتن</option><option value="sans">ساده</option><option value="serif">سریف</option></select></label>
+          <label>اندازه<select id="caption-size"><option value="small">کوچک</option><option value="medium" selected>متوسط</option><option value="large">بزرگ</option></select></label>
+          <label>رنگ<select id="caption-color"><option value="white">سفید</option><option value="gold">زرد</option><option value="mint">نعنایی</option></select></label>
+          <label>جای متن<select id="caption-position"><option value="bottom">پایین</option><option value="middle">میانه</option><option value="top">بالا</option></select></label>
+        </div>
+        <p id="timing-note" role="status"></p>
+        <p>قالب عمودی فقط پیش‌نمایش را از وسط برش می‌دهد. ویدیو تغییر نمی‌کند. برای نگه‌داشتن سبک، ASS بگیرید و قلم انتخابی را در پخش‌کننده نصب کنید.</p>
+      </details>
+      <details id="quality" hidden>
+        <summary>کنترل کیفیت زیرنویس · <span id="quality-count"></span></summary>
+        <p>حدود پیشنهادی برای بازبینی متن اصلی، نه استاندارد اجباری. بخش را انتخاب کنید تا در ویرایشگر باز شود.</p>
+        <div class="row">
+          <label>نویسه در ثانیه<input id="qc-rate" type="number" min="1" max="100" value="17"></label>
+          <label>نویسه در بخش<input id="qc-length" type="number" min="1" max="1000" value="42"></label>
+          <label>کمترین مکث (میلی‌ثانیه)<input id="qc-gap" type="number" min="0" max="2000" value="80"></label>
+        </div>
+        <p id="quality-status" role="status"></p>
+        <div id="quality-list"></div>
+      </details>
       <details id="editor" hidden>
         <summary>ویرایش متن و زمان زیرنویس</summary>
         <div id="cue-panel">
@@ -366,6 +389,6 @@
   </footer>
 </div>
 
-<script type="module" src="demo.js?v=14"></script>
+<script type="module" src="demo.js?v=15"></script>
 </body>
 </html>

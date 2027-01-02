@@ -15,6 +15,8 @@ Changed. No database migration.
 
 ### Added
 
+- Export styled ASS subtitles, review reading speed and timing, and preview
+  portrait captions with word highlights when TinyASR provides matching times.
 - Preview editable subtitles on local video, change the typeface, size,
   colour or placement and export a text-only project for later work. The
   responsive studio includes a dark theme and an optional low-memory mode.

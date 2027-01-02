@@ -62,7 +62,7 @@ async function checkVideoPreview(browser, page) {
       format: "sokhan", version: 1, selected: 0,
       items: [{
         name: "preview", text: "بازبینی", duration: 1600, edited: null,
-        original: [{from: 100, to: 900, line: "بازبینی"}],
+        original: [{from: 100, to: 900, line: "بازبینی", words: [{from: 100, to: 900, text: "بازبینی"}]}],
         style: {typeface: "fa", color: "gold", size: "medium", position: "top"},
       }],
     };
@@ -79,6 +79,9 @@ async function checkVideoPreview(browser, page) {
     if ((await overlay.innerText()).trim() !== "بازبینی" || await overlay.getAttribute("data-position") !== "top") {
       throw new Error("Saved cue or placement not restored");
     }
+    await page.locator("#video-style summary").click();
+    await page.locator("#layout").selectOption("portrait");
+    await page.locator("#caption mark").waitFor({state: "visible"});
     await page.locator("#caption-position").selectOption("middle");
     if (await overlay.getAttribute("data-position") !== "middle") throw new Error("Video style did not update");
     await page.locator("#video").evaluate(video => { video.currentTime = 1.2; });

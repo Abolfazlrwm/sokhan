@@ -27,14 +27,30 @@ page.
   run on a sample ends with its word error rate against that reference.
 - Without downloading a model, a sample can be compared with three saved
   outputs from the [37-clip browser benchmark](https://github.com/Abolfazlrwm/sokhan/blob/main/benchmarks/results/browser-37-2027-01-01.json).
-- A result can be saved as TXT, or as SRT or WebVTT when it has timings.
+- Save plain text as TXT. Timed results also support SRT, WebVTT and ASS.
 
 ## Video, projects and memory
 
 Choose a recording or a video with an audio track the browser can decode.
-The inline player displays the active cue, not individual words. Font,
-size, colour and vertical position affect the preview and saved project
-only. No video is rendered or uploaded. Native fullscreen and picture-in-
+The player and ASS export use the project's font, size, colour and position.
+ASS uses centiseconds and references fonts by name; install the selected
+font in the playback environment. Braces and backslashes in spoken text
+become full-width characters to avoid interpreting them as ASS commands.
+SRT and WebVTT keep the original cue layout and millisecond timing.
+
+The 9:16 preview centre-crops the video. Portrait ASS and the preview show
+up to three words at a time and highlight the current word only where
+TinyASR timings align with the whole line. Pauses have no highlight.
+Missing or inconsistent timings, edits to text or boundaries, splits and
+merges fall back to a full cue. Undo restores the previous timings.
+
+Review flags overlapping cues, durations outside 0.7–7 seconds, and by
+default more than 17 characters per second, more than 42 per cue or a
+positive gap below 80 ms. Those last three limits are adjustable. Counts
+include spaces but not combining marks or format characters. These are
+editing prompts on the current cues, not a score or an automatic rewrite.
+
+No video is rendered or uploaded. Native fullscreen and picture-in-
 picture players may omit the overlay. If a container will not decode, use
 an audio copy for transcription and attach the playable video afterwards.
 
@@ -70,7 +86,7 @@ Select up to ten recordings at a time. Only one is decoded at a time.
 A failed file does not discard previous results. Cancel stops the current
 file and the remaining queue. Reopen a completed transcript from the list
 to edit it. Switching results releases the previous playback URL. The ZIP
-contains numbered UTF-8 text files and, for timed results, SRT and WebVTT.
+contains numbered UTF-8 text files and, for timed results, SRT, WebVTT and ASS.
 Failed, cancelled and empty results have no archive entries. Download before
 replacing the batch or closing the page. To resume editing, save a project.
 

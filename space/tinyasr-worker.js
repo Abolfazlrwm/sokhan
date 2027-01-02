@@ -186,7 +186,10 @@ function piecesToSegments(pieces) {
   for (const words of pieces) {
     const text = joinWords(words);
     if (text) {
-      segments.push({ start: Number(words[0].start), end: Number(words[words.length - 1].end), text });
+      segments.push({
+        start: Number(words[0].start), end: Number(words[words.length - 1].end), text,
+        words: words.map(({ start, end, text }) => ({ start, end, text })),
+      });
     }
   }
   return segments;
